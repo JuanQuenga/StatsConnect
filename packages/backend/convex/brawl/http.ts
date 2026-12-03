@@ -165,13 +165,18 @@ const player = httpAction(async (ctx, request) => {
     }
   }
 
-  await ctx.runMutation(internal.brawl.players.completePlayerCache, {
-    tag,
-    profileAttempted: claim.fetchProfile,
-    battleLogAttempted: claim.fetchBattleLog,
-    ...(profileRawText !== undefined ? { profileJson: profileRawText } : {}),
-    ...(battleRawItems !== null ? { battleLogJson: JSON.stringify(battleRawItems) } : {}),
-  });
+  // Only a request that fetched something has anything to store or a lease
+  // to release. A cache hit used to run this anyway, which read the ~110 KB
+  // cache row and rewrote it unchanged on every cached profile view.
+  if (claim.fetchProfile || claim.fetchBattleLog) {
+    await ctx.runMutation(internal.brawl.players.completePlayerCache, {
+      tag,
+      profileAttempted: claim.fetchProfile,
+      battleLogAttempted: claim.fetchBattleLog,
+      ...(profileRawText !== undefined ? { profileJson: profileRawText } : {}),
+      ...(battleRawItems !== null ? { battleLogJson: JSON.stringify(battleRawItems) } : {}),
+    });
+  }
 
   const cachedProfileText = claim.profileJson;
   const effectiveProfileText = profileRawText ?? cachedProfileText ?? null;
