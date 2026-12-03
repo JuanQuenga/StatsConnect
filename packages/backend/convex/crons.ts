@@ -46,7 +46,7 @@ crons.interval(
 );
 crons.interval(
   "brawl: prune expired crawler telemetry",
-  { hours: 6 },
+  { hours: 1 },
   internal.brawl.crawler.prune,
 );
 
@@ -76,7 +76,7 @@ crons.interval(
 );
 crons.interval(
   "clash: prune expired rows",
-  { hours: 6 },
+  { hours: 1 },
   internal.clash.crawler.prune,
   {},
 );

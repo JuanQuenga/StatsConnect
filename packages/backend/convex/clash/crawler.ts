@@ -8,7 +8,7 @@ import { clashUpstream, GLOBAL_LOCATION_ID } from "./clashFetch";
 import { battleObservations, dayKey, META_MODES, playerBattleObservation, type DeckObservation, type MetaMode, type PlayerBattleObservation } from "./lib/battles";
 import { BACKGROUND_CRON_ENV, ROLLUP_ALL_WINDOWS, backgroundCronEnabled } from "../cronPolicy";
 import { planCardSummaryPairs, refreshMsFromEnv } from "./summaryPolicy";
-import { MAX_RANKING_SIZE } from "./meta";
+import { MAX_RANKING_SIZE, PRUNE_PHASES, type PrunePhase } from "./meta";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -26,6 +26,9 @@ const LEASE_MS = 5 * 60 * 1000;
 /** Battle logs hold 25 battles, so polling faster than this mostly re-reads old rows. */
 const REVISIT_SECONDS = 45 * 60;
 const MAX_ROLLUP_ROWS = 60_000;
+/** Retention transactions and wall-clock one prune tick may spend on a backlog. */
+const PRUNE_MAX_CALLS = 300;
+const PRUNE_MAX_RUN_MS = 5 * 60 * 1000;
 /** Rolling 7-day span card summaries cover; matches cardDetail's max window. */
 const CARD_SUMMARY_DAYS = 7;
 
@@ -630,17 +633,35 @@ export const prune = internalAction({
     if (disabled) return disabled;
     return run(ctx, "prune", async (): Promise<RunResult> => {
       let deleted = 0;
-      // Bounded so a backlog cannot turn one cron tick into an endless loop;
-      // the next tick picks up whatever is left.
-      for (let pass = 0; pass < 40; pass += 1) {
-        const [pipeline, history] = await Promise.all([
-          ctx.runMutation(internal.clash.meta.pruneBatch, {}),
-          ctx.runMutation(internal.clash.history.pruneHistoryBatch, {})
-        ]);
-        deleted += pipeline.deleted + history.deleted;
-        if (!pipeline.more && !history.more) break;
+      let calls = 0;
+      // Bounded by calls and wall-clock so a backlog cannot turn one cron tick
+      // into an endless loop; the next tick picks up whatever is left. Each
+      // phase and the history sweep keep running only while they report more.
+      const deadline = Date.now() + PRUNE_MAX_RUN_MS;
+      let pending: Array<PrunePhase | "history"> = [...PRUNE_PHASES, "history"];
+      while (pending.length > 0 && calls < PRUNE_MAX_CALLS && Date.now() < deadline) {
+        const next: Array<PrunePhase | "history"> = [];
+        for (const phase of pending) {
+          if (calls >= PRUNE_MAX_CALLS || Date.now() >= deadline) {
+            next.push(phase);
+            continue;
+          }
+          const result: { deleted: number; more: boolean } = phase === "history"
+            ? await ctx.runMutation(internal.clash.history.pruneHistoryBatch, {})
+            : await ctx.runMutation(internal.clash.meta.pruneBatch, { phase });
+          calls += 1;
+          deleted += result.deleted;
+          if (result.more) next.push(phase);
+        }
+        pending = next;
       }
-      return { note: `${deleted} rows deleted`, counters: { deleted } };
+      if (pending.length > 0) {
+        return {
+          note: `${deleted} rows deleted; backlog remains in ${pending.join(", ")}`,
+          counters: { deleted, calls, backlog: pending.length },
+        };
+      }
+      return { note: `${deleted} rows deleted`, counters: { deleted, calls } };
     });
   }
 });

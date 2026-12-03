@@ -1,6 +1,5 @@
 export const MAX_CRAWL_BATCH_SIZE = 25;
 export const MAX_FAILURE_BACKOFF_MS = 24 * 60 * 60 * 1_000;
-export const MAX_RETENTION_BATCH_SIZE = 256;
 
 export type PipelineRunState = "running" | "succeeded" | "failed";
 
@@ -48,29 +47,43 @@ export type RetentionCategory =
   | "apiBudgets"
   | "apiTelemetry";
 
-export type RetentionAvailability = Record<RetentionCategory, number>;
-
-export type RetentionPlan = {
-  delete: RetentionAvailability;
-  deleted: number;
-  more: boolean;
+/**
+ * Rows one retention transaction may delete, per category.
+ *
+ * A Convex transaction may read 16 MiB. The old job probed every category in
+ * one transaction with the same row count, so 257 cached player payloads
+ * (~110 KB each) blew the limit and rolled back every other category's
+ * deletes with it. Each category now runs in its own transaction with a row
+ * count sized to its documents: small rows delete by the thousand, large
+ * payload rows a handful at a time.
+ */
+export const RETENTION_BATCH_ROWS: Record<RetentionCategory, number> = {
+  battles: 1_000,
+  fetchLogs: 1_000,
+  runs: 500,
+  // Legacy snapshots can carry a ~40 KB inline roster.
+  snapshots: 100,
+  playerBattles: 1_000,
+  dailyBrawlerStats: 1_000,
+  dailyMatchups: 1_000,
+  clubSnapshots: 500,
+  clubMemberSnapshots: 1_000,
+  clubActivityEvents: 1_000,
+  // Each row holds a full profile and battle-log payload (~110 KB).
+  playerCache: 8,
+  apiBudgets: 500,
+  apiTelemetry: 500,
 };
 
-const retentionCategories: readonly RetentionCategory[] = [
-  "battles",
-  "fetchLogs",
-  "runs",
-  "snapshots",
-  "playerBattles",
-  "dailyBrawlerStats",
-  "dailyMatchups",
-  "clubSnapshots",
-  "clubMemberSnapshots",
-  "clubActivityEvents",
-  "playerCache",
-  "apiBudgets",
-  "apiTelemetry",
-];
+export const RETENTION_CATEGORIES = Object.keys(RETENTION_BATCH_ROWS) as RetentionCategory[];
+
+/**
+ * Upper bounds for one cron run. Steady state needs a few dozen transactions;
+ * the bounds only matter while a backlog drains, where they keep the action
+ * well inside its 10-minute limit (about 300,000 small rows per run).
+ */
+export const MAX_RETENTION_CALLS_PER_RUN = 300;
+export const MAX_RETENTION_RUN_MS = 5 * 60 * 1_000;
 
 function positiveInteger(value: number, maximum: number): number {
   if (!Number.isFinite(value)) return 1;
@@ -189,48 +202,35 @@ export function retentionCutoffs(now: number): {
   };
 }
 
-export function planRetentionBatch(
-  availability: RetentionAvailability,
-  requestedLimit: number,
-): RetentionPlan {
-  const limit = positiveInteger(requestedLimit, MAX_RETENTION_BATCH_SIZE);
-  const remaining: RetentionAvailability = { ...availability };
-  for (const category of retentionCategories) {
-    remaining[category] = Math.max(Math.floor(remaining[category]), 0);
-  }
-  const deletion: RetentionAvailability = {
-    battles: 0,
-    fetchLogs: 0,
-    runs: 0,
-    snapshots: 0,
-    playerBattles: 0,
-    dailyBrawlerStats: 0,
-    dailyMatchups: 0,
-    clubSnapshots: 0,
-    clubMemberSnapshots: 0,
-    clubActivityEvents: 0,
-    playerCache: 0,
-    apiBudgets: 0,
-    apiTelemetry: 0,
-  };
-
+/**
+ * Order of retention transactions for one cron run: round-robin over the
+ * categories that still report expired rows, so a large backlog in one table
+ * never starves the others, bounded by the per-run call budget.
+ */
+export async function drainRetention(
+  deleteBatch: (category: RetentionCategory) => Promise<{ deleted: number; more: boolean }>,
+  options: { maxCalls?: number; maxRunMs?: number; clock?: () => number } = {},
+): Promise<{ deleted: number; calls: number; drained: boolean }> {
+  const maxCalls = options.maxCalls ?? MAX_RETENTION_CALLS_PER_RUN;
+  const clock = options.clock ?? Date.now;
+  const deadline = clock() + (options.maxRunMs ?? MAX_RETENTION_RUN_MS);
+  const exhausted = () => calls >= maxCalls || clock() >= deadline;
+  let pending = [...RETENTION_CATEGORIES];
   let deleted = 0;
-  while (deleted < limit) {
-    let allocated = false;
-    for (const category of retentionCategories) {
-      if (deleted >= limit) break;
-      if (remaining[category] === 0) continue;
-      remaining[category] -= 1;
-      deletion[category] += 1;
-      deleted += 1;
-      allocated = true;
+  let calls = 0;
+  while (pending.length > 0 && !exhausted()) {
+    const next: RetentionCategory[] = [];
+    for (const category of pending) {
+      if (exhausted()) {
+        next.push(category);
+        continue;
+      }
+      const result = await deleteBatch(category);
+      calls += 1;
+      deleted += result.deleted;
+      if (result.more) next.push(category);
     }
-    if (!allocated) break;
+    pending = next;
   }
-
-  return {
-    delete: deletion,
-    deleted,
-    more: retentionCategories.some((category) => remaining[category] > 0),
-  };
+  return { deleted, calls, drained: pending.length === 0 };
 }

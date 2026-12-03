@@ -1,12 +1,13 @@
 import { v } from "convex/values";
 import { internalMutation, query, type MutationCtx } from "../_generated/server";
+import type { Id, TableNames } from "../_generated/dataModel";
 import {
   claimTarget,
   isRunActive,
   MAX_CRAWL_BATCH_SIZE,
-  MAX_RETENTION_BATCH_SIZE,
-  planRetentionBatch,
+  RETENTION_BATCH_ROWS,
   retentionCutoffs,
+  type RetentionCategory,
   settleTarget,
 } from "./pipelinePolicy";
 import {
@@ -463,10 +464,110 @@ export const completePipelineRun = internalMutation({
   },
 });
 
+const retentionCategory = v.union(
+  v.literal("battles"),
+  v.literal("fetchLogs"),
+  v.literal("runs"),
+  v.literal("snapshots"),
+  v.literal("playerBattles"),
+  v.literal("dailyBrawlerStats"),
+  v.literal("dailyMatchups"),
+  v.literal("clubSnapshots"),
+  v.literal("clubMemberSnapshots"),
+  v.literal("clubActivityEvents"),
+  v.literal("playerCache"),
+  v.literal("apiBudgets"),
+  v.literal("apiTelemetry"),
+);
+
+type ExpiredRow = { _id: Id<TableNames> };
+
+/** One bounded, indexed read of the oldest expired rows in a category. */
+async function expiredRows(
+  ctx: MutationCtx,
+  category: RetentionCategory,
+  now: number,
+  limit: number,
+): Promise<ExpiredRow[]> {
+  const cutoffs = retentionCutoffs(now);
+  switch (category) {
+    case "battles":
+      return ctx.db
+        .query("brawlSeenBattles")
+        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.battleCutoff))
+        .take(limit);
+    case "fetchLogs":
+      return ctx.db
+        .query("brawlApiFetchLogs")
+        .withIndex("by_fetched_at", (q) => q.lt("fetchedAt", cutoffs.telemetryCutoff))
+        .take(limit);
+    case "runs":
+      return ctx.db
+        .query("brawlPipelineRuns")
+        .withIndex("by_started_at", (q) => q.lt("startedAt", cutoffs.telemetryCutoff))
+        .take(limit);
+    case "snapshots":
+      return ctx.db
+        .query("playerSnapshots")
+        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.snapshotCutoff))
+        .take(limit);
+    case "playerBattles":
+      return ctx.db
+        .query("playerBattles")
+        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.playerBattleCutoff))
+        .take(limit);
+    case "dailyBrawlerStats":
+      return ctx.db
+        .query("dailyMapBrawlerStats")
+        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
+        .take(limit);
+    case "dailyMatchups":
+      return ctx.db
+        .query("dailyBrawlerMatchups")
+        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
+        .take(limit);
+    case "clubSnapshots":
+      return ctx.db
+        .query("brawlClubSnapshots")
+        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
+        .take(limit);
+    case "clubMemberSnapshots":
+      return ctx.db
+        .query("brawlClubMemberSnapshots")
+        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
+        .take(limit);
+    case "clubActivityEvents":
+      return ctx.db
+        .query("brawlClubActivityEvents")
+        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
+        .take(limit);
+    case "playerCache":
+      return ctx.db
+        .query("brawlPlayerCache")
+        .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.telemetryCutoff))
+        .take(limit);
+    case "apiBudgets":
+      return ctx.db
+        .query("brawlApiBudgets")
+        .withIndex("by_bucket_started_at", (q) => q.lt("bucketStartedAt", now - 2 * 60 * 60 * 1_000))
+        .take(limit);
+    case "apiTelemetry":
+      return ctx.db
+        .query("brawlApiTelemetryBuckets")
+        .withIndex("by_bucket_started_at", (q) => q.lt("bucketStartedAt", cutoffs.telemetryCutoff))
+        .take(limit);
+  }
+}
+
+/**
+ * Deletes one batch of expired rows from a single category. The prune action
+ * calls it once per category per pass, so every category gets its own
+ * transaction and a failure in one cannot roll back the others.
+ */
 export const retainPipelineData = internalMutation({
   args: {
     runId: v.id("brawlPipelineRuns"),
-    limit: v.optional(v.number()),
+    category: retentionCategory,
   },
   returns: v.union(
     v.object({ status: v.literal("deleted"), deleted: v.number(), more: v.boolean() }),
@@ -479,131 +580,29 @@ export const retainPipelineData = internalMutation({
     }
 
     const now = Date.now();
-    const limit = Math.min(
-      Math.max(Math.floor(args.limit ?? MAX_RETENTION_BATCH_SIZE), 1),
-      MAX_RETENTION_BATCH_SIZE,
-    );
-    const cutoffs = retentionCutoffs(now);
-    const probeSize = limit + 1;
-    const [
-      battles,
-      fetchLogs,
-      runs,
-      snapshots,
-      playerBattles,
-      dailyBrawlerStats,
-      dailyMatchups,
-      clubSnapshots,
-      clubMemberSnapshots,
-      clubEvents,
-      playerCacheRows,
-      staleBudgets,
-      staleTelemetry,
-    ] = await Promise.all([
-      ctx.db
-        .query("brawlSeenBattles")
-        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.battleCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlApiFetchLogs")
-        .withIndex("by_fetched_at", (q) => q.lt("fetchedAt", cutoffs.telemetryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlPipelineRuns")
-        .withIndex("by_started_at", (q) => q.lt("startedAt", cutoffs.telemetryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("playerSnapshots")
-        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.snapshotCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("playerBattles")
-        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.playerBattleCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("dailyMapBrawlerStats")
-        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("dailyBrawlerMatchups")
-        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlClubSnapshots")
-        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlClubMemberSnapshots")
-        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlClubActivityEvents")
-        .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.clubHistoryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlPlayerCache")
-        .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.telemetryCutoff))
-        .take(probeSize),
-      ctx.db
-        .query("brawlApiBudgets")
-        .withIndex("by_bucket_started_at", (q) => q.lt("bucketStartedAt", now - 2 * 60 * 60 * 1_000))
-        .take(probeSize),
-      ctx.db
-        .query("brawlApiTelemetryBuckets")
-        .withIndex("by_bucket_started_at", (q) => q.lt("bucketStartedAt", cutoffs.telemetryCutoff))
-        .take(probeSize),
-    ]);
-    const plan = planRetentionBatch(
-      {
-        battles: battles.length,
-        fetchLogs: fetchLogs.length,
-        runs: runs.length,
-        snapshots: snapshots.length,
-        playerBattles: playerBattles.length,
-        dailyBrawlerStats: dailyBrawlerStats.length,
-        dailyMatchups: dailyMatchups.length,
-        clubSnapshots: clubSnapshots.length,
-        clubMemberSnapshots: clubMemberSnapshots.length,
-        clubActivityEvents: clubEvents.length,
-        playerCache: playerCacheRows.length,
-        apiBudgets: staleBudgets.length,
-        apiTelemetry: staleTelemetry.length,
-      },
-      limit,
-    );
+    const limit = RETENTION_BATCH_ROWS[args.category];
+    const rows = await expiredRows(ctx, args.category, now, limit);
 
-    // Roster rows live and die with their snapshot; legacy inline rosters
-    // need no extra deletion.
-    let rosterDeleted = 0;
-    for (const row of snapshots.slice(0, plan.delete.snapshots)) {
-      await ctx.db.delete(row._id);
-      const roster = await ctx.db
-        .query("playerSnapshotRosters")
-        .withIndex("by_tag_and_day", (q) => q.eq("tag", row.tag).eq("day", row.day))
-        .unique();
-      if (roster) {
-        await ctx.db.delete(roster._id);
-        rosterDeleted += 1;
+    let deleted = rows.length;
+    for (const row of rows) await ctx.db.delete(row._id);
+
+    if (args.category === "snapshots") {
+      // Roster rows live and die with their snapshot; legacy inline rosters
+      // need no extra deletion.
+      for (const row of rows as Array<ExpiredRow & { tag: string; day: number }>) {
+        const roster = await ctx.db
+          .query("playerSnapshotRosters")
+          .withIndex("by_tag_and_day", (q) => q.eq("tag", row.tag).eq("day", row.day))
+          .unique();
+        if (roster) {
+          await ctx.db.delete(roster._id);
+          deleted += 1;
+        }
       }
     }
 
-    await Promise.all([
-      ...battles.slice(0, plan.delete.battles).map((row) => ctx.db.delete(row._id)),
-      ...fetchLogs.slice(0, plan.delete.fetchLogs).map((row) => ctx.db.delete(row._id)),
-      ...runs.slice(0, plan.delete.runs).map((row) => ctx.db.delete(row._id)),
-      ...playerBattles.slice(0, plan.delete.playerBattles).map((row) => ctx.db.delete(row._id)),
-      ...dailyBrawlerStats.slice(0, plan.delete.dailyBrawlerStats).map((row) => ctx.db.delete(row._id)),
-      ...dailyMatchups.slice(0, plan.delete.dailyMatchups).map((row) => ctx.db.delete(row._id)),
-      ...clubSnapshots.slice(0, plan.delete.clubSnapshots).map((row) => ctx.db.delete(row._id)),
-      ...clubMemberSnapshots.slice(0, plan.delete.clubMemberSnapshots).map((row) => ctx.db.delete(row._id)),
-      ...clubEvents.slice(0, plan.delete.clubActivityEvents).map((row) => ctx.db.delete(row._id)),
-      ...playerCacheRows.slice(0, plan.delete.playerCache).map((row) => ctx.db.delete(row._id)),
-      ...staleBudgets.slice(0, plan.delete.apiBudgets).map((row) => ctx.db.delete(row._id)),
-      ...staleTelemetry.slice(0, plan.delete.apiTelemetry).map((row) => ctx.db.delete(row._id)),
-    ]);
-    await ctx.db.patch(args.runId, { updatedAt: now });
-    await incrementCounter(ctx, "retention_rows_deleted", plan.deleted, now);
-    return { status: "deleted" as const, deleted: plan.deleted + rosterDeleted, more: plan.more };
+    await incrementCounter(ctx, "retention_rows_deleted", deleted, now);
+    return { status: "deleted" as const, deleted, more: rows.length === limit };
   },
 });
 

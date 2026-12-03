@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import { clashTables, crawlSource, metaMode } from "./schema";
 import { dayKey, dayKeysBack, type DeckObservation, type MetaMode } from "./lib/battles";
 import { cardSummaryFreezeAt } from "./summaryPolicy";
@@ -597,137 +597,152 @@ export const writeDeckRankings = internalMutation({
 // --- Retention ------------------------------------------------------------
 
 /**
- * Deletes one batch and reports whether more remains, so the caller can keep
- * scheduling itself instead of blowing the transaction limit.
+ * Retention runs as separate transactions per phase. A Convex transaction may
+ * read 16 MiB; one transaction that swept every table failed on the cached
+ * API payloads (~80 KB each) and rolled back every other table's deletes with
+ * it, so nothing was ever pruned. Phases group tables by row size, and each
+ * read is sized so a phase stays far below the limit.
+ */
+export const PRUNE_PHASES = ["ledger", "aggregates", "payloads", "housekeeping"] as const;
+export type PrunePhase = (typeof PRUNE_PHASES)[number];
+
+const prunePhase = v.union(
+  v.literal("ledger"),
+  v.literal("aggregates"),
+  v.literal("payloads"),
+  v.literal("housekeeping")
+);
+
+/**
+ * Deletes one batch for one phase and reports whether more remains, so the
+ * caller can keep going instead of blowing the transaction limit.
  */
 export const pruneBatch = internalMutation({
-  args: {},
+  args: { phase: prunePhase },
   returns: v.object({ deleted: v.number(), more: v.boolean() }),
-  handler: async (ctx) => {
-    const seenCutoff = Date.now() - SEEN_BATTLE_RETENTION_MS;
-    const staleSeen = await ctx.db
-      .query("clashSeenBattles")
-      .withIndex("by_battle_time", (q) => q.lt("battleTime", seenCutoff))
-      .take(256);
-    for (const row of staleSeen) await ctx.db.delete(row._id);
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    let deleted = 0;
+    let more = false;
+    const remove = async (rows: Array<{ _id: Id<TableNames> }>, limit: number) => {
+      for (const row of rows) await ctx.db.delete(row._id);
+      deleted += rows.length;
+      if (rows.length === limit) more = true;
+    };
+    const dayCutoff = dayKey(now - RETENTION_DAYS * 86_400_000);
 
-    const dayCutoff = dayKey(Date.now() - RETENTION_DAYS * 86_400_000);
-    const staleDecks = await ctx.db
-      .query("deckStats")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(256);
-    for (const row of staleDecks) await ctx.db.delete(row._id);
-
-    const staleMatchups = await ctx.db
-      .query("matchupStats")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(256);
-    for (const row of staleMatchups) await ctx.db.delete(row._id);
-
-    const staleCards = await ctx.db
-      .query("cardStats")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(256);
-    for (const row of staleCards) await ctx.db.delete(row._id);
-
-    const staleTowers = await ctx.db
-      .query("towerStats")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(256);
-    for (const row of staleTowers) await ctx.db.delete(row._id);
-
-    const stalePlayerBattles = await ctx.db
-      .query("clashPlayerBattles")
-      .withIndex("by_retention_at", (q) => q.lt("retentionAt", Date.now()))
-      .take(256);
-    for (const row of stalePlayerBattles) await ctx.db.delete(row._id);
-
-    const staleCache = await ctx.db
-      .query("apiCache")
-      .withIndex("by_expires_at", (q) => q.lt("expiresAt", Date.now()))
-      .take(256);
-    for (const row of staleCache) await ctx.db.delete(row._id);
-
-    let staleRankings = 0;
-    for (const windowDays of RANKING_WINDOWS) {
-      for (const mode of ["ladder", "pathOfLegends", "challenge", "tournament", "clanWar"] as const) {
-        const latest = await ctx.db
-          .query("deckRankings")
-          .withIndex("by_window_and_mode_and_computed_at", (q) =>
-            q.eq("windowDays", windowDays).eq("mode", mode)
-          )
-          .order("desc")
-          .first();
-        if (!latest) continue;
-
-        const superseded = await ctx.db
-          .query("deckRankings")
-          .withIndex("by_window_and_mode_and_computed_at", (q) =>
-            q.eq("windowDays", windowDays).eq("mode", mode).lt("computedAt", latest.computedAt)
-          )
-          .take(256);
-        for (const row of superseded) await ctx.db.delete(row._id);
-        staleRankings += superseded.length;
-      }
+    if (args.phase === "ledger") {
+      const seenCutoff = now - SEEN_BATTLE_RETENTION_MS;
+      await remove(
+        await ctx.db
+          .query("clashSeenBattles")
+          .withIndex("by_battle_time", (q) => q.lt("battleTime", seenCutoff))
+          .take(1_000),
+        1_000
+      );
+      await remove(
+        await ctx.db
+          .query("clashPlayerBattles")
+          .withIndex("by_retention_at", (q) => q.lt("retentionAt", now))
+          .take(1_000),
+        1_000
+      );
     }
 
-    // The built-in by_creation_time index bounds the read to expired rows;
-    // filtering after take(256) re-read the 256 oldest live rows every pass.
-    const historyCutoff = Date.now() - PROFILE_HISTORY_RETENTION_MS;
-    const staleHistoryRows = await ctx.db
-      .query("profileHistory")
-      .withIndex("by_creation_time", (q) => q.lt("_creationTime", historyCutoff))
-      .take(256);
-    for (const row of staleHistoryRows) await ctx.db.delete(row._id);
-    const staleHistory = staleHistoryRows.length;
+    if (args.phase === "aggregates") {
+      await remove(
+        await ctx.db.query("deckStats").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(500),
+        500
+      );
+      await remove(
+        await ctx.db.query("matchupStats").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(1_000),
+        1_000
+      );
+      await remove(
+        await ctx.db.query("cardStats").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(500),
+        500
+      );
+      await remove(
+        await ctx.db.query("towerStats").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(500),
+        500
+      );
+    }
 
-    const logCutoff = Date.now() - 7 * 86_400_000;
-    const staleLogs = await ctx.db
-      .query("clashApiFetchLogs")
-      .withIndex("by_fetched_at", (q) => q.lt("fetchedAt", logCutoff))
-      .take(256);
-    for (const row of staleLogs) await ctx.db.delete(row._id);
+    if (args.phase === "payloads") {
+      // Cached API responses run to ~100 KB each; keep the batch tiny.
+      await remove(
+        await ctx.db.query("apiCache").withIndex("by_expires_at", (q) => q.lt("expiresAt", now)).take(8),
+        8
+      );
+      // Card summaries carry two arrays of ~100 entries (~10 KB).
+      await remove(
+        await ctx.db.query("cardDaySummaries").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(64),
+        64
+      );
+      await remove(
+        await ctx.db.query("cardSummaryRuns").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(64),
+        64
+      );
+    }
 
-    const staleRuns = await ctx.db
-      .query("clashPipelineRuns")
-      .withIndex("by_started_at", (q) => q.lt("startedAt", logCutoff))
-      .take(256);
-    for (const row of staleRuns) await ctx.db.delete(row._id);
+    if (args.phase === "housekeeping") {
+      for (const windowDays of RANKING_WINDOWS) {
+        for (const mode of ["ladder", "pathOfLegends", "challenge", "tournament", "clanWar"] as const) {
+          const latest = await ctx.db
+            .query("deckRankings")
+            .withIndex("by_window_and_mode_and_computed_at", (q) =>
+              q.eq("windowDays", windowDays).eq("mode", mode)
+            )
+            .order("desc")
+            .first();
+          if (!latest) continue;
+          await remove(
+            await ctx.db
+              .query("deckRankings")
+              .withIndex("by_window_and_mode_and_computed_at", (q) =>
+                q.eq("windowDays", windowDays).eq("mode", mode).lt("computedAt", latest.computedAt)
+              )
+              .take(64),
+            64
+          );
+        }
+      }
 
-    const budgetCutoff = dayKey(Date.now() - 2 * 86_400_000);
-    const staleBudgets = await ctx.db
-      .query("clashCrawlerBudgets")
-      .withIndex("by_day", (q) => q.lt("day", budgetCutoff))
-      .take(32);
-    for (const row of staleBudgets) await ctx.db.delete(row._id);
+      // The built-in by_creation_time index bounds the read to expired rows;
+      // filtering after take(256) re-read the 256 oldest live rows every pass.
+      const historyCutoff = now - PROFILE_HISTORY_RETENTION_MS;
+      await remove(
+        await ctx.db
+          .query("profileHistory")
+          .withIndex("by_creation_time", (q) => q.lt("_creationTime", historyCutoff))
+          .take(256),
+        256
+      );
 
-    const staleSummaries = await ctx.db
-      .query("cardDaySummaries")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(256);
-    for (const row of staleSummaries) await ctx.db.delete(row._id);
-    const staleSummaryRuns = await ctx.db
-      .query("cardSummaryRuns")
-      .withIndex("by_day", (q) => q.lt("day", dayCutoff))
-      .take(64);
-    for (const row of staleSummaryRuns) await ctx.db.delete(row._id);
+      const logCutoff = now - 7 * 86_400_000;
+      await remove(
+        await ctx.db
+          .query("clashApiFetchLogs")
+          .withIndex("by_fetched_at", (q) => q.lt("fetchedAt", logCutoff))
+          .take(1_000),
+        1_000
+      );
+      await remove(
+        await ctx.db
+          .query("clashPipelineRuns")
+          .withIndex("by_started_at", (q) => q.lt("startedAt", logCutoff))
+          .take(500),
+        500
+      );
 
-    const deleted =
-      staleSeen.length +
-      staleDecks.length +
-      staleMatchups.length +
-      staleCards.length +
-      staleTowers.length +
-      stalePlayerBattles.length +
-      staleCache.length +
-      staleRankings +
-      staleHistory +
-      staleLogs.length +
-      staleRuns.length +
-      staleBudgets.length +
-      staleSummaries.length +
-      staleSummaryRuns.length;
-    return { deleted, more: deleted > 0 };
+      const budgetCutoff = dayKey(now - 2 * 86_400_000);
+      await remove(
+        await ctx.db.query("clashCrawlerBudgets").withIndex("by_day", (q) => q.lt("day", budgetCutoff)).take(32),
+        32
+      );
+    }
+
+    return { deleted, more };
   }
 });
 
