@@ -44,6 +44,7 @@ export type RetentionCategory =
   | "clubMemberSnapshots"
   | "clubActivityEvents"
   | "playerCache"
+  | "playerDirectory"
   | "apiBudgets"
   | "apiTelemetry";
 
@@ -71,6 +72,7 @@ export const RETENTION_BATCH_ROWS: Record<RetentionCategory, number> = {
   clubActivityEvents: 1_000,
   // Each row holds a full profile and battle-log payload (~110 KB).
   playerCache: 8,
+  playerDirectory: 1_000,
   apiBudgets: 500,
   apiTelemetry: 500,
 };
@@ -181,24 +183,46 @@ export function settleTarget(
   };
 }
 
+/**
+ * How long the battle dedupe ledger remembers a battle. Ingest skips battles
+ * older than SEEN_BATTLE_MAX_AGE_MS, so a battle can only be offered while
+ * its ledger row still exists and is never counted twice.
+ */
+export const SEEN_BATTLE_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
+export const SEEN_BATTLE_MAX_AGE_MS = 6 * 24 * 60 * 60 * 1_000;
+
 export function retentionCutoffs(now: number): {
   battleCutoff: number;
   telemetryCutoff: number;
   snapshotCutoff: number;
   playerBattleCutoff: number;
   dailyStatsCutoff: number;
+  dailyMatchupCutoff: number;
   clubHistoryCutoff: number;
+  playerCacheCutoff: number;
+  playerDirectoryCutoff: number;
 } {
   const dayMs = 24 * 60 * 60 * 1_000;
   return {
-    battleCutoff: now - 30 * dayMs,
+    // The ledger only has to outlive the window ingest accepts battles from.
+    battleCutoff: now - SEEN_BATTLE_RETENTION_MS,
     telemetryCutoff: now - 7 * dayMs,
     snapshotCutoff: now - 365 * dayMs,
-    // Per-player battle history keeps a year; aggregates and club history age
-    // out faster because their value decays once rollups absorb them.
-    playerBattleCutoff: now - 365 * dayMs,
+    // Player analytics reads at most the last 90 days of battles.
+    playerBattleCutoff: now - 90 * dayMs,
     dailyStatsCutoff: now - 90 * dayMs,
+    // Matchup trends read a capped slice per request (1,500 rows, under one
+    // day of per-map matchup rows for a brawler), so 30 days covers the 7-day
+    // window with its comparison period and the 30-day window.
+    dailyMatchupCutoff: now - 30 * dayMs,
     clubHistoryCutoff: now - 90 * dayMs,
+    // Cached upstream payloads go stale after minutes; two days keeps a
+    // fallback for an upstream outage without holding ~110 KB per player.
+    playerCacheCutoff: now - 2 * dayMs,
+    // Name search only needs players seen recently. Tracked players change
+    // trophies and refresh daily; a one-off battle opponent ages out and is
+    // re-added the next time they are seen.
+    playerDirectoryCutoff: now - 30 * dayMs,
   };
 }
 

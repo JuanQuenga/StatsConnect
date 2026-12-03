@@ -476,6 +476,7 @@ const retentionCategory = v.union(
   v.literal("clubMemberSnapshots"),
   v.literal("clubActivityEvents"),
   v.literal("playerCache"),
+  v.literal("playerDirectory"),
   v.literal("apiBudgets"),
   v.literal("apiTelemetry"),
 );
@@ -524,7 +525,7 @@ async function expiredRows(
     case "dailyMatchups":
       return ctx.db
         .query("dailyBrawlerMatchups")
-        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
+        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyMatchupCutoff))
         .take(limit);
     case "clubSnapshots":
       return ctx.db
@@ -544,7 +545,12 @@ async function expiredRows(
     case "playerCache":
       return ctx.db
         .query("brawlPlayerCache")
-        .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.telemetryCutoff))
+        .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.playerCacheCutoff))
+        .take(limit);
+    case "playerDirectory":
+      return ctx.db
+        .query("brawlPlayerDirectory")
+        .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.playerDirectoryCutoff))
         .take(limit);
     case "apiBudgets":
       return ctx.db

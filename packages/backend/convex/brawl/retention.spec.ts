@@ -66,6 +66,64 @@ describe("retainPipelineData", () => {
     expect(left).toEqual({ cache: ["#FRESH"], battles: ["fresh"] });
   });
 
+  test("each table keeps only the window its readers use", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = convexTest(schema, modules);
+    const runId = await t.run(async (ctx) => {
+      const seen = (dedupeKey: string, ageDays: number) =>
+        ctx.db.insert("brawlSeenBattles", {
+          dedupeKey,
+          mapId: 1,
+          mode: "gemGrab",
+          trophyBucket: "1000+",
+          brawlerIds: [1, 2],
+          battleTime: "20261101T000000.000Z",
+          ingestedAt: NOW - ageDays * DAY,
+        });
+      await seen("ledger-8d", 8);
+      await seen("ledger-6d", 6);
+      const matchup = (day: number, ageDays: number) =>
+        ctx.db.insert("dailyBrawlerMatchups", {
+          day,
+          mapId: 1,
+          trophyBucket: "1000+",
+          brawlerId: 1,
+          opponentBrawlerId: 2,
+          wins: 1,
+          losses: 0,
+          picks: 1,
+          firstBattleAt: NOW - ageDays * DAY,
+          lastBattleAt: NOW - ageDays * DAY,
+        });
+      await matchup(31, 31);
+      await matchup(29, 29);
+      const directory = (tag: string, ageDays: number) =>
+        ctx.db.insert("brawlPlayerDirectory", {
+          tag,
+          name: tag,
+          nameLower: tag.toLowerCase(),
+          sightings: 1,
+          updatedAt: NOW - ageDays * DAY,
+        });
+      await directory("STALE", 31);
+      await directory("RECENT", 29);
+      return await ctx.db.insert("brawlPipelineRuns", { job: "prune", startedAt: NOW, ok: false, state: "running" });
+    });
+
+    await drainRetention(async (category) => {
+      const batch = await t.mutation(internal.brawl.pipeline.retainPipelineData, { runId, category });
+      return { deleted: batch.deleted, more: batch.more };
+    });
+
+    const left = await t.run(async (ctx) => ({
+      ledger: (await ctx.db.query("brawlSeenBattles").collect()).map((row) => row.dedupeKey),
+      matchups: (await ctx.db.query("dailyBrawlerMatchups").collect()).map((row) => row.day),
+      directory: (await ctx.db.query("brawlPlayerDirectory").collect()).map((row) => row.tag),
+    }));
+    expect(left).toEqual({ ledger: ["ledger-6d"], matchups: [29], directory: ["RECENT"] });
+  });
+
   test("a finished run deletes nothing", async () => {
     const t = convexTest(schema, modules);
     const runId = await t.run((ctx) =>

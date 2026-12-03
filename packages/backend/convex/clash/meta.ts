@@ -14,6 +14,14 @@ declare const process: { env: Record<string, string | undefined> };
  */
 
 const RETENTION_DAYS = 30;
+/**
+ * Every matchup reader looks back seven days (deck matchups, card summaries,
+ * analytics), and matchup rows are the largest Clash table. Eight days keeps
+ * the full window plus a day of slack.
+ */
+const MATCHUP_RETENTION_DAYS = 8;
+/** Name search only needs players seen recently; `record` refreshes updatedAt on re-sighting. */
+const PLAYER_DIRECTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 /** Battle logs only go back 25 battles, so dedup keys older than this are dead weight. */
 const SEEN_BATTLE_RETENTION_MS = 3 * 24 * 60 * 60 * 1000;
 const RANKING_WINDOWS = [1, 7] as const;
@@ -22,6 +30,12 @@ const MIN_TOWER_USES = 5;
 const MIN_MATCHUP_USES = 5;
 const PROFILE_HISTORY_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 const PLAYER_ACTIVITY_RETENTION_MS = 120 * 24 * 60 * 60 * 1000;
+/**
+ * The activity calendar reads the last 90 days. Rows store retentionAt as
+ * battleTime + 120 days, so pruning 28 days early keeps 92 days of battles
+ * without rewriting any stored row.
+ */
+const PLAYER_ACTIVITY_EARLY_PRUNE_MS = 28 * 24 * 60 * 60 * 1000;
 
 const observation = v.object({
   fingerprint: v.string(),
@@ -630,6 +644,7 @@ export const pruneBatch = internalMutation({
       if (rows.length === limit) more = true;
     };
     const dayCutoff = dayKey(now - RETENTION_DAYS * 86_400_000);
+    const matchupCutoff = dayKey(now - MATCHUP_RETENTION_DAYS * 86_400_000);
 
     if (args.phase === "ledger") {
       const seenCutoff = now - SEEN_BATTLE_RETENTION_MS;
@@ -643,10 +658,19 @@ export const pruneBatch = internalMutation({
       await remove(
         await ctx.db
           .query("clashPlayerBattles")
-          .withIndex("by_retention_at", (q) => q.lt("retentionAt", now))
+          .withIndex("by_retention_at", (q) => q.lt("retentionAt", now + PLAYER_ACTIVITY_EARLY_PRUNE_MS))
           .take(1_000),
         1_000
       );
+      const before = deleted;
+      await remove(
+        await ctx.db
+          .query("clashPlayerDirectory")
+          .withIndex("by_updated_at", (q) => q.lt("updatedAt", now - PLAYER_DIRECTORY_RETENTION_MS))
+          .take(1_000),
+        1_000
+      );
+      await bump(ctx, "directoryPlayers", before - deleted);
     }
 
     if (args.phase === "aggregates") {
@@ -655,7 +679,7 @@ export const pruneBatch = internalMutation({
         500
       );
       await remove(
-        await ctx.db.query("matchupStats").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(1_000),
+        await ctx.db.query("matchupStats").withIndex("by_day", (q) => q.lt("day", matchupCutoff)).take(1_000),
         1_000
       );
       await remove(

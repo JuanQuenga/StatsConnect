@@ -4,6 +4,7 @@ import { internalAction, internalMutation } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { recordPlayerSightings, type PlayerSighting } from "./players";
 import { optionalBattleText } from "./ingestPolicy";
+import { SEEN_BATTLE_MAX_AGE_MS } from "./pipelinePolicy";
 import { trophyBucketFromTrophies } from "./stats";
 import {
   foldBattle,
@@ -82,6 +83,7 @@ export const ingestBattleLogItems = internalMutation({
   returns: v.object({ inserted: v.number() }),
   handler: async (ctx, args): Promise<{ inserted: number }> => {
     let inserted = 0;
+    const now = Date.now();
     const focus = normalizedTag(args.focusTag || null);
     const sightings: PlayerSighting[] = [];
     const deltas: FoldMaps = newFoldMaps();
@@ -139,6 +141,11 @@ export const ingestBattleLogItems = internalMutation({
       const battleTime = String(raw.battleTime || "");
       if (!battleTime || tags.length === 0) continue;
       const observedAt = battleTimestamp(battleTime);
+      // The dedupe ledger forgets battles after a week, so an older battle
+      // (a dormant player's log on its first crawl) could be counted twice.
+      // Leave it out of the meta aggregates; it is still in the focus
+      // player's own history above.
+      if (observedAt !== null && observedAt < now - SEEN_BATTLE_MAX_AGE_MS) continue;
       const trendDay = observedAt === null ? null : utcDayStart(observedAt);
 
       const dedupeKey = `${battleTime}|${tags.join(",")}`;

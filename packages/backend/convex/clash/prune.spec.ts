@@ -43,6 +43,45 @@ describe("pruneBatch", () => {
         expiresAt: NOW + DAY,
         sourceVersion: "test",
       });
+      // Matchup readers look back seven days, so a 20-day-old row is expired.
+      await ctx.db.insert("matchupStats", {
+        day: dayKey(NOW - 20 * DAY),
+        mode: "ladder",
+        deckHash: "twenty-days",
+        oppDeckHash: "opp",
+        cardIds: CARDS,
+        oppCardIds: CARDS,
+        uses: 1,
+        wins: 0,
+      });
+      await ctx.db.insert("deckStats", {
+        day: dayKey(NOW - 20 * DAY),
+        mode: "ladder",
+        deckHash: "twenty-days",
+        cardIds: CARDS,
+        evolutionIds: [],
+        uses: 1,
+        wins: 0,
+        crowns: 0,
+      });
+      for (const [tag, ageDays] of [["STALE", 31], ["RECENT", 29]] as const) {
+        await ctx.db.insert("clashPlayerDirectory", {
+          tag,
+          name: tag,
+          nameLower: tag.toLowerCase(),
+          sightings: 1,
+          updatedAt: NOW - ageDays * DAY,
+        });
+      }
+      for (const [fingerprint, ageDays] of [["battle-93d", 93], ["battle-91d", 91]] as const) {
+        await ctx.db.insert("clashPlayerBattles", {
+          tag: "P",
+          fingerprint,
+          battleTime: NOW - ageDays * DAY,
+          result: "win",
+          retentionAt: NOW - ageDays * DAY + 120 * DAY,
+        });
+      }
       for (const [day, count] of [[oldDay, 1_100], [today, 3]] as const) {
         for (let index = 0; index < count; index += 1) {
           await ctx.db.insert("matchupStats", {
@@ -76,13 +115,23 @@ describe("pruneBatch", () => {
       pending = next;
     }
     expect(pending).toEqual([]);
-    expect(deleted).toBe(20 + 1_100 + 1);
+    expect(deleted).toBe(20 + 1_100 + 1 + 3);
 
     const left = await t.run(async (ctx) => ({
       cache: (await ctx.db.query("apiCache").collect()).map((row) => row.key),
       matchups: (await ctx.db.query("matchupStats").collect()).length,
       seen: (await ctx.db.query("clashSeenBattles").collect()).map((row) => row.fingerprint),
+      decks: (await ctx.db.query("deckStats").collect()).map((row) => row.deckHash),
+      directory: (await ctx.db.query("clashPlayerDirectory").collect()).map((row) => row.tag),
+      activity: (await ctx.db.query("clashPlayerBattles").collect()).map((row) => row.fingerprint),
     }));
-    expect(left).toEqual({ cache: ["player:fresh"], matchups: 3, seen: ["new"] });
+    expect(left).toEqual({
+      cache: ["player:fresh"],
+      matchups: 3,
+      seen: ["new"],
+      decks: ["twenty-days"],
+      directory: ["RECENT"],
+      activity: ["battle-91d"],
+    });
   });
 });
