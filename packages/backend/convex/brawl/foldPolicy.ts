@@ -159,3 +159,171 @@ export function foldBattle(maps: FoldMaps, input: FoldInput): void {
     }
   }
 }
+
+// --- Deferred folding -----------------------------------------------------
+//
+// Ingest stores each new battle's FoldInput on its ledger row instead of
+// updating the aggregate tables battle by battle. A scheduled rollup folds
+// every pending battle in memory and writes each aggregate row once per run,
+// so a (map, bucket, brawler, opponent) pair hit by fifty battles costs one
+// read and one write instead of fifty.
+
+const BUCKETS: readonly TrophyBucket[] = ["0-499", "500-999", "1000+"];
+
+function encodeWon(won: boolean | null): number {
+  return won === true ? 1 : won === false ? 0 : -1;
+}
+
+function decodeWon(value: unknown): boolean | null {
+  return value === 1 ? true : value === 0 ? false : null;
+}
+
+function bucketIndex(bucket: TrophyBucket): number {
+  return Math.max(0, BUCKETS.indexOf(bucket));
+}
+
+function bucketAt(value: unknown): TrophyBucket {
+  return BUCKETS[typeof value === "number" ? value : 0] ?? BUCKETS[0];
+}
+
+/** Compact JSON form of one battle's FoldInput, stored on its ledger row. */
+export function encodeFoldInput(input: FoldInput): string {
+  return JSON.stringify([
+    input.mapId,
+    input.trendDay,
+    input.observedAt,
+    input.people.map((person) => [
+      person.brawlerId,
+      bucketIndex(person.bucket),
+      encodeWon(person.won),
+      person.isStar ? 1 : 0,
+    ]),
+    input.statTeams?.map((team) => [bucketIndex(team.bucket), encodeWon(team.won), team.brawlerIds]) ?? null,
+    input.matchupTeams?.map((team) => [
+      bucketIndex(team.bucket),
+      encodeWon(team.won),
+      team.brawlerIds,
+      team.people.map((person) => [person.brawlerId, bucketIndex(person.bucket)]),
+    ]) ?? null,
+  ]);
+}
+
+/** Inverse of encodeFoldInput; null for anything that is not a stored fold. */
+export function decodeFoldInput(text: string | undefined): FoldInput | null {
+  if (!text) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 6 || typeof parsed[0] !== "number") return null;
+  const [mapId, trendDay, observedAt, people, statTeams, matchupTeams] = parsed as [
+    number,
+    number | null,
+    number | null,
+    unknown,
+    unknown,
+    unknown,
+  ];
+  if (!Array.isArray(people)) return null;
+  const numbers = (value: unknown): number[] =>
+    Array.isArray(value) ? value.filter((item): item is number => typeof item === "number") : [];
+  return {
+    mapId,
+    trendDay: typeof trendDay === "number" ? trendDay : null,
+    observedAt: typeof observedAt === "number" ? observedAt : null,
+    people: (people as unknown[][]).map((person) => ({
+      brawlerId: Number(person[0]),
+      bucket: bucketAt(person[1]),
+      won: decodeWon(person[2]),
+      isStar: person[3] === 1,
+    })),
+    statTeams: Array.isArray(statTeams)
+      ? (statTeams as unknown[][]).map((team) => ({
+          bucket: bucketAt(team[0]),
+          won: decodeWon(team[1]),
+          brawlerIds: numbers(team[2]),
+          people: [],
+        }))
+      : null,
+    matchupTeams: Array.isArray(matchupTeams)
+      ? (matchupTeams as unknown[][]).map((team) => ({
+          bucket: bucketAt(team[0]),
+          won: decodeWon(team[1]),
+          brawlerIds: numbers(team[2]),
+          people: (Array.isArray(team[3]) ? (team[3] as unknown[][]) : []).map((person) => ({
+            brawlerId: Number(person[0]),
+            bucket: bucketAt(person[1]),
+            won: null,
+            isStar: false,
+          })),
+        }))
+      : null,
+  };
+}
+
+/** Aggregate table one folded delta belongs to. */
+export type FoldTable = "brawler" | "dailyBrawler" | "team" | "matchup" | "dailyMatchup";
+
+export type FoldEntry = {
+  table: FoldTable;
+  key: string;
+  picks: number;
+  wins: number;
+  losses: number;
+  starPlayer: number;
+  firstBattleAt?: number;
+  lastBattleAt?: number;
+  brawlerIds?: number[];
+};
+
+const FOLD_TABLES: ReadonlyArray<[FoldTable, keyof FoldMaps]> = [
+  ["brawler", "brawlerDeltas"],
+  ["dailyBrawler", "dailyBrawlerDeltas"],
+  ["team", "teamDeltas"],
+  ["matchup", "matchupDeltas"],
+  ["dailyMatchup", "dailyMatchupDeltas"],
+];
+
+/**
+ * Every folded delta as a flat list in a deterministic order (table, then
+ * key). A rollup that restarts recomputes the same list from the same
+ * battles, so chunk N always holds the same entries and is applied once.
+ */
+export function foldEntries(maps: FoldMaps): FoldEntry[] {
+  const entries: FoldEntry[] = [];
+  for (const [table, field] of FOLD_TABLES) {
+    const deltas = maps[field] as Map<string, StatDelta & { brawlerIds?: number[] }>;
+    for (const key of [...deltas.keys()].sort()) {
+      const delta = deltas.get(key)!;
+      entries.push({
+        table,
+        key,
+        picks: delta.picks,
+        wins: delta.wins,
+        losses: delta.losses,
+        starPlayer: delta.starPlayer,
+        ...(delta.firstBattleAt !== undefined ? { firstBattleAt: delta.firstBattleAt } : {}),
+        ...(delta.lastBattleAt !== undefined ? { lastBattleAt: delta.lastBattleAt } : {}),
+        ...(delta.brawlerIds ? { brawlerIds: delta.brawlerIds } : {}),
+      });
+    }
+  }
+  return entries;
+}
+
+/** Groups a chunk's entries back into the per-table maps the store applies. */
+export function entriesToMaps(entries: FoldEntry[]): FoldMaps {
+  const maps = newFoldMaps();
+  for (const entry of entries) {
+    const { table, key, brawlerIds, ...delta } = entry;
+    const field = FOLD_TABLES.find(([name]) => name === table)![1];
+    if (field === "teamDeltas") {
+      maps.teamDeltas.set(key, { ...delta, brawlerIds: brawlerIds ?? [] });
+    } else {
+      maps[field].set(key, delta);
+    }
+  }
+  return maps;
+}

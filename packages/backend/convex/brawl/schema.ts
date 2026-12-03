@@ -80,6 +80,12 @@ export const brawlTables = {
     starBrawlerId: v.optional(v.number()),
     battleTime: v.string(),
     ingestedAt: v.number(),
+    /**
+     * Compact fold input (foldPolicy.encodeFoldInput) for brawl/rollup to fold
+     * into the aggregate tables. Absent on rows ingested before deferred
+     * folding, which were aggregated at ingest.
+     */
+    fold: v.optional(v.string()),
   })
     // Every index stores a full copy of the table. Retention and telemetry
     // read by the built-in creation-time index (rows are inserted at
@@ -326,6 +332,19 @@ export const brawlTables = {
     .index("by_club_tag_and_recorded_at", ["clubTag", "recordedAt"])
     .index("by_player_tag_and_recorded_at", ["playerTag", "recordedAt"])
     .index("by_type_and_recorded_at", ["type", "recordedAt"]),
+
+  /**
+   * Single row: progress of the deferred battle fold. `cursor` is the creation
+   * time up to which ledger rows are folded. While a run is applying its
+   * chunks, `rangeEnd` and `nextChunk` make each chunk apply exactly once even
+   * if the run is interrupted and restarted.
+   */
+  brawlFoldState: defineTable({
+    cursor: v.number(),
+    rangeEnd: v.optional(v.number()),
+    nextChunk: v.optional(v.number()),
+    updatedAt: v.number(),
+  }),
 
   ingestCursors: defineTable({
     key: v.string(),

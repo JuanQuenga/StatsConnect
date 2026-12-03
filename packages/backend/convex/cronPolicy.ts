@@ -48,3 +48,12 @@ export function rollupScheduleIsConsistent(): boolean {
     ROLLUP_FULL_INTERVAL_MINUTES % ROLLUP_FAST_INTERVAL_MINUTES === 0
   );
 }
+
+/**
+ * How often new Brawl battles are folded into the map, brawler, team and
+ * matchup aggregates. Folding in bulk is what keeps ingest I/O low: the longer
+ * the interval, the more battles share each aggregate row and the fewer rows
+ * are rewritten. The cost is freshness: meta pages trail ingest by up to one
+ * interval.
+ */
+export const BRAWL_FOLD_INTERVAL_HOURS = 6;

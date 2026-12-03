@@ -493,11 +493,15 @@ async function expiredRows(
 ): Promise<ExpiredRow[]> {
   const cutoffs = retentionCutoffs(now);
   switch (category) {
-    case "battles":
+    case "battles": {
+      // Never delete a ledger row the deferred fold has not consumed yet.
+      const fold = await ctx.db.query("brawlFoldState").first();
+      const cutoff = fold ? Math.min(cutoffs.battleCutoff, fold.cursor) : cutoffs.battleCutoff;
       return ctx.db
         .query("brawlSeenBattles")
-        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoffs.battleCutoff))
+        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff))
         .take(limit);
+    }
     case "fetchLogs":
       return ctx.db
         .query("brawlApiFetchLogs")

@@ -7,7 +7,7 @@ function equal<T>(actual: T, expected: T, message: string): void {
 }
 
 const ingestSource = await readFile(
-  new URL("../convex/brawl/ingest.ts", import.meta.url),
+  new URL("../convex/brawl/foldStore.ts", import.meta.url),
   "utf8",
 );
 const foldSource = await readFile(

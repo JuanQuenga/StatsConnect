@@ -1,6 +1,7 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
 import {
+  BRAWL_FOLD_INTERVAL_HOURS,
   ROLLUP_FAST_INTERVAL_MINUTES,
   ROLLUP_FULL_INTERVAL_MINUTES,
   rollupWindowsForCron,
@@ -43,6 +44,11 @@ crons.interval(
   "brawl: crawl due player battle logs",
   { minutes: 2 },
   internal.brawl.crawler.crawl,
+);
+crons.interval(
+  "brawl: fold new battles into meta stats",
+  { hours: BRAWL_FOLD_INTERVAL_HOURS },
+  internal.brawl.rollup.foldPending,
 );
 crons.interval(
   "brawl: prune expired crawler telemetry",
