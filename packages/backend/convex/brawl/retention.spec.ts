@@ -21,7 +21,8 @@ describe("retainPipelineData", () => {
     // ~110 KB per row, as in production: 40 of them in one read is what used
     // to push the single shared transaction past the 16 MiB read limit.
     const payload = "x".repeat(110_000);
-    const runId = await t.run(async (ctx) => {
+    vi.setSystemTime(stale);
+    await t.run(async (ctx) => {
       for (let index = 0; index < 40; index += 1) {
         await ctx.db.insert("brawlPlayerCache", { tag: `#C${index}`, profileJson: payload, updatedAt: stale });
       }
@@ -37,6 +38,9 @@ describe("retainPipelineData", () => {
           ingestedAt: stale,
         });
       }
+    });
+    vi.setSystemTime(NOW);
+    const runId = await t.run(async (ctx) => {
       await ctx.db.insert("brawlSeenBattles", {
         dedupeKey: "fresh",
         mapId: 1,
@@ -70,8 +74,16 @@ describe("retainPipelineData", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = convexTest(schema, modules);
-    const runId = await t.run(async (ctx) => {
-      const seen = (dedupeKey: string, ageDays: number) =>
+    // Ledger and matchup rows expire by creation time, so create them then.
+    const at = async (ageDays: number, insert: (ctx: Parameters<Parameters<typeof t.run>[0]>[0]) => Promise<unknown>) => {
+      vi.setSystemTime(NOW - ageDays * DAY);
+      await t.run(async (ctx) => {
+        await insert(ctx);
+      });
+      vi.setSystemTime(NOW);
+    };
+    const seenRow = (dedupeKey: string, ageDays: number) =>
+      at(ageDays, (ctx) =>
         ctx.db.insert("brawlSeenBattles", {
           dedupeKey,
           mapId: 1,
@@ -80,10 +92,9 @@ describe("retainPipelineData", () => {
           brawlerIds: [1, 2],
           battleTime: "20261101T000000.000Z",
           ingestedAt: NOW - ageDays * DAY,
-        });
-      await seen("ledger-8d", 8);
-      await seen("ledger-6d", 6);
-      const matchup = (day: number, ageDays: number) =>
+        }));
+    const matchupRow = (day: number, ageDays: number) =>
+      at(ageDays, (ctx) =>
         ctx.db.insert("dailyBrawlerMatchups", {
           day,
           mapId: 1,
@@ -95,9 +106,13 @@ describe("retainPipelineData", () => {
           picks: 1,
           firstBattleAt: NOW - ageDays * DAY,
           lastBattleAt: NOW - ageDays * DAY,
-        });
-      await matchup(31, 31);
-      await matchup(29, 29);
+        }));
+    // Oldest first: creation times only move forward.
+    await matchupRow(31, 31);
+    await matchupRow(29, 29);
+    await seenRow("ledger-8d", 8);
+    await seenRow("ledger-6d", 6);
+    const runId = await t.run(async (ctx) => {
       const directory = (tag: string, ageDays: number) =>
         ctx.db.insert("brawlPlayerDirectory", {
           tag,

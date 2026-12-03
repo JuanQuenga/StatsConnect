@@ -96,10 +96,15 @@ export const ingestBattleLogItems = internalMutation({
           const playerTag = focus.slice(1);
           const mode = String(raw.event?.mode || raw.battle?.mode || "unknown");
           const dedupeKey = `${raw.battleTime}|${mode}|${focusPlayer.brawler?.id ?? 0}`;
-          const existingPlayerBattle = await ctx.db
+          // The dedupe key starts with the battle time, so the history index
+          // narrows the lookup to this player's battles in the same second.
+          const sameSecond = await ctx.db
             .query("playerBattles")
-            .withIndex("by_player_and_dedupe", (q) => q.eq("playerTag", playerTag).eq("dedupeKey", dedupeKey))
-            .unique();
+            .withIndex("by_player_and_battle_time", (q) =>
+              q.eq("playerTag", playerTag).eq("battleTimestamp", timestamp),
+            )
+            .take(16);
+          const existingPlayerBattle = sameSecond.some((row) => row.dedupeKey === dedupeKey);
           if (!existingPlayerBattle) {
             const mapId = Number(raw.event?.id);
             const rank = Number(raw.battle?.rank);

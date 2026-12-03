@@ -679,7 +679,7 @@ export const pruneBatch = internalMutation({
         500
       );
       await remove(
-        await ctx.db.query("matchupStats").withIndex("by_day", (q) => q.lt("day", matchupCutoff)).take(1_000),
+        await ctx.db.query("matchupStats").withIndex("by_day_and_mode", (q) => q.lt("day", matchupCutoff)).take(1_000),
         1_000
       );
       await remove(

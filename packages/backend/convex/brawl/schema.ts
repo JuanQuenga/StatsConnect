@@ -81,9 +81,10 @@ export const brawlTables = {
     battleTime: v.string(),
     ingestedAt: v.number(),
   })
-    .index("by_dedupe", ["dedupeKey"])
-    .index("by_map", ["mapId"])
-    .index("by_ingested_at", ["ingestedAt"]),
+    // Every index stores a full copy of the table. Retention and telemetry
+    // read by the built-in creation-time index (rows are inserted at
+    // ingestedAt), so the ledger carries only its dedupe lookup.
+    .index("by_dedupe", ["dedupeKey"]),
 
   mapBrawlerStats: defineTable({
     mapId: v.number(),
@@ -139,8 +140,8 @@ export const brawlTables = {
   })
     .index("by_map_brawler_bucket_and_day", ["mapId", "brawlerId", "trophyBucket", "day"])
     .index("by_bucket_and_day", ["trophyBucket", "day"])
-    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"])
-    .index("by_last_battle_at", ["lastBattleAt"]),
+    // Retention reads by the built-in creation-time index.
+    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"]),
 
   dailyBrawlerMatchups: defineTable({
     day: v.number(),
@@ -161,8 +162,8 @@ export const brawlTables = {
       "opponentBrawlerId",
       "day",
     ])
-    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"])
-    .index("by_last_battle_at", ["lastBattleAt"]),
+    // Retention reads by the built-in creation-time index.
+    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"]),
 
   brawlPlayerDirectory: defineTable({
     tag: v.string(),
@@ -224,8 +225,7 @@ export const brawlTables = {
     fingerprint: v.string(),
     brawlers: v.array(playerRosterEntry),
   })
-    .index("by_tag_and_day", ["tag", "day"])
-    .index("by_day", ["day"]),
+    .index("by_tag_and_day", ["tag", "day"]),
 
   playerBattles: defineTable({
     playerTag: v.string(),
@@ -246,9 +246,9 @@ export const brawlTables = {
     brawlerTrophies: v.optional(v.number()),
     starPlayer: v.boolean(),
   })
-    .index("by_player_and_dedupe", ["playerTag", "dedupeKey"])
-    .index("by_player_and_battle_time", ["playerTag", "battleTimestamp"])
-    .index("by_ingested_at", ["ingestedAt"]),
+    // One index serves history reads and the ingest dedupe lookup; retention
+    // reads by the built-in creation-time index.
+    .index("by_player_and_battle_time", ["playerTag", "battleTimestamp"]),
 
   brawlClubDirectory: defineTable({
     tag: v.string(),

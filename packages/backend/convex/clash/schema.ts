@@ -268,11 +268,11 @@ export const clashTables = {
     uses: v.number(),
     wins: v.number()
   })
-    .index("by_day_and_deck_hash_and_opp_deck_hash", ["day", "deckHash", "oppDeckHash"])
+    // Every index stores a full copy of this table, the largest in Clash.
+    // Retention ranges over `day` through by_day_and_mode.
     .index("by_day_and_deck_hash", ["day", "deckHash"])
     .index("by_day_and_mode_and_deck_hash_and_opp_deck_hash", ["day", "mode", "deckHash", "oppDeckHash"])
-    .index("by_day_and_mode", ["day", "mode"])
-    .index("by_day", ["day"]),
+    .index("by_day_and_mode", ["day", "mode"]),
 
   /** Per-day card aggregates. Small enough to sum directly in a query. */
   cardStats: defineTable({

@@ -495,7 +495,7 @@ async function expiredRows(
     case "battles":
       return ctx.db
         .query("brawlSeenBattles")
-        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.battleCutoff))
+        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoffs.battleCutoff))
         .take(limit);
     case "fetchLogs":
       return ctx.db
@@ -515,17 +515,17 @@ async function expiredRows(
     case "playerBattles":
       return ctx.db
         .query("playerBattles")
-        .withIndex("by_ingested_at", (q) => q.lt("ingestedAt", cutoffs.playerBattleCutoff))
+        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoffs.playerBattleCutoff))
         .take(limit);
     case "dailyBrawlerStats":
       return ctx.db
         .query("dailyMapBrawlerStats")
-        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyStatsCutoff))
+        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoffs.dailyStatsCutoff))
         .take(limit);
     case "dailyMatchups":
       return ctx.db
         .query("dailyBrawlerMatchups")
-        .withIndex("by_last_battle_at", (q) => q.lt("lastBattleAt", cutoffs.dailyMatchupCutoff))
+        .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoffs.dailyMatchupCutoff))
         .take(limit);
     case "clubSnapshots":
       return ctx.db
@@ -667,7 +667,7 @@ export const pipelineStatus = query({
         .take(1_001),
       ctx.db
         .query("brawlSeenBattles")
-        .withIndex("by_ingested_at", (q) => q.gte("ingestedAt", now - 24 * 60 * 60 * 1_000))
+        .withIndex("by_creation_time", (q) => q.gte("_creationTime", now - 24 * 60 * 60 * 1_000))
         .take(1_001),
       ctx.db
         .query("brawlApiFetchLogs")
