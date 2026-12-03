@@ -14,8 +14,12 @@ import { bump } from "./meta";
 
 const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/;
 
-/** Re-writing an unchanged row is pure write amplification, so throttle it. */
-const REFRESH_MS = 6 * 60 * 60 * 1000;
+/**
+ * Re-writing an unchanged row is pure write amplification, so throttle it.
+ * The refresh only has to keep a still-active player ahead of the 30-day
+ * directory expiry; a rename, clan move or trophy change still lands at once.
+ */
+const REFRESH_MS = 3 * 24 * 60 * 60 * 1000;
 /** Keeps one call inside Convex's per-transaction document budget. */
 const MAX_RECORD_BATCH = 300;
 

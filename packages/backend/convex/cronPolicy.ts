@@ -21,11 +21,11 @@ export function backgroundCronEnabled(env: Record<string, string | undefined>): 
  * Deck rankings are rebuilt from per-day deckStats aggregates, so the 7-day
  * window re-reads seven days of rows on every run. Splitting the windows keeps
  * the 1-day board fresh on the existing 30-minute cadence while the expensive
- * 7-day scan drops to a sixth of that frequency.
+ * 7-day scan, which reads up to 60,000 rows and moves slowly, runs twice a day.
  */
 export const ROLLUP_ALL_WINDOWS = [1, 7] as const;
 export const ROLLUP_FAST_INTERVAL_MINUTES = 30;
-export const ROLLUP_FULL_INTERVAL_MINUTES = 360;
+export const ROLLUP_FULL_INTERVAL_MINUTES = 720;
 
 export type RollupCronKind = "fast" | "full";
 
