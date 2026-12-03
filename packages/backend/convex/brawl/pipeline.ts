@@ -469,6 +469,7 @@ const retentionCategory = v.union(
   v.literal("fetchLogs"),
   v.literal("runs"),
   v.literal("snapshots"),
+  v.literal("rosters"),
   v.literal("playerBattles"),
   v.literal("dailyBrawlerStats"),
   v.literal("dailyMatchups"),
@@ -512,6 +513,9 @@ async function expiredRows(
         .query("playerSnapshots")
         .withIndex("by_recorded_at", (q) => q.lt("recordedAt", cutoffs.snapshotCutoff))
         .take(limit);
+    case "rosters":
+      // Rosters are no longer written or read, so every row is expired.
+      return ctx.db.query("playerSnapshotRosters").take(limit);
     case "playerBattles":
       return ctx.db
         .query("playerBattles")
@@ -589,23 +593,8 @@ export const retainPipelineData = internalMutation({
     const limit = RETENTION_BATCH_ROWS[args.category];
     const rows = await expiredRows(ctx, args.category, now, limit);
 
-    let deleted = rows.length;
+    const deleted = rows.length;
     for (const row of rows) await ctx.db.delete(row._id);
-
-    if (args.category === "snapshots") {
-      // Roster rows live and die with their snapshot; legacy inline rosters
-      // need no extra deletion.
-      for (const row of rows as Array<ExpiredRow & { tag: string; day: number }>) {
-        const roster = await ctx.db
-          .query("playerSnapshotRosters")
-          .withIndex("by_tag_and_day", (q) => q.eq("tag", row.tag).eq("day", row.day))
-          .unique();
-        if (roster) {
-          await ctx.db.delete(roster._id);
-          deleted += 1;
-        }
-      }
-    }
 
     await incrementCounter(ctx, "retention_rows_deleted", deleted, now);
     return { status: "deleted" as const, deleted, more: rows.length === limit };

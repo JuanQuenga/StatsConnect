@@ -37,6 +37,7 @@ export type RetentionCategory =
   | "fetchLogs"
   | "runs"
   | "snapshots"
+  | "rosters"
   | "playerBattles"
   | "dailyBrawlerStats"
   | "dailyMatchups"
@@ -64,6 +65,8 @@ export const RETENTION_BATCH_ROWS: Record<RetentionCategory, number> = {
   runs: 500,
   // Legacy snapshots can carry a ~40 KB inline roster.
   snapshots: 100,
+  // Legacy per-day rosters (~35-45 KB each); the whole table drains.
+  rosters: 50,
   playerBattles: 1_000,
   dailyBrawlerStats: 1_000,
   dailyMatchups: 1_000,

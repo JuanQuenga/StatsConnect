@@ -139,6 +139,26 @@ describe("retainPipelineData", () => {
     expect(left).toEqual({ ledger: ["ledger-6d"], matchups: [29], directory: ["RECENT"] });
   });
 
+  test("legacy roster rows drain completely", async () => {
+    const t = convexTest(schema, modules);
+    const runId = await t.run(async (ctx) => {
+      for (let index = 0; index < RETENTION_BATCH_ROWS.rosters + 5; index += 1) {
+        await ctx.db.insert("playerSnapshotRosters", {
+          tag: `P${index}`,
+          day: 20261201,
+          recordedAt: NOW,
+          fingerprint: "f",
+          brawlers: [],
+        });
+      }
+      return await ctx.db.insert("brawlPipelineRuns", { job: "prune", startedAt: NOW, ok: false, state: "running" });
+    });
+    const first = await t.mutation(internal.brawl.pipeline.retainPipelineData, { runId, category: "rosters" });
+    expect(first).toEqual({ status: "deleted", deleted: RETENTION_BATCH_ROWS.rosters, more: true });
+    const second = await t.mutation(internal.brawl.pipeline.retainPipelineData, { runId, category: "rosters" });
+    expect(second).toEqual({ status: "deleted", deleted: 5, more: false });
+  });
+
   test("a finished run deletes nothing", async () => {
     const t = convexTest(schema, modules);
     const runId = await t.run((ctx) =>

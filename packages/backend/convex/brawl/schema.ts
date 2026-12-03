@@ -203,20 +203,18 @@ export const brawlTables = {
     rankedSeasonBestName: v.optional(v.string()),
     rankedBest: v.optional(v.number()),
     rankedBestName: v.optional(v.string()),
-    /** Legacy inline rosters; new snapshots keep rosters in playerSnapshotRosters. */
+    /** Legacy fields. Rosters are no longer stored per day; nothing writes these. */
     brawlers: v.optional(v.array(playerRosterEntry)),
-    /** Fingerprint of the roster stored in playerSnapshotRosters for this day. */
     rosterFingerprint: v.optional(v.string()),
-    /** When that roster row was last written; spaces opt-in roster refreshes. */
     rosterRecordedAt: v.optional(v.number()),
   })
     .index("by_tag_and_day", ["tag", "day"])
     .index("by_recorded_at", ["recordedAt"]),
 
   /**
-   * Full brawler roster for one daily snapshot, stored separately so the
-   * frequently-read and patched snapshot document stays small. recordProfile
-   * only rewrites a roster when its fingerprint changes.
+   * Legacy: one full brawler roster (~35 KB) per player per day. No page read
+   * them and they were the largest table, so recordProfile stopped writing
+   * them and the retention job drains the rows. Remove the table once empty.
    */
   playerSnapshotRosters: defineTable({
     tag: v.string(),
