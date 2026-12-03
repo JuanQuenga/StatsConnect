@@ -239,7 +239,7 @@ export const ingestBattleLogItems = internalMutation({
       };
 
       // The aggregate tables are not touched here. The ledger row carries the
-      // battle's fold input and brawl/rollup:foldPending folds every pending
+      // battle's fold input and brawl/rollupNode:foldPending folds every pending
       // battle in one pass, writing each aggregate row once per run instead
       // of once per battle.
       await ctx.db.insert("brawlSeenBattles", {

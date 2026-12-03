@@ -24,6 +24,7 @@ import type * as brawl_pipeline from "../brawl/pipeline.js";
 import type * as brawl_pipelinePolicy from "../brawl/pipelinePolicy.js";
 import type * as brawl_players from "../brawl/players.js";
 import type * as brawl_rollup from "../brawl/rollup.js";
+import type * as brawl_rollupNode from "../brawl/rollupNode.js";
 import type * as brawl_rosterPolicy from "../brawl/rosterPolicy.js";
 import type * as brawl_stats from "../brawl/stats.js";
 import type * as brawl_upstreamIntake from "../brawl/upstreamIntake.js";
@@ -101,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   "brawl/pipelinePolicy": typeof brawl_pipelinePolicy;
   "brawl/players": typeof brawl_players;
   "brawl/rollup": typeof brawl_rollup;
+  "brawl/rollupNode": typeof brawl_rollupNode;
   "brawl/rosterPolicy": typeof brawl_rosterPolicy;
   "brawl/stats": typeof brawl_stats;
   "brawl/upstreamIntake": typeof brawl_upstreamIntake;

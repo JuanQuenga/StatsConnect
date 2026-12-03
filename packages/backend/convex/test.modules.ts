@@ -10,6 +10,7 @@ export const modules = {
   "./brawl/ingest.ts": () => import("./brawl/ingest"),
   "./brawl/players.ts": () => import("./brawl/players"),
   "./brawl/rollup.ts": () => import("./brawl/rollup"),
+  "./brawl/rollupNode.ts": () => import("./brawl/rollupNode"),
   "./clash/meta.ts": () => import("./clash/meta"),
   "./clash/summaries.ts": () => import("./clash/summaries"),
 };

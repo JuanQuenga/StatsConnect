@@ -5,7 +5,7 @@ import schema from "../schema";
 import { modules } from "../test.modules";
 import { decodeFoldInput, foldBattle, foldEntries, newFoldMaps } from "./foldPolicy";
 import { applyFoldMaps } from "./foldStore";
-import { FOLD_CHUNK_ENTRIES } from "./rollup";
+import { FOLD_CHUNK_ENTRIES } from "./foldPolicy";
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const MINUTE = 60_000;
@@ -111,7 +111,7 @@ describe("deferred battle folding", () => {
     }
 
     vi.setSystemTime(NOW + 2 * MINUTE);
-    const run = await t.action(internal.brawl.rollup.foldPending, {});
+    const run = await t.action(internal.brawl.rollupNode.foldPending, {});
     expect(run).toMatchObject({ battles: 4, finished: true });
     expect(run.entries).toBeGreaterThan(0);
 
@@ -132,7 +132,7 @@ describe("deferred battle folding", () => {
 
     // A second run has nothing new and changes nothing.
     vi.setSystemTime(NOW + 10 * MINUTE);
-    expect(await t.action(internal.brawl.rollup.foldPending, {})).toMatchObject({ battles: 0, entries: 0, finished: true });
+    expect(await t.action(internal.brawl.rollupNode.foldPending, {})).toMatchObject({ battles: 0, entries: 0, finished: true });
     expect(await aggregates(t)).toEqual(folded);
   });
 
@@ -167,7 +167,7 @@ describe("deferred battle folding", () => {
     });
 
     vi.setSystemTime(NOW + 6 * MINUTE);
-    const resumed = await t.action(internal.brawl.rollup.foldPending, {});
+    const resumed = await t.action(internal.brawl.rollupNode.foldPending, {});
     expect(resumed).toMatchObject({ battles: 4, finished: true });
 
     const reference = convexTest(schema, modules);
@@ -177,7 +177,7 @@ describe("deferred battle folding", () => {
     expect(await aggregates(t)).toEqual(await aggregates(reference));
 
     vi.setSystemTime(NOW + 9 * MINUTE);
-    expect(await t.action(internal.brawl.rollup.foldPending, {})).toMatchObject({ battles: 1, finished: true });
+    expect(await t.action(internal.brawl.rollupNode.foldPending, {})).toMatchObject({ battles: 1, finished: true });
     const late = await t.run((ctx) =>
       ctx.db.query("mapBrawlerStats").withIndex("by_map_bucket", (q) => q.eq("mapId", 15000003)).collect(),
     );
@@ -198,7 +198,7 @@ describe("deferred battle folding", () => {
     expect(await t.mutation(internal.brawl.pipeline.retainPipelineData, { runId, category: "battles" })).toMatchObject({
       deleted: 0,
     });
-    await t.action(internal.brawl.rollup.foldPending, {});
+    await t.action(internal.brawl.rollupNode.foldPending, {});
     expect(await t.mutation(internal.brawl.pipeline.retainPipelineData, { runId, category: "battles" })).toMatchObject({
       deleted: 4,
     });

@@ -284,6 +284,7 @@ The canonical `packages/backend/convex/crons.ts` registers 11 jobs:
 | Brawl | Discover ranked players and club members | 6 hours |
 | Brawl | Crawl due player battle logs | 2 minutes |
 | Brawl | Prune crawler telemetry | 6 hours |
+| Brawl | Fold new battles into meta stats | 24 hours |
 | Clash | Refill crawl queue | 6 hours |
 | Clash | Crawl battle logs | 2 minutes |
 | Clash | Roll up deck rankings | 30 minutes |
@@ -300,7 +301,7 @@ The table above predates several cadence changes; `packages/backend/convex/crons
 - **Every index is a full copy of its table.** Convex bills index storage as document bytes times the number of indexes. Before adding an index to a table with millions of rows, check whether an existing index or the built-in `by_creation_time` index already serves the query.
 - **Retention runs one table per transaction.** A Convex transaction may read 16 MiB. `brawl/pipelinePolicy.ts` (`RETENTION_BATCH_ROWS`) and the phases in `clash/meta.ts` (`pruneBatch`) size each batch to the table's row size. A new table with large rows needs its own small batch; never add it to a batch of small rows.
 - **Retention windows match the longest reader.** The windows live in `retentionCutoffs` (Brawl) and the constants at the top of `clash/meta.ts`. Lengthening one multiplies that table's storage.
-- **Brawl aggregates are folded in bulk.** Ingest writes one `brawlSeenBattles` row per battle; `brawl/rollup:foldPending` folds them into the map, brawler, team and matchup tables every `BRAWL_FOLD_INTERVAL_HOURS`. Do not update those tables from ingest again: per-battle updates were 42% of the team's database I/O.
+- **Brawl aggregates are folded in bulk.** Ingest writes one `brawlSeenBattles` row per battle; `brawl/rollupNode:foldPending` (Node runtime, for memory) folds them into the map, brawler, team and matchup tables every `BRAWL_FOLD_INTERVAL_HOURS` (24, so meta pages trail ingest by up to a day). Do not update those tables from ingest again: per-battle updates were 42% of the team's database I/O.
 - **Per-day player rosters are not stored.** `playerSnapshots` keeps scalar counts only.
 
 After a deploy that changes any of this, check the prune runs in `brawlPipelineRuns` and `clashPipelineRuns`: a failed run means nothing is being deleted.

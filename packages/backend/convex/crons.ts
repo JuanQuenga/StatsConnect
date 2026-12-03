@@ -48,7 +48,7 @@ crons.interval(
 crons.interval(
   "brawl: fold new battles into meta stats",
   { hours: BRAWL_FOLD_INTERVAL_HOURS },
-  internal.brawl.rollup.foldPending,
+  internal.brawl.rollupNode.foldPending,
 );
 crons.interval(
   "brawl: prune expired crawler telemetry",

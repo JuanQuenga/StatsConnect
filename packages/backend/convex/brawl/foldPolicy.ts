@@ -327,3 +327,6 @@ export function entriesToMaps(entries: FoldEntry[]): FoldMaps {
   }
   return maps;
 }
+
+/** Aggregate rows read and written per apply transaction of the Brawl fold. */
+export const FOLD_CHUNK_ENTRIES = 1_000;

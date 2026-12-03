@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery } from "../_generated/server";
-import { backgroundCronEnabled } from "../cronPolicy";
+import { internalMutation, internalQuery } from "../_generated/server";
 import {
   decodeFoldInput,
   entriesToMaps,
@@ -15,7 +14,9 @@ import { applyFoldMaps } from "./foldStore";
 declare const process: { env: Record<string, string | undefined> };
 
 /**
- * Deferred battle folding.
+ * Deferred battle folding. The action that drives it, `brawl/rollupNode:foldPending`, runs
+ * in the Node runtime: a day of battles folds to a few hundred thousand entries in memory,
+ * more than the default runtime's 64 MB allows.
  *
  * Ingest writes one ledger row per new battle and nothing else. This rollup
  * folds every battle ingested since the last run in memory and applies the
@@ -33,15 +34,13 @@ declare const process: { env: Record<string, string | undefined> };
 
 /** Ledger rows read per page. Rows are ~0.8 KB, so a page is about 1.5 MB. */
 const FOLD_PAGE_ROWS = 2_000;
-/** Aggregate rows read and written per apply transaction. */
-export const FOLD_CHUNK_ENTRIES = 1_000;
 /** Rows newer than this are left for the next run so in-flight ingests settle. */
 const FOLD_SETTLE_MS = 60_000;
 /**
  * First run only: how far back to look for rows that carry a fold input.
  * Covers the time between deploying deferred folding and the first run.
  */
-const FOLD_FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60 * 1_000;
+const FOLD_FIRST_RUN_LOOKBACK_MS = 48 * 60 * 60 * 1_000;
 
 const foldEntry = v.object({
   table: v.union(
@@ -148,51 +147,3 @@ export const finishFold = internalMutation({
   },
 });
 
-export const foldPending = internalAction({
-  args: {},
-  returns: v.object({ battles: v.number(), entries: v.number(), chunks: v.number(), finished: v.boolean() }),
-  handler: async (ctx): Promise<{ battles: number; entries: number; chunks: number; finished: boolean }> => {
-    if (!backgroundCronEnabled(process.env)) return { battles: 0, entries: 0, chunks: 0, finished: false };
-    const range: { rangeStart: number; rangeEnd: number; nextChunk: number } = await ctx.runMutation(
-      internal.brawl.rollup.beginFold,
-      {},
-    );
-
-    const maps = newFoldMaps();
-    let battles = 0;
-    let cursor: string | null = null;
-    for (;;) {
-      const page: { folds: string[]; rows: number; isDone: boolean; continueCursor: string } =
-        await ctx.runQuery(internal.brawl.rollup.foldPage, {
-          rangeStart: range.rangeStart,
-          rangeEnd: range.rangeEnd,
-          cursor,
-        });
-      for (const text of page.folds) {
-        const input = decodeFoldInput(text);
-        if (!input) continue;
-        foldBattle(maps, input);
-        battles += 1;
-      }
-      if (page.isDone) break;
-      cursor = page.continueCursor;
-    }
-
-    const entries = foldEntries(maps);
-    const chunks = Math.ceil(entries.length / FOLD_CHUNK_ENTRIES);
-    for (let index = range.nextChunk; index < chunks; index += 1) {
-      const result: { applied: boolean } = await ctx.runMutation(internal.brawl.rollup.applyFoldChunk, {
-        rangeEnd: range.rangeEnd,
-        index,
-        entries: entries.slice(index * FOLD_CHUNK_ENTRIES, (index + 1) * FOLD_CHUNK_ENTRIES),
-      });
-      // Another run owns this range (overlapping cron ticks); let it finish.
-      if (!result.applied) return { battles, entries: entries.length, chunks, finished: false };
-    }
-    const done: { finished: boolean } = await ctx.runMutation(internal.brawl.rollup.finishFold, {
-      rangeEnd: range.rangeEnd,
-      chunks,
-    });
-    return { battles, entries: entries.length, chunks, finished: done.finished };
-  },
-});

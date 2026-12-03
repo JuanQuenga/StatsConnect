@@ -54,6 +54,6 @@ export function rollupScheduleIsConsistent(): boolean {
  * matchup aggregates. Folding in bulk is what keeps ingest I/O low: the longer
  * the interval, the more battles share each aggregate row and the fewer rows
  * are rewritten. The cost is freshness: meta pages trail ingest by up to one
- * interval.
+ * interval. Once a day keeps each daily aggregate row to a single write per day.
  */
-export const BRAWL_FOLD_INTERVAL_HOURS = 6;
+export const BRAWL_FOLD_INTERVAL_HOURS = 24;
