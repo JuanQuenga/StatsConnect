@@ -21,11 +21,11 @@ export function backgroundCronEnabled(env: Record<string, string | undefined>): 
  * Deck rankings are rebuilt from per-day deckStats aggregates, so the 7-day
  * window re-reads seven days of rows on every run. Splitting the windows keeps
  * the 1-day board fresh on the existing 30-minute cadence while the expensive
- * 7-day scan drops to a sixth of that frequency.
+ * 7-day scan, which reads up to 60,000 rows and moves slowly, runs twice a day.
  */
 export const ROLLUP_ALL_WINDOWS = [1, 7] as const;
 export const ROLLUP_FAST_INTERVAL_MINUTES = 30;
-export const ROLLUP_FULL_INTERVAL_MINUTES = 360;
+export const ROLLUP_FULL_INTERVAL_MINUTES = 720;
 
 export type RollupCronKind = "fast" | "full";
 
@@ -48,3 +48,12 @@ export function rollupScheduleIsConsistent(): boolean {
     ROLLUP_FULL_INTERVAL_MINUTES % ROLLUP_FAST_INTERVAL_MINUTES === 0
   );
 }
+
+/**
+ * How often new Brawl battles are folded into the map, brawler, team and
+ * matchup aggregates. Folding in bulk is what keeps ingest I/O low: the longer
+ * the interval, the more battles share each aggregate row and the fewer rows
+ * are rewritten. The cost is freshness: meta pages trail ingest by up to one
+ * interval. Once a day keeps each daily aggregate row to a single write per day.
+ */
+export const BRAWL_FOLD_INTERVAL_HOURS = 24;

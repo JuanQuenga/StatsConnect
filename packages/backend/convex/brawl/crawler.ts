@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import { boundedInteger, envEnabled } from "./controls";
 import { backgroundCronEnabled } from "../cronPolicy";
+import { drainRetention } from "./pipelinePolicy";
 import {
   brawlTagKey,
   createBrawlUpstreamIntake,
@@ -346,19 +347,20 @@ export const prune = internalAction({
     let deleted = 0;
 
     try {
-      for (let batch = 0; batch < 20; batch += 1) {
-        const result = await ctx.runMutation(internal.brawl.pipeline.retainPipelineData, {
+      const result = await drainRetention(async (category) => {
+        const batch = await ctx.runMutation(internal.brawl.pipeline.retainPipelineData, {
           runId,
-          limit: 256,
+          category,
         });
-        if (result.status !== "deleted") throw new Error("Prune run is no longer active");
-        deleted += result.deleted;
-        if (!result.more) break;
-      }
+        if (batch.status !== "deleted") throw new Error("Prune run is no longer active");
+        return batch;
+      });
+      deleted = result.deleted;
+      const backlog = result.drained ? "" : "; backlog remains for the next run";
       await ctx.runMutation(internal.brawl.pipeline.completePipelineRun, {
         runId,
         outcome: "succeeded",
-        note: `Deleted ${deleted} expired rows`,
+        note: `Deleted ${deleted} expired rows${backlog}`,
       });
       return { deleted };
     } catch (error: unknown) {

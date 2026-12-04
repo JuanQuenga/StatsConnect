@@ -1,65 +1,8 @@
-import {
-  rosterFingerprint,
-  rosterNeedsWrite,
-  rosterRefreshMs,
-  rosterRewriteDue,
-  snapshotScalarsChanged,
-  type RosterEntryLike,
-} from "./rosterPolicy.ts";
+import { snapshotScalarsChanged } from "./rosterPolicy.ts";
 
 function equal(actual: unknown, expected: unknown, message: string): void {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${String(expected)}, received ${String(actual)}`);
-  }
+  if (actual !== expected) throw new Error(`${message}: expected ${String(expected)}, received ${String(actual)}`);
 }
-
-function brawler(id: number, trophies: number): RosterEntryLike {
-  return {
-    id,
-    name: `Brawler ${id}`,
-    power: 11,
-    rank: 30,
-    trophies,
-    highestTrophies: trophies,
-    gadgets: [{ id: 1 }],
-    starPowers: [],
-    gears: [{ id: 2 }, { id: 3 }],
-    hypercharges: [],
-  };
-}
-
-const roster = [brawler(16_000_001, 500), brawler(16_000_002, 750)];
-const fingerprint = rosterFingerprint(roster);
-
-equal(rosterFingerprint(roster), fingerprint, "identical rosters share a fingerprint");
-equal(
-  rosterFingerprint([...roster].reverse()),
-  fingerprint,
-  "roster order does not change the fingerprint",
-);
-
-// Trophy drift is the common case; it must change the fingerprint.
-const drifted = [brawler(16_000_001, 505), brawler(16_000_002, 750)];
-equal(
-  rosterFingerprint(drifted) !== fingerprint,
-  true,
-  "a trophy change produces a different fingerprint",
-);
-
-// A new gadget changes the roster without changing trophies.
-const withGadget = [
-  { ...brawler(16_000_001, 500), gadgets: [{ id: 1 }, { id: 9 }] },
-  brawler(16_000_002, 750),
-];
-equal(
-  rosterFingerprint(withGadget) !== fingerprint,
-  true,
-  "a new gadget produces a different fingerprint",
-);
-
-equal(rosterNeedsWrite(undefined, fingerprint), true, "legacy rows without a fingerprint get one");
-equal(rosterNeedsWrite(fingerprint, fingerprint), false, "unchanged rosters are not rewritten");
-equal(rosterNeedsWrite(fingerprint, rosterFingerprint(drifted)), true, "changed rosters are rewritten");
 
 // Scalar comparison must stay field-accurate: only listed fields count.
 const scalars = {
@@ -95,13 +38,4 @@ equal(
   "a cleared rank is detected",
 );
 
-// Roster refresh spacing is opt-in: unset keeps rewriting on every change.
-equal(rosterRefreshMs({}), 0, "unset refresh spacing keeps the old behaviour");
-equal(rosterRefreshMs({ BRAWL_ROSTER_REFRESH_MINUTES: "abc" }), 0, "invalid spacing is ignored");
-equal(rosterRefreshMs({ BRAWL_ROSTER_REFRESH_MINUTES: "1440" }), 86_400_000, "minutes become milliseconds");
-equal(rosterRewriteDue(1_000, 1_001, 0), true, "no spacing always rewrites");
-equal(rosterRewriteDue(undefined, 1_001, 60_000), true, "rows without a write time rewrite");
-equal(rosterRewriteDue(1_000, 30_000, 60_000), false, "a recent rewrite defers the next one");
-equal(rosterRewriteDue(1_000, 61_000, 60_000), true, "an old rewrite allows the next one");
-
-console.log("ok - roster fingerprints and snapshot scalar comparison");
+console.log("ok - snapshot scalar comparison");

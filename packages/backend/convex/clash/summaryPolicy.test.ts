@@ -121,9 +121,9 @@ const now = dayStartMs(20260901) + 3 * 60 * 60 * 1000;
 const planned = planCardSummaryPairs(
   [
     { mode: "ladder", day: 20260826, lastComputedAt: now - 90 * 60 * 1000 },
-    { mode: "ladder", day: 20260901, lastComputedAt: now - 5 * 60 * 60 * 1000 },
+    { mode: "ladder", day: 20260901, lastComputedAt: now - 9 * 60 * 60 * 1000 },
     { mode: "pathOfLegends", day: 20260901 },
-    { mode: "pathOfLegends", day: 20260831, lastComputedAt: now - 5 * 60 * 60 * 1000 },
+    { mode: "pathOfLegends", day: 20260831, lastComputedAt: now - 9 * 60 * 60 * 1000 },
     { mode: "challenge", day: 20260901, lastComputedAt: now - 60 * 60 * 1000 },
   ],
   now,
@@ -162,7 +162,7 @@ deepEqual(
       { mode: "ladder", day: 20260829, lastComputedAt: frozenAt },
       { mode: "ladder", day: 20260830, lastComputedAt: frozenAt },
     ],
-    frozenAt + 6 * hour,
+    frozenAt + 9 * hour,
   ).map((pair) => pair.day),
   [20260830],
   "clean frozen pairs are never planned",

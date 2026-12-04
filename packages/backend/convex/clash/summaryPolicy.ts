@@ -20,8 +20,12 @@ export const DETAIL_MATCHUP_DAY_LIMIT = 600;
  */
 export const SUMMARY_ENTRY_CAP = 128;
 
-/** Rolling freshness window for volatile (today/yesterday) summaries. */
-export const CARD_SUMMARY_REFRESH_MS = 4 * 60 * 60 * 1000;
+/**
+ * Rolling freshness window for volatile (today/yesterday) summaries. Each
+ * rebuild reads and rewrites about 2 MB, so the default favours cost; set
+ * CLASH_CARD_SUMMARY_REFRESH_MS lower for fresher card pages.
+ */
+export const CARD_SUMMARY_REFRESH_MS = 8 * 60 * 60 * 1000;
 export const CARD_SUMMARY_REFRESH_ENV = "CLASH_CARD_SUMMARY_REFRESH_MS";
 /**
  * A summary computed this long after its day ended is final and is not

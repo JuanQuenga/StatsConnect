@@ -2,15 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { hourBucket } from "./controls";
-import {
-  rosterFingerprint,
-  rosterNeedsWrite,
-  rosterRefreshMs,
-  rosterRewriteDue,
-  snapshotScalarsChanged,
-} from "./rosterPolicy";
-
-declare const process: { env: Record<string, string | undefined> };
+import { snapshotScalarsChanged } from "./rosterPolicy";
 
 export type PlayerSighting = {
   tag: string;
@@ -99,8 +91,8 @@ const historyResult = v.object({
   rankedSeasonBestName: v.optional(v.string()),
   rankedBest: v.optional(v.number()),
   rankedBestName: v.optional(v.string()),
+  /** Never populated: per-day rosters are no longer stored. */
   brawlers: v.optional(v.array(ownedBrawler)),
-  /** When `brawlers` was captured; may trail `recordedAt` within the day. */
   rosterRecordedAt: v.optional(v.number()),
 });
 
@@ -279,53 +271,16 @@ export const recordProfile = internalMutation({
       rankedBest: args.rankedBest,
       rankedBestName: args.rankedBestName,
     };
-    const fingerprint = rosterFingerprint(args.brawlers);
-    // Every account owns brawlers, so an omitted or empty list means the
-    // payload carried no roster: it never creates, stamps, or clears one.
-    const hasRoster = (args.brawlers?.length ?? 0) > 0;
+    // The owned-brawler roster in the payload (~35 KB) is deliberately not
+    // stored. A copy per player per day was the largest table in the
+    // deployment and no page reads it: the profile page shows the live roster
+    // from the upstream profile. Daily history keeps the scalar counts.
     if (existingSnapshot) {
-      const scalarsChanged = snapshotScalarsChanged(existingSnapshot, snapshot);
-      // BRAWL_ROSTER_REFRESH_MINUTES (opt-in, unset = rewrite on every change)
-      // samples the day's roster: a change inside the window is skipped and
-      // keeps the stored fingerprint, so the next call after the window writes
-      // the then-current roster. Scalars still update on every call, and
-      // history exposes rosterRecordedAt so consumers can see roster age.
-      const rosterChanged =
-        hasRoster &&
-        rosterNeedsWrite(existingSnapshot.rosterFingerprint, fingerprint) &&
-        rosterRewriteDue(existingSnapshot.rosterRecordedAt, now, rosterRefreshMs(process.env));
-      if (!scalarsChanged && !rosterChanged) return { createdSnapshot: false };
-      const rosterFields = rosterChanged ? { rosterFingerprint: fingerprint, rosterRecordedAt: now } : {};
-      await ctx.db.patch(existingSnapshot._id, scalarsChanged ? { ...snapshot, ...rosterFields } : rosterFields);
-      if (rosterChanged) {
-        // The roster rewrite is the expensive part, so it only happens when
-        // the fingerprint says the roster itself actually changed.
-        const existingRoster = await ctx.db
-          .query("playerSnapshotRosters")
-          .withIndex("by_tag_and_day", (q) => q.eq("tag", tag).eq("day", day))
-          .unique();
-        const rosterDoc = { tag, day, recordedAt: now, fingerprint, brawlers: args.brawlers ?? [] };
-        if (existingRoster) await ctx.db.patch(existingRoster._id, rosterDoc);
-        else await ctx.db.insert("playerSnapshotRosters", rosterDoc);
-      }
+      if (!snapshotScalarsChanged(existingSnapshot, snapshot)) return { createdSnapshot: false };
+      await ctx.db.patch(existingSnapshot._id, snapshot);
       return { createdSnapshot: false };
     }
-    await ctx.db.insert("playerSnapshots", {
-      tag,
-      day,
-      ...snapshot,
-      rosterFingerprint: fingerprint,
-      ...(hasRoster ? { rosterRecordedAt: now } : {}),
-    });
-    if (hasRoster && args.brawlers) {
-      await ctx.db.insert("playerSnapshotRosters", {
-        tag,
-        day,
-        recordedAt: now,
-        fingerprint,
-        brawlers: args.brawlers,
-      });
-    }
+    await ctx.db.insert("playerSnapshots", { tag, day, ...snapshot });
     return { createdSnapshot: true };
   },
 });
@@ -393,20 +348,10 @@ export const history = query({
       .withIndex("by_tag_and_day", (q) => q.eq("tag", tag))
       .order("desc")
       .take(limit);
-    return Promise.all(rows.map(async (row) => {
-      // Legacy snapshots carry the roster inline; new snapshots store it
-      // separately, so history keeps returning the same shape. Inline rosters
-      // have no capture time: row.recordedAt moves with every scalar update.
-      let brawlers = row.brawlers;
-      let rosterRecordedAt: number | undefined;
-      if (brawlers === undefined) {
-        const roster = await ctx.db
-          .query("playerSnapshotRosters")
-          .withIndex("by_tag_and_day", (q) => q.eq("tag", row.tag).eq("day", row.day))
-          .unique();
-        brawlers = roster?.brawlers;
-        rosterRecordedAt = roster?.recordedAt;
-      }
+    // Rosters are no longer captured per day (see recordProfile), so history
+    // is the scalar snapshot only; `brawlers` stays in the result type for
+    // API compatibility and is always absent.
+    return rows.map((row) => {
       return {
         day: row.day,
         recordedAt: row.recordedAt,
@@ -428,10 +373,8 @@ export const history = query({
         rankedSeasonBestName: row.rankedSeasonBestName,
         rankedBest: row.rankedBest,
         rankedBestName: row.rankedBestName,
-        brawlers,
-        rosterRecordedAt,
       };
-    }));
+    });
   },
 });
 

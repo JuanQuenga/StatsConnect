@@ -4,7 +4,9 @@ const {
   beginRun,
   claimTarget,
   finishRun,
-  planRetentionBatch,
+  drainRetention,
+  RETENTION_BATCH_ROWS,
+  RETENTION_CATEGORIES,
   retryBackoffMs,
   settleTarget,
 } = (await import(new URL("./pipelinePolicy.ts", import.meta.url).href)) as typeof PipelinePolicy;
@@ -131,79 +133,47 @@ function runFailureScenario(): void {
   assert(duplicate === failed, "second completion does not change a terminal run");
 }
 
-function retentionBatchScenario(): void {
-  const plan = planRetentionBatch(
-    {
-      battles: 10,
-      fetchLogs: 10,
-      runs: 10,
-      snapshots: 10,
-      playerBattles: 10,
-      dailyBrawlerStats: 10,
-      dailyMatchups: 10,
-      clubSnapshots: 10,
-      clubMemberSnapshots: 10,
-      clubActivityEvents: 10,
-      playerCache: 10,
-      apiBudgets: 10,
-      apiTelemetry: 10,
-    },
-    5,
-  );
-  equal(plan.deleted, 5, "retention never exceeds the transaction write budget");
-  equal(plan.delete.battles, 1, "each live category receives a fair share first");
-  equal(plan.delete.fetchLogs, 1, "the batch deletes one fetch log");
-  equal(plan.delete.runs, 1, "the batch deletes one old run");
-  equal(plan.delete.snapshots, 1, "the batch deletes one snapshot");
-  equal(plan.delete.playerBattles, 1, "newer retention categories are not starved");
-  equal(plan.more, true, "remaining rows require another batch");
+async function retentionBatchScenario(): Promise<void> {
+  // Large payload rows must never share the row budget of small rows: 257
+  // cached player payloads in one transaction is what broke retention.
+  assert(RETENTION_BATCH_ROWS.playerCache * 150_000 < 4 * 1024 * 1024, "payload rows stay far below the read limit");
+  assert(RETENTION_BATCH_ROWS.snapshots * 60_000 < 8 * 1024 * 1024, "legacy snapshots stay below the read limit");
 
-  const finalPlan = planRetentionBatch(
-    {
-      battles: 1,
-      fetchLogs: 0,
-      runs: 1,
-      snapshots: 0,
-      playerBattles: 0,
-      dailyBrawlerStats: 0,
-      dailyMatchups: 0,
-      clubSnapshots: 0,
-      clubMemberSnapshots: 0,
-      clubActivityEvents: 0,
-      playerCache: 3,
-      apiBudgets: 0,
-      apiTelemetry: 0,
-    },
-    5,
-  );
-  equal(finalPlan.deleted, 5, "the final batch deletes only available rows");
-  equal(finalPlan.delete.battles, 1, "the original categories still delete");
-  equal(finalPlan.delete.runs, 1, "runs still delete");
-  equal(finalPlan.delete.playerCache, 3, "player cache rows join the shared budget");
-  equal(finalPlan.more, false, "the final batch stops retention scheduling");
+  const backlog = new Map<string, number>([
+    ["battles", 2_500],
+    ["playerCache", 20],
+    ["runs", 1],
+  ]);
+  const order: string[] = [];
+  const result = await drainRetention(async (category) => {
+    order.push(category);
+    const remaining = backlog.get(category) ?? 0;
+    const deleted = Math.min(remaining, RETENTION_BATCH_ROWS[category]);
+    backlog.set(category, remaining - deleted);
+    return { deleted, more: deleted === RETENTION_BATCH_ROWS[category] };
+  });
+  equal(result.deleted, 2_521, "every expired row in every category is deleted");
+  equal(result.drained, true, "a drained backlog stops the run");
+  equal(order.slice(0, RETENTION_CATEGORIES.length).join(), RETENTION_CATEGORIES.join(), "the first pass visits every category once");
+  equal(order.filter((category) => category === "battles").length, 3, "a backlog keeps only its own category running");
+  equal(order.filter((category) => category === "runs").length, 1, "an empty category is visited once per run");
 
-  const clubPlan = planRetentionBatch(
-    {
-      battles: 0,
-      fetchLogs: 0,
-      runs: 0,
-      snapshots: 0,
-      playerBattles: 0,
-      dailyBrawlerStats: 0,
-      dailyMatchups: 0,
-      clubSnapshots: 0,
-      clubMemberSnapshots: 2,
-      clubActivityEvents: 4,
-      playerCache: 0,
-      apiBudgets: 0,
-      apiTelemetry: 0,
-    },
-    3,
+  const failing = await drainRetention(
+    async (category) => ({ deleted: RETENTION_BATCH_ROWS[category], more: true }),
+    { maxCalls: 30 },
   );
-  equal(clubPlan.deleted, 3, "club cleanup counts each concrete table once");
-  equal(clubPlan.delete.clubMemberSnapshots, 2, "member snapshots are planned for deletion");
-  equal(clubPlan.delete.clubActivityEvents, 1, "activity events are planned for deletion");
-  equal(clubPlan.more, true, "remaining activity events keep pagination alive");
+  equal(failing.calls, 30, "the per-run call budget bounds an endless backlog");
+  equal(failing.drained, false, "an unfinished backlog is reported");
+
+  let now = 0;
+  const timed = await drainRetention(
+    async () => {
+      now += 1_000;
+      return { deleted: 1, more: true };
+    },
+    { maxRunMs: 5_000, clock: () => now },
+  );
+  equal(timed.calls, 5, "the time budget bounds a slow run");
 }
 
 console.log("TAP version 13");
@@ -211,4 +181,5 @@ scenario("successful crawl", successfulCrawlScenario);
 scenario("retry and backoff", retryBackoffScenario);
 scenario("expired and stale lease completion", staleLeaseScenario);
 scenario("run failure", runFailureScenario);
-scenario("retention batching", retentionBatchScenario);
+await retentionBatchScenario();
+console.log("ok - retention batching");

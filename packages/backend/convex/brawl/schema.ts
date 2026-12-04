@@ -80,10 +80,17 @@ export const brawlTables = {
     starBrawlerId: v.optional(v.number()),
     battleTime: v.string(),
     ingestedAt: v.number(),
+    /**
+     * Compact fold input (foldPolicy.encodeFoldInput) for brawl/rollup to fold
+     * into the aggregate tables. Absent on rows ingested before deferred
+     * folding, which were aggregated at ingest.
+     */
+    fold: v.optional(v.string()),
   })
-    .index("by_dedupe", ["dedupeKey"])
-    .index("by_map", ["mapId"])
-    .index("by_ingested_at", ["ingestedAt"]),
+    // Every index stores a full copy of the table. Retention and telemetry
+    // read by the built-in creation-time index (rows are inserted at
+    // ingestedAt), so the ledger carries only its dedupe lookup.
+    .index("by_dedupe", ["dedupeKey"]),
 
   mapBrawlerStats: defineTable({
     mapId: v.number(),
@@ -139,8 +146,8 @@ export const brawlTables = {
   })
     .index("by_map_brawler_bucket_and_day", ["mapId", "brawlerId", "trophyBucket", "day"])
     .index("by_bucket_and_day", ["trophyBucket", "day"])
-    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"])
-    .index("by_last_battle_at", ["lastBattleAt"]),
+    // Retention reads by the built-in creation-time index.
+    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"]),
 
   dailyBrawlerMatchups: defineTable({
     day: v.number(),
@@ -161,8 +168,8 @@ export const brawlTables = {
       "opponentBrawlerId",
       "day",
     ])
-    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"])
-    .index("by_last_battle_at", ["lastBattleAt"]),
+    // Retention reads by the built-in creation-time index.
+    .index("by_brawler_bucket_and_day", ["brawlerId", "trophyBucket", "day"]),
 
   brawlPlayerDirectory: defineTable({
     tag: v.string(),
@@ -202,20 +209,18 @@ export const brawlTables = {
     rankedSeasonBestName: v.optional(v.string()),
     rankedBest: v.optional(v.number()),
     rankedBestName: v.optional(v.string()),
-    /** Legacy inline rosters; new snapshots keep rosters in playerSnapshotRosters. */
+    /** Legacy fields. Rosters are no longer stored per day; nothing writes these. */
     brawlers: v.optional(v.array(playerRosterEntry)),
-    /** Fingerprint of the roster stored in playerSnapshotRosters for this day. */
     rosterFingerprint: v.optional(v.string()),
-    /** When that roster row was last written; spaces opt-in roster refreshes. */
     rosterRecordedAt: v.optional(v.number()),
   })
     .index("by_tag_and_day", ["tag", "day"])
     .index("by_recorded_at", ["recordedAt"]),
 
   /**
-   * Full brawler roster for one daily snapshot, stored separately so the
-   * frequently-read and patched snapshot document stays small. recordProfile
-   * only rewrites a roster when its fingerprint changes.
+   * Legacy: one full brawler roster (~35 KB) per player per day. No page read
+   * them and they were the largest table, so recordProfile stopped writing
+   * them and the retention job drains the rows. Remove the table once empty.
    */
   playerSnapshotRosters: defineTable({
     tag: v.string(),
@@ -224,8 +229,7 @@ export const brawlTables = {
     fingerprint: v.string(),
     brawlers: v.array(playerRosterEntry),
   })
-    .index("by_tag_and_day", ["tag", "day"])
-    .index("by_day", ["day"]),
+    .index("by_tag_and_day", ["tag", "day"]),
 
   playerBattles: defineTable({
     playerTag: v.string(),
@@ -246,9 +250,9 @@ export const brawlTables = {
     brawlerTrophies: v.optional(v.number()),
     starPlayer: v.boolean(),
   })
-    .index("by_player_and_dedupe", ["playerTag", "dedupeKey"])
-    .index("by_player_and_battle_time", ["playerTag", "battleTimestamp"])
-    .index("by_ingested_at", ["ingestedAt"]),
+    // One index serves history reads and the ingest dedupe lookup; retention
+    // reads by the built-in creation-time index.
+    .index("by_player_and_battle_time", ["playerTag", "battleTimestamp"]),
 
   brawlClubDirectory: defineTable({
     tag: v.string(),
@@ -328,6 +332,19 @@ export const brawlTables = {
     .index("by_club_tag_and_recorded_at", ["clubTag", "recordedAt"])
     .index("by_player_tag_and_recorded_at", ["playerTag", "recordedAt"])
     .index("by_type_and_recorded_at", ["type", "recordedAt"]),
+
+  /**
+   * Single row: progress of the deferred battle fold. `cursor` is the creation
+   * time up to which ledger rows are folded. While a run is applying its
+   * chunks, `rangeEnd` and `nextChunk` make each chunk apply exactly once even
+   * if the run is interrupted and restarted.
+   */
+  brawlFoldState: defineTable({
+    cursor: v.number(),
+    rangeEnd: v.optional(v.number()),
+    nextChunk: v.optional(v.number()),
+    updatedAt: v.number(),
+  }),
 
   ingestCursors: defineTable({
     key: v.string(),

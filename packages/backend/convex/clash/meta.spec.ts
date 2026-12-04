@@ -172,10 +172,10 @@ describe("ingestBattles", () => {
 
     // Once the refresh window passes, one rebuild absorbs both battles and
     // clears the flag, after which the clean frozen day stays put.
-    expect((await materialize(now + 5 * hour)).skipped).toBe(false);
+    expect((await materialize(now + 9 * hour)).skipped).toBe(false);
     expect(await summaryUses()).toBe(3);
     const rebuilt = await marker();
-    expect(rebuilt?.computedAt).toBe(now + 5 * hour);
+    expect(rebuilt?.computedAt).toBe(now + 9 * hour);
     expect(rebuilt?.dirtySince).toBeUndefined();
     expect((await materialize(now + 30 * DAY_MS)).skipped).toBe(true);
   });
@@ -210,7 +210,7 @@ describe("materializeCardDay", () => {
       if (card) await ctx.db.patch(card._id, { uses: card.uses + 1, wins: card.wins + 1 });
     });
 
-    const at = now + 5 * hour;
+    const at = now + 9 * hour;
     // Other days in the window have no marker at all; only this pair matters.
     const pairsFor = async () =>
       (await t.query(internal.clash.summaries.cardSummaryPairs, { days: 7, modes: ["ladder"], now }))
@@ -242,7 +242,7 @@ describe("materializeCardDay", () => {
     const first = await t.mutation(internal.clash.summaries.materializeCardDay, { mode: "ladder", day, now });
     expect(first.written).toBe(16);
 
-    const refreshAt = now + 5 * 60 * 60 * 1000;
+    const refreshAt = now + 9 * 60 * 60 * 1000;
     const second = await t.mutation(internal.clash.summaries.materializeCardDay, {
       mode: "ladder",
       day,
