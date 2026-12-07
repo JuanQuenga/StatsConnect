@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ChevronRight, X } from "lucide-react";
 import Link from "@/components/Link";
 import { GameCardArt } from "@/components/portfolio/GameCardArt";
@@ -31,14 +31,14 @@ export function MetaDecksView({
   cardReport: CardReport | undefined;
 }) {
   const { copy, count } = useMetaCopy();
-  const result = useQuery(discoverDecksQuery, {
+  const result = useConvexOneShot(discoverDecksQuery, {
     mode: state.mode,
     windowDays: state.windowDays,
     sort: state.sort,
     includeCardIds: state.include,
     excludeCardIds: state.exclude,
     limit: 100
-  });
+  }, { staleTime: 15 * 60_000 });
   const filterKey = `${state.mode}:${state.windowDays}:${state.sort}:${state.include.join(",")}:${state.exclude.join(",")}`;
   const [paging, setPaging] = useState({ key: filterKey, visible: PAGE_SIZE });
   const visible = paging.key === filterKey ? paging.visible : PAGE_SIZE;

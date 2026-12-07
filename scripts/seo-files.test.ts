@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildRobotsTxt, buildSitemapXml, seoDirectory, writeSeoFiles } from "./seo-files.ts";
+import { staticPageDestination } from "./static-site-pages.ts";
 import { hubDocumentPaths, hubRoutes, robotsExcludedPaths, siteOrigin, siteRoutes, siteShellRoutes, type SiteId } from "../shared/site-routes.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -17,7 +18,7 @@ type VercelRewrite = {
 
 type VercelConfiguration = {
   cleanUrls: boolean;
-  redirects: Array<{ source: string }>;
+  redirects: Array<{ source: string; has?: Array<{ type: string; value?: string }> }>;
   rewrites: VercelRewrite[];
 };
 
@@ -52,8 +53,14 @@ test("sitemaps list every inventory route exactly once and omit retired guides",
 });
 
 test("sitemap URLs are final URLs: no trailing slash, .html, client launcher, or vercel.json redirect", async () => {
-  const redirectSources = new Set((await readVercelConfiguration()).redirects.map((redirect) => redirect.source));
+  const redirects = (await readVercelConfiguration()).redirects;
   for (const site of ["hub", "cr", "bs"] as const) {
+    const host = new URL(siteOrigin(site)).host;
+    const redirectSources = new Set(
+      redirects
+        .filter((redirect) => !redirect.has || redirect.has.some((condition) => condition.type === "host" && condition.value === host))
+        .map((redirect) => redirect.source),
+    );
     for (const { path: routePath } of siteRoutes(site)) {
       assert.equal(routePath !== "/" && routePath.endsWith("/"), false, `${site}${routePath} trailing slash`);
       assert.equal(routePath.endsWith(".html"), false, `${site}${routePath} .html`);
@@ -82,7 +89,7 @@ test("the unified build writes one robots and sitemap variant per host and no sh
   await assert.rejects(access(path.join(root, "dist", "sitemap.xml")));
 });
 
-test("vercel.json serves every inventory route through the cached site shell per host", async () => {
+test("vercel.json serves every inventory route through its pre-rendered static page per host", async () => {
   const vercel = await readVercelConfiguration();
   assert.equal(vercel.cleanUrls, true);
   // Every Hub route is the shell home, a static document page, or a site-shell route.
@@ -94,18 +101,18 @@ test("vercel.json serves every inventory route through the cached site shell per
     for (const route of siteShellRoutes(site)) {
       const match = vercel.rewrites.find((rewrite) =>
         rewrite.source === route.path
-        && rewrite.destination === `/api/site-shell?game=${site}&route=${encodeURIComponent(route.path)}`
+        && rewrite.destination === staticPageDestination(site, route.path)
         && rewrite.has?.some((condition) => condition.type === "host" && condition.value === new URL(siteOrigin(site)).host),
       );
-      assert.ok(match, `${site}${route.path} is missing its site-shell rewrite`);
+      assert.ok(match, `${site}${route.path} is missing its static page rewrite`);
     }
   }
-  // The tagged Brawl profile rewrite must precede the site-shell rewrite for the same path.
+  // The bot-gated Brawl profile rewrite must precede the static /players rewrite for the same path.
   const indexOfTaggedProfiles = vercel.rewrites.findIndex((rewrite) =>
     rewrite.destination === "/api/profile-preview?game=bs&tag=:playerTag"
     && rewrite.has?.some((condition) => condition.type === "host"));
   const indexOfShellProfiles = vercel.rewrites.findIndex((rewrite) =>
-    rewrite.source === "/players" && rewrite.destination === "/api/site-shell?game=bs&route=%2Fplayers");
+    rewrite.source === "/players" && rewrite.destination === staticPageDestination("bs", "/players"));
   assert.ok(indexOfTaggedProfiles >= 0 && indexOfShellProfiles > indexOfTaggedProfiles);
 });
 

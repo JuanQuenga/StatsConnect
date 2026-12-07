@@ -128,6 +128,21 @@ async function initializeErrors(config: MonitoringConfig): Promise<void> {
       maxBreadcrumbs: 20,
       // Existing application hooks already handle root, route, and global errors.
       integrations: (defaults) => defaults.filter((integration) => !["GlobalHandlers", "Breadcrumbs", "BrowserSession", "HttpContext"].includes(integration.name)),
+      ignoreErrors: [
+        /ResizeObserver loop/i,
+        /AbortError/i,
+        /Failed to fetch/i,
+        /Load failed/i,
+        /NetworkError/i,
+        /ChunkLoadError/i,
+        /Importing a module script failed/i,
+      ],
+      denyUrls: [
+        /^chrome-extension:\/\//i,
+        /^moz-extension:\/\//i,
+        /^safari-extension:\/\//i,
+        /^safari-web-extension:\/\//i,
+      ],
       beforeSend: (event) => doNotTrack() ? null : sanitizeSentryEvent(event),
     });
     send = (report) => {

@@ -50,8 +50,8 @@ struct BrawlStarsClient: Sendable {
         return payload
     }
 
-    /// Derives the `.convex.site` host from a `.convex.cloud` base URL and builds
-    /// `GET /api/player?tag=#NORMALIZED`.
+    /// Derives `.convex.site` from a `.convex.cloud` base URL while also accepting
+    /// custom HTTPS origins or localhost, then builds `GET /api/player?tag=#NORMALIZED`.
     static func endpointURL(from baseURL: URL, tag: String) throws -> URL {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
               var host = components.host else {
@@ -61,7 +61,7 @@ struct BrawlStarsClient: Sendable {
             host = String(host.dropLast("cloud".count)) + "site"
             components.host = host
         }
-        guard components.host?.hasSuffix(".convex.site") == true else {
+        guard components.scheme == "https" || host == "localhost" || host == "127.0.0.1" else {
             throw GameClientError.invalidEndpoint
         }
         components.path = "/api/player"

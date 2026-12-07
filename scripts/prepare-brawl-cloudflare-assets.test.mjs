@@ -39,7 +39,11 @@ test('quarantines whole failing skin, rewrites shard hashes, preserves source, d
   assert.equal(await readFile(path.join(options.sourceDir, 'catalog', 'old.json'), 'utf8'), source);
   assert.deepEqual(await prepareAssets(options), result);
   assert.equal(await readFile(path.join(options.outputDir, 'catalog.json'), 'utf8'), catalog);
-  assert.match(await readFile(path.join(options.outputDir, '_headers'), 'utf8'), /Access-Control-Allow-Origin: \*/);
+  const headers = await readFile(path.join(options.outputDir, '_headers'), 'utf8');
+  assert.match(headers, /Access-Control-Allow-Origin: \*/);
+  assert.match(headers, /\/catalog\.json\n  Cache-Control: no-cache, must-revalidate/);
+  assert.match(headers, /\/catalog\/\*\n  Cache-Control: public, max-age=31536000, immutable/);
+  assert.match(headers, /\/animations\/\*\n  Cache-Control: public, max-age=31536000, immutable/);
 });
 
 test('refuses overlap and unmarked output', async (t) => {

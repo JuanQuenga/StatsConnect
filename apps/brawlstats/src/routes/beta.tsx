@@ -24,7 +24,8 @@ function PipelineBetaPage() {
   const statusQuery = useQuery({
     queryKey: ["pipeline-status"],
     queryFn: fetchPipelineStatus,
-    refetchInterval: 30_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const status = statusQuery.data;

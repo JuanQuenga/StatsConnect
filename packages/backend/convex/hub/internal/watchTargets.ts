@@ -1,11 +1,13 @@
 import { v } from "convex/values";
-import { internalMutation } from "../../_generated/server";
+import { internalMutation, type MutationCtx } from "../../_generated/server";
 import { backgroundCronEnabled } from "../../cronPolicy";
 import { gameIdValidator, refreshCadenceValidator } from "../schema";
 import {
   completeTargetPoll,
   registerConnectedProfile,
+  touchTarget,
   unregisterWatcher,
+  watchTargetKey,
 } from "../watchTargetModel";
 
 const MAX_DUE_TARGETS = 20;
@@ -158,20 +160,46 @@ export const expireWatchDemands = internalMutation({
   },
 });
 
+export async function pruneOldRefreshBudgets(
+  ctx: MutationCtx,
+  now: number,
+  limit: number,
+): Promise<number> {
+  const currentDay = Math.floor(now / DAY_MS) * DAY_MS;
+  const clamped = Math.max(0, Math.min(Math.floor(limit), 32));
+  if (clamped === 0) return 0;
+  const rows = await ctx.db
+    .query("hubRefreshBudgets")
+    .withIndex("by_day_started_at", (query) =>
+      query.lt("dayStartedAt", currentDay - DAY_MS),
+    )
+    .take(clamped);
+  for (const row of rows) await ctx.db.delete(row._id);
+  return rows.length;
+}
+
 export const pruneRefreshBudgets = internalMutation({
   args: { now: v.number(), limit: v.number() },
   returns: v.number(),
   handler: async (ctx, args) => {
-    const currentDay = Math.floor(args.now / DAY_MS) * DAY_MS;
-    const limit = Math.max(0, Math.min(Math.floor(args.limit), 32));
-    if (limit === 0) return 0;
-    const rows = await ctx.db
-      .query("hubRefreshBudgets")
-      .withIndex("by_day_started_at", (query) =>
-        query.lt("dayStartedAt", currentDay - DAY_MS),
-      )
-      .take(limit);
-    for (const row of rows) await ctx.db.delete(row._id);
-    return rows.length;
+    return pruneOldRefreshBudgets(ctx, args.now, args.limit);
+  },
+});
+
+export const touchPlayerTarget = internalMutation({
+  args: {
+    game: gameIdValidator,
+    tag: v.string(),
+    now: v.number(),
+    notBefore: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await touchTarget(ctx, watchTargetKey(args.game, "player", args.tag), {
+      now: args.now,
+      notBefore: args.notBefore,
+      preserveEarlier: false,
+    });
+    return null;
   },
 });

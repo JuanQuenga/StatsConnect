@@ -36,13 +36,12 @@ export function GameCardArt({
       }
     : activeArt;
   const rarity = card.rarity.toLowerCase();
-  // Vendored portraits first: their bright rarity frames are the same art the
-  // share image draws, so decks read identically everywhere. The API-hosted
-  // icon stays in the chain for cards released after the vendored snapshot.
+  // Prefer Supercell CDN icon URLs first to reduce static origin image transfer,
+  // falling back to vendored portraits and unknown-card art on load errors.
   const artSources = [
+    art.src,
     vendoredCardImage(card.name, art.variant),
     vendoredCardImage(card.name),
-    art.src,
     UNKNOWN_CARD_IMAGE
   ].filter((candidate, index, candidates) => candidates.indexOf(candidate) === index);
 

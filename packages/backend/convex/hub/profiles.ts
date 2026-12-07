@@ -4,7 +4,11 @@ import { action } from "../_generated/server";
 import { isProfileSummary } from "./adapters/guards";
 import { getAdapter } from "./adapters/registry";
 import { normalizeTag } from "./adapters/tags";
-import { AdapterError } from "./adapters/types";
+import {
+  AdapterError,
+  type AdapterResult,
+  type ProfileSummary,
+} from "./adapters/types";
 import { readThrough } from "./cacheAccess";
 import { ownerKey } from "./model";
 import { gameIdValidator, summaryResultValidator } from "./validators";
@@ -20,13 +24,10 @@ function publicTag(input: string): string {
   }
 }
 
-const ANONYMOUS_GLOBAL_WINDOW_MS = 60_000;
-const ANONYMOUS_GLOBAL_MAX = 120;
-
 export const preview = action({
   args: { viewerId: v.string(), game: gameIdValidator, playerTag: v.string() },
   returns: summaryResultValidator,
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<AdapterResult<ProfileSummary>> => {
     const tag = publicTag(args.playerTag);
     const identity = await ctx.auth.getUserIdentity();
     // Authenticated callers throttle on their Clerk subject so a rotating
@@ -42,13 +43,26 @@ export const preview = action({
       await ctx.runMutation(internal.hub.internal.connectThrottle.checkAndRecordGlobal, {});
     }
     const adapter = getAdapter(args.game);
-    const { result } = await readThrough(ctx, {
+    const { result, synced } = await readThrough(ctx, {
       game: args.game,
       playerTag: tag,
       resource: "summary",
       guard: isProfileSummary,
-      load: () => adapter.getProfileSummary(tag),
+      touchActivity: true,
+      load: () => adapter.getProfileSummary(tag, ctx),
     });
+    if (identity && !synced) {
+      try {
+        await ctx.runMutation(internal.hub.internal.watchTargets.touchPlayerTarget, {
+          game: args.game,
+          tag,
+          now: Date.now(),
+          notBefore: result.cache.expiresAt,
+        });
+      } catch {
+        // Best-effort watch target touch on cache-hit preview.
+      }
+    }
     return result;
   },
 });

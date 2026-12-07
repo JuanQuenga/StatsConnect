@@ -6,7 +6,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AdSenseUnit } from "@statsconnect/monetization";
-import { useAction, useQuery as useConvexQuery } from "convex/react";
+import { useAction } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { Layout } from "@/components/portfolio/Layout";
 import { ProfileSearch } from "@/components/portfolio/ProfileSearch";
 import { PlayerTagGuide } from "@/components/portfolio/PlayerTagGuide";
@@ -108,7 +109,7 @@ function MetaTopDeck() {
   const [mode, setMode] = useState<MetaMode>("pathOfLegends");
   const [index, setIndex] = useState(0);
   const library = useCardLibrary();
-  const payload = useConvexQuery(topDecksQuery, { mode, windowDays: HOME_WINDOW_DAYS, limit: 10 });
+  const payload = useConvexOneShot(topDecksQuery, { mode, windowDays: HOME_WINDOW_DAYS, limit: 10 }, { staleTime: 15 * 60_000 });
 
   const decks = payload?.decks ?? [];
   const deck = decks[Math.min(index, Math.max(decks.length - 1, 0))];
@@ -197,11 +198,11 @@ function MetaTopDeck() {
 
 function MetaPopularCards() {
   const library = useCardLibrary();
-  const payload = useConvexQuery(topCardsQuery, {
+  const payload = useConvexOneShot(topCardsQuery, {
     mode: "pathOfLegends",
     windowDays: HOME_WINDOW_DAYS,
     limit: 5
-  });
+  }, { staleTime: 15 * 60_000 });
 
   const top = payload?.cards[0];
   const card = top ? library.byId.get(top.cardId) : undefined;

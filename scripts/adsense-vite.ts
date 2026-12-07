@@ -14,21 +14,6 @@ export function adsensePlugin(): Plugin {
       }
       clientId = configured || undefined;
     },
-    transformIndexHtml(html) {
-      if (!clientId) return html;
-      return {
-        html,
-        tags: [{
-          tag: "script",
-          attrs: {
-            async: true,
-            crossorigin: "anonymous",
-            src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${clientId}`,
-          },
-          injectTo: "head",
-        }],
-      };
-    },
     generateBundle() {
       if (!clientId) return;
       this.emitFile({

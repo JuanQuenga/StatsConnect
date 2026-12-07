@@ -15,7 +15,8 @@ function useRotationAlerts() {
   const eventsQuery = useQuery({
     ...brawlData.events(),
     enabled: alertsEnabled,
-    refetchInterval: alertsEnabled ? 5 * 60_000 : false,
+    refetchInterval: alertsEnabled ? 15 * 60_000 : false,
+    refetchIntervalInBackground: false,
   });
 
   useEffect(() => {

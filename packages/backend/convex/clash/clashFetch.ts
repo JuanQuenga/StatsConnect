@@ -549,6 +549,30 @@ export function clashUpstream(ctx: ActionCtx): ClashUpstream {
   });
 }
 
+export function createBufferedClashUpstream(ctx: ActionCtx): {
+  upstream: ClashUpstream;
+  flush: () => Promise<void>;
+} {
+  const logs: ClashUpstreamObservation[] = [];
+  const upstream = createClashUpstream({
+    observe: async (observation) => {
+      logs.push(observation);
+    },
+  });
+  return {
+    upstream,
+    flush: async () => {
+      if (!logs.length) return;
+      const batch = logs.splice(0, logs.length);
+      try {
+        await ctx.runMutation(cacheApi.logFetchBatch, { logs: batch });
+      } catch {
+        // Telemetry failure must not break upstream responses.
+      }
+    },
+  };
+}
+
 export function clashData<T>(response: ClashUpstreamResponse<T>): T {
   if (response.ok) return response.data;
   throw new ClashUpstreamError(response);

@@ -4,6 +4,16 @@ import Observation
 @MainActor
 @Observable
 final class GameProfileModel {
+    private struct CacheEntry {
+        let brawl: BrawlProfilePayload?
+        let clash: ClashProfilePayload?
+        let storedAt: Date
+    }
+
+    private static var cache: [String: CacheEntry] = [:]
+    private static let cacheTTL: TimeInterval = 120
+    private static let maxCacheEntries = 50
+
     let game: GameID
     let displayTag: String
 
@@ -18,6 +28,20 @@ final class GameProfileModel {
     @ObservationIgnored
     private var hasAttemptedLoad = false
 
+    private var cacheKey: String? {
+        playerTag.map { "\(game.rawValue):\($0.rawValue)" }
+    }
+
+    private static func storeCacheEntry(_ entry: CacheEntry, forKey key: String) {
+        let now = Date()
+        cache = cache.filter { now.timeIntervalSince($0.value.storedAt) < cacheTTL }
+        cache[key] = entry
+        if cache.count > maxCacheEntries,
+           let oldestKey = cache.min(by: { $0.value.storedAt < $1.value.storedAt })?.key {
+            cache.removeValue(forKey: oldestKey)
+        }
+    }
+
     init(game: GameID, playerTag: String) {
         self.game = game
         let normalizedTag = try? PlayerTag(playerTag)
@@ -29,6 +53,15 @@ final class GameProfileModel {
 
     func loadIfNeeded() async {
         guard !hasAttemptedLoad, !isLoading else {
+            return
+        }
+        if let key = cacheKey,
+           let entry = Self.cache[key],
+           Date().timeIntervalSince(entry.storedAt) < Self.cacheTTL {
+            brawlPayload = entry.brawl
+            clashPayload = entry.clash
+            errorMessage = nil
+            hasAttemptedLoad = true
             return
         }
         await refresh()
@@ -62,6 +95,12 @@ final class GameProfileModel {
             }
             errorMessage = nil
             hasAttemptedLoad = true
+            if let key = cacheKey {
+                Self.storeCacheEntry(
+                    CacheEntry(brawl: brawlPayload, clash: clashPayload, storedAt: Date()),
+                    forKey: key
+                )
+            }
         } catch is CancellationError {
             return
         } catch let error as URLError where error.code == .cancelled {

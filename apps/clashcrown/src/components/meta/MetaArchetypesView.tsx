@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { useQuery } from "convex/react";
+import { Suspense, lazy, useState } from "react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { GameCardArt } from "@/components/portfolio/GameCardArt";
-import { TrendChart } from "@/components/TrendChart";
 import { deckReportQuery, type Archetype, type DeckReport } from "@/lib/analytics";
+
+const TrendChart = lazy(() => import("@/components/TrendChart").then((module) => ({ default: module.TrendChart })));
 import type { MetaState } from "@/lib/metaReport";
 import { DeckTile } from "./DeckTile";
 import { useMetaCopy } from "./metaCopy";
@@ -41,7 +42,9 @@ export function ArchetypeCard({ archetype, byId, windowDays, onOpen, showTrend =
       </div>
       {showTrend ? (
         <div className={styles.sparkline}>
-          <TrendChart points={archetype.points} metric="usageRate" label={name} />
+          <Suspense fallback={<BlockSkeleton count={1} height={72} />}>
+            <TrendChart points={archetype.points} metric="usageRate" label={name} />
+          </Suspense>
         </div>
       ) : null}
     </article>
@@ -50,7 +53,7 @@ export function ArchetypeCard({ archetype, byId, windowDays, onOpen, showTrend =
 
 export function MetaArchetypesView({ state, onChange, byId }: { state: MetaState; onChange: Change; byId: CardIndex }) {
   const { copy, count } = useMetaCopy();
-  const report = useQuery(deckReportQuery, { mode: state.mode, windowDays: state.windowDays });
+  const report = useConvexOneShot(deckReportQuery, { mode: state.mode, windowDays: state.windowDays }, { staleTime: 15 * 60_000 });
 
   if (!report) return <Sheet labelId="meta-archetypes" title={copy.views.archetypes}><BlockSkeleton count={6} height={210} className={styles.skeletonCards} /></Sheet>;
 
@@ -117,7 +120,9 @@ function ArchetypeDetail({ archetype, report, byId, state, onChange }: { archety
               </button>
             ))}
           </div>
-          <TrendChart points={archetype.points} metric={metric} label={name} />
+          <Suspense fallback={<BlockSkeleton count={1} height={180} />}>
+            <TrendChart points={archetype.points} metric={metric} label={name} />
+          </Suspense>
         </div>
       </section>
 

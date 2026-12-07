@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery, query } from "../_generated/server";
+import { internalMutation, internalQuery, query, type QueryCtx } from "../_generated/server";
 import {
   bucketBreakdown,
   combineStatRows,
@@ -208,9 +208,9 @@ function buildTrendPeriod(
 function buildTrendMatchups(rows: DailyMatchupRow[]) {
   const grouped = new Map<string, DailyMatchupRow>();
   for (const row of rows) {
-    const key = `${row.mapId}:${row.brawlerId}:${row.opponentBrawlerId}`;
+    const key = `${row.brawlerId}:${row.opponentBrawlerId}`;
     const aggregate = grouped.get(key) || {
-      mapId: row.mapId,
+      mapId: 0,
       trophyBucket: row.trophyBucket,
       brawlerId: row.brawlerId,
       opponentBrawlerId: row.opponentBrawlerId,
@@ -289,7 +289,8 @@ export const getMapStats = query({
       readPerBucket((bucket) =>
         ctx.db
           .query("mapTeamStats")
-          .withIndex("by_map_bucket_hash", (q) => q.eq("mapId", args.mapId).eq("trophyBucket", bucket))
+          .withIndex("by_map_bucket_picks", (q) => q.eq("mapId", args.mapId).eq("trophyBucket", bucket))
+          .order("desc")
           .take(perBucketLimit(200, buckets.length)),
       ),
       readPerBucket((bucket) =>
@@ -474,6 +475,31 @@ export const getBrawlerStats = query({
   },
 });
 
+async function computeMetaResearch(ctx: QueryCtx, trophyBucket: TrophyBucketFilter) {
+  const buckets = bucketBreakdown(trophyBucket);
+  const rawRows = (await Promise.all(
+    buckets.map((bucket) =>
+      ctx.db
+        .query("mapBrawlerStats")
+        .withIndex("by_trophy_bucket", (q) => q.eq("trophyBucket", bucket))
+        .take(perBucketLimit(META_ROW_LIMIT + 1, buckets.length)),
+    ),
+  )).flat();
+  const rows = groupSum(
+    rawRows,
+    (row) => `${row.mapId}:${row.brawlerId}`,
+    combineStatRows,
+  );
+  const capped = rows.length > META_ROW_LIMIT;
+  const visibleRows = rows.slice(0, META_ROW_LIMIT);
+  return {
+    stats: visibleRows.map(toStatResult).map((row) => ({ ...row, trophyBucket })),
+    sampleSize: visibleRows.reduce((sum, row) => sum + row.picks, 0),
+    minPicks: MIN_META_PICKS,
+    capped,
+  };
+}
+
 export const getMetaResearch = query({
   args: { trophyBucket: v.optional(trophyBucketValidator) },
   returns: v.object({
@@ -482,32 +508,179 @@ export const getMetaResearch = query({
     minPicks: v.number(),
     capped: v.boolean(),
   }),
-  handler: async (ctx, args) => {
-    const trophyBucket = args.trophyBucket || "all";
-    const buckets = bucketBreakdown(trophyBucket);
-    const rawRows = (await Promise.all(
+  handler: async (ctx, args) => computeMetaResearch(ctx, args.trophyBucket || "all"),
+});
+
+async function computeMetaTrends(
+  ctx: QueryCtx,
+  args: {
+    trophyBucket?: TrophyBucketFilter;
+    window: "7" | "30" | "90" | "all";
+    brawlerId?: number;
+    now?: number;
+  },
+) {
+  const trophyBucket = args.trophyBucket || "all";
+  // Caller-supplied time keeps the query deterministic for caching.
+  const today = utcDayStart(Math.min(args.now ?? Date.now(), Date.now()));
+  const windowDays = args.window === "all" ? null : Number(args.window);
+  const rowLimit = args.brawlerId ? DAILY_BRAWLER_ROW_LIMIT : DAILY_META_ROW_LIMIT;
+  // "all" reads the bucket partitions and reconstructs the merged view; the
+  // split budget keeps total reads identical to the old single query.
+  const buckets = bucketBreakdown(trophyBucket);
+  const perBucketRowLimit = perBucketLimit(rowLimit + 1, buckets.length);
+  const perBucketMatchupLimit = perBucketLimit(DAILY_MATCHUP_ROW_LIMIT + 1, buckets.length);
+  const readDailyRows = (dayFrom: number, dayTo: number) =>
+    Promise.all(
+      buckets.map((bucket) =>
+        args.brawlerId
+          ? ctx.db
+              .query("dailyMapBrawlerStats")
+              .withIndex("by_brawler_bucket_and_day", (q) =>
+                q
+                  .eq("brawlerId", args.brawlerId!)
+                  .eq("trophyBucket", bucket)
+                  .gte("day", dayFrom)
+                  .lte("day", dayTo),
+              )
+              .take(perBucketRowLimit)
+          : ctx.db
+              .query("dailyMapBrawlerStats")
+              .withIndex("by_bucket_and_day", (q) =>
+                q.eq("trophyBucket", bucket).gte("day", dayFrom).lte("day", dayTo),
+              )
+              .take(perBucketRowLimit),
+      ),
+    );
+  const readDailyMatchups = (dayFrom: number, dayTo: number) =>
+    Promise.all(
       buckets.map((bucket) =>
         ctx.db
-          .query("mapBrawlerStats")
-          .withIndex("by_trophy_bucket", (q) => q.eq("trophyBucket", bucket))
-          .take(perBucketLimit(META_ROW_LIMIT + 1, buckets.length)),
+          .query("dailyBrawlerMatchups")
+          .withIndex("by_brawler_bucket_and_day", (q) =>
+            q
+              .eq("brawlerId", args.brawlerId!)
+              .eq("trophyBucket", bucket)
+              .gte("day", dayFrom)
+              .lte("day", dayTo),
+          )
+          .take(perBucketMatchupLimit),
       ),
-    )).flat();
-    const rows = groupSum(
-      rawRows,
-      (row) => `${row.mapId}:${row.brawlerId}`,
-      combineStatRows,
     );
-    const capped = rows.length > META_ROW_LIMIT;
-    const visibleRows = rows.slice(0, META_ROW_LIMIT);
+  const firstDays = await Promise.all(
+    buckets.map((bucket) =>
+      args.brawlerId
+        ? ctx.db
+            .query("dailyMapBrawlerStats")
+            .withIndex("by_brawler_bucket_and_day", (q) =>
+              q.eq("brawlerId", args.brawlerId!).eq("trophyBucket", bucket),
+            )
+            .order("asc")
+            .first()
+        : ctx.db
+            .query("dailyMapBrawlerStats")
+            .withIndex("by_bucket_and_day", (q) => q.eq("trophyBucket", bucket))
+            .order("asc")
+            .first(),
+    ),
+  );
+  const coverageStartAt = firstDays.reduce<number | null>(
+    (earliest, row) => (row ? (earliest === null ? row.day : Math.min(earliest, row.day)) : earliest),
+    null,
+  );
+  const currentStart = windowDays === null
+    ? coverageStartAt ?? today
+    : today - (windowDays - 1) * DAY_MS;
+  const currentEnd = today;
+
+  const currentBucketRows = await readDailyRows(currentStart, currentEnd);
+  const currentRowsWithOverflow = currentBucketRows.flat();
+  const currentCapped =
+    currentRowsWithOverflow.length > rowLimit ||
+    currentBucketRows.some((rows) => rows.length === perBucketRowLimit);
+  const current = buildTrendPeriod(
+    currentRowsWithOverflow.slice(0, rowLimit),
+    currentStart,
+    currentEnd,
+    currentCapped,
+  );
+  const currentMatchupBucketRows = args.brawlerId
+    ? await readDailyMatchups(currentStart, currentEnd)
+    : [];
+  const currentMatchupRowsWithOverflow = currentMatchupBucketRows.flat();
+  const currentMatchupCapped =
+    currentMatchupRowsWithOverflow.length > DAILY_MATCHUP_ROW_LIMIT ||
+    currentMatchupBucketRows.some((rows) => rows.length === perBucketMatchupLimit);
+  const currentMatchups = buildTrendMatchups(
+    currentMatchupRowsWithOverflow.slice(0, DAILY_MATCHUP_ROW_LIMIT),
+  ).map((row) => ({ ...row, trophyBucket }));
+  current.stats = current.stats.map((row) => ({ ...row, trophyBucket }));
+
+  if (windowDays === null) {
     return {
-      stats: visibleRows.map(toStatResult).map((row) => ({ ...row, trophyBucket })),
-      sampleSize: visibleRows.reduce((sum, row) => sum + row.picks, 0),
+      window: args.window,
+      windowDays,
+      coverageStartAt,
+      current,
+      previous: null,
+      currentMatchups,
+      previousMatchups: null,
+      matchupCapped: currentMatchupCapped,
+      comparisonReady: false,
+      currentCoverageComplete: coverageStartAt !== null && !currentCapped,
       minPicks: MIN_META_PICKS,
-      capped,
+      rowLimit,
+      matchupRowLimit: DAILY_MATCHUP_ROW_LIMIT,
     };
-  },
-});
+  }
+
+  const previousEnd = currentStart - DAY_MS;
+  const previousStart = previousEnd - (windowDays - 1) * DAY_MS;
+  const previousBucketRows = await readDailyRows(previousStart, previousEnd);
+  const previousRowsWithOverflow = previousBucketRows.flat();
+  const previousCapped =
+    previousRowsWithOverflow.length > rowLimit ||
+    previousBucketRows.some((rows) => rows.length === perBucketRowLimit);
+  const previous = buildTrendPeriod(
+    previousRowsWithOverflow.slice(0, rowLimit),
+    previousStart,
+    previousEnd,
+    previousCapped,
+  );
+  const previousMatchupBucketRows = args.brawlerId
+    ? await readDailyMatchups(previousStart, previousEnd)
+    : [];
+  const previousMatchupRowsWithOverflow = previousMatchupBucketRows.flat();
+  const previousMatchupCapped =
+    previousMatchupRowsWithOverflow.length > DAILY_MATCHUP_ROW_LIMIT ||
+    previousMatchupBucketRows.some((rows) => rows.length === perBucketMatchupLimit);
+  const previousMatchups = buildTrendMatchups(
+    previousMatchupRowsWithOverflow.slice(0, DAILY_MATCHUP_ROW_LIMIT),
+  ).map((row) => ({ ...row, trophyBucket }));
+  previous.stats = previous.stats.map((row) => ({ ...row, trophyBucket }));
+  const comparisonReady =
+    coverageStartAt !== null &&
+    coverageStartAt <= previousStart &&
+    !currentCapped &&
+    !previousCapped &&
+    current.sampleSize > 0 &&
+    previous.sampleSize > 0;
+  return {
+    window: args.window,
+    windowDays,
+    coverageStartAt,
+    current,
+    previous,
+    currentMatchups,
+    previousMatchups,
+    matchupCapped: currentMatchupCapped || previousMatchupCapped,
+    comparisonReady,
+    currentCoverageComplete: coverageStartAt !== null && coverageStartAt <= currentStart && !currentCapped,
+    minPicks: MIN_META_PICKS,
+    rowLimit,
+    matchupRowLimit: DAILY_MATCHUP_ROW_LIMIT,
+  };
+}
 
 export const getMetaTrends = internalQuery({
   args: {
@@ -531,167 +704,54 @@ export const getMetaTrends = internalQuery({
     rowLimit: v.number(),
     matchupRowLimit: v.number(),
   }),
+  handler: async (ctx, args) => computeMetaTrends(ctx, args),
+});
+
+const snapshotKeyValidator = v.union(
+  v.literal("meta:all"),
+  v.literal("trends:all:7"),
+  v.literal("trends:all:30"),
+);
+
+export const getMetaSnapshot = internalQuery({
+  args: { key: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({ payload: v.string(), computedAt: v.number() }),
+  ),
   handler: async (ctx, args) => {
-    const trophyBucket = args.trophyBucket || "all";
-    // Caller-supplied time keeps the query deterministic for caching.
-    const today = utcDayStart(Math.min(args.now ?? Date.now(), Date.now()));
-    const windowDays = args.window === "all" ? null : Number(args.window);
-    const rowLimit = args.brawlerId ? DAILY_BRAWLER_ROW_LIMIT : DAILY_META_ROW_LIMIT;
-    // "all" reads the bucket partitions and reconstructs the merged view; the
-    // split budget keeps total reads identical to the old single query.
-    const buckets = bucketBreakdown(trophyBucket);
-    const perBucketRowLimit = perBucketLimit(rowLimit + 1, buckets.length);
-    const perBucketMatchupLimit = perBucketLimit(DAILY_MATCHUP_ROW_LIMIT + 1, buckets.length);
-    const readDailyRows = (dayFrom: number, dayTo: number) =>
-      Promise.all(
-        buckets.map((bucket) =>
-          args.brawlerId
-            ? ctx.db
-                .query("dailyMapBrawlerStats")
-                .withIndex("by_brawler_bucket_and_day", (q) =>
-                  q
-                    .eq("brawlerId", args.brawlerId!)
-                    .eq("trophyBucket", bucket)
-                    .gte("day", dayFrom)
-                    .lte("day", dayTo),
-                )
-                .take(perBucketRowLimit)
-            : ctx.db
-                .query("dailyMapBrawlerStats")
-                .withIndex("by_bucket_and_day", (q) =>
-                  q.eq("trophyBucket", bucket).gte("day", dayFrom).lte("day", dayTo),
-                )
-                .take(perBucketRowLimit),
-        ),
-      );
-    const readDailyMatchups = (dayFrom: number, dayTo: number) =>
-      Promise.all(
-        buckets.map((bucket) =>
-          ctx.db
-            .query("dailyBrawlerMatchups")
-            .withIndex("by_brawler_bucket_and_day", (q) =>
-              q
-                .eq("brawlerId", args.brawlerId!)
-                .eq("trophyBucket", bucket)
-                .gte("day", dayFrom)
-                .lte("day", dayTo),
-            )
-            .take(perBucketMatchupLimit),
-        ),
-      );
-    const firstDays = await Promise.all(
-      buckets.map((bucket) =>
-        args.brawlerId
-          ? ctx.db
-              .query("dailyMapBrawlerStats")
-              .withIndex("by_brawler_bucket_and_day", (q) =>
-                q.eq("brawlerId", args.brawlerId!).eq("trophyBucket", bucket),
-              )
-              .order("asc")
-              .first()
-          : ctx.db
-              .query("dailyMapBrawlerStats")
-              .withIndex("by_bucket_and_day", (q) => q.eq("trophyBucket", bucket))
-              .order("asc")
-              .first(),
-      ),
-    );
-    const coverageStartAt = firstDays.reduce<number | null>(
-      (earliest, row) => (row ? (earliest === null ? row.day : Math.min(earliest, row.day)) : earliest),
-      null,
-    );
-    const currentStart = windowDays === null
-      ? coverageStartAt ?? today
-      : today - (windowDays - 1) * DAY_MS;
-    const currentEnd = today;
+    const row = await ctx.db
+      .query("brawlMetaSnapshots")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .unique();
+    return row ? { payload: row.payload, computedAt: row.computedAt } : null;
+  },
+});
 
-    const currentBucketRows = await readDailyRows(currentStart, currentEnd);
-    const currentRowsWithOverflow = currentBucketRows.flat();
-    const currentCapped =
-      currentRowsWithOverflow.length > rowLimit ||
-      currentBucketRows.some((rows) => rows.length === perBucketRowLimit);
-    const current = buildTrendPeriod(
-      currentRowsWithOverflow.slice(0, rowLimit),
-      currentStart,
-      currentEnd,
-      currentCapped,
-    );
-    const currentMatchupBucketRows = args.brawlerId
-      ? await readDailyMatchups(currentStart, currentEnd)
-      : [];
-    const currentMatchupRowsWithOverflow = currentMatchupBucketRows.flat();
-    const currentMatchupCapped =
-      currentMatchupRowsWithOverflow.length > DAILY_MATCHUP_ROW_LIMIT ||
-      currentMatchupBucketRows.some((rows) => rows.length === perBucketMatchupLimit);
-    const currentMatchups = buildTrendMatchups(
-      currentMatchupRowsWithOverflow.slice(0, DAILY_MATCHUP_ROW_LIMIT),
-    ).map((row) => ({ ...row, trophyBucket }));
-    current.stats = current.stats.map((row) => ({ ...row, trophyBucket }));
-
-    if (windowDays === null) {
-      return {
-        window: args.window,
-        windowDays,
-        coverageStartAt,
-        current,
-        previous: null,
-        currentMatchups,
-        previousMatchups: null,
-        matchupCapped: currentMatchupCapped,
-        comparisonReady: false,
-        currentCoverageComplete: coverageStartAt !== null && !currentCapped,
-        minPicks: MIN_META_PICKS,
-        rowLimit,
-        matchupRowLimit: DAILY_MATCHUP_ROW_LIMIT,
-      };
+export const materializeSnapshot = internalMutation({
+  args: { key: snapshotKeyValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const data =
+      args.key === "meta:all"
+        ? await computeMetaResearch(ctx, "all")
+        : await computeMetaTrends(ctx, {
+            trophyBucket: "all",
+            window: args.key === "trends:all:7" ? "7" : "30",
+            now,
+          });
+    const payload = JSON.stringify(data);
+    const existing = await ctx.db
+      .query("brawlMetaSnapshots")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, { payload, computedAt: now });
+    } else {
+      await ctx.db.insert("brawlMetaSnapshots", { key: args.key, payload, computedAt: now });
     }
-
-    const previousEnd = currentStart - DAY_MS;
-    const previousStart = previousEnd - (windowDays - 1) * DAY_MS;
-    const previousBucketRows = await readDailyRows(previousStart, previousEnd);
-    const previousRowsWithOverflow = previousBucketRows.flat();
-    const previousCapped =
-      previousRowsWithOverflow.length > rowLimit ||
-      previousBucketRows.some((rows) => rows.length === perBucketRowLimit);
-    const previous = buildTrendPeriod(
-      previousRowsWithOverflow.slice(0, rowLimit),
-      previousStart,
-      previousEnd,
-      previousCapped,
-    );
-    const previousMatchupBucketRows = args.brawlerId
-      ? await readDailyMatchups(previousStart, previousEnd)
-      : [];
-    const previousMatchupRowsWithOverflow = previousMatchupBucketRows.flat();
-    const previousMatchupCapped =
-      previousMatchupRowsWithOverflow.length > DAILY_MATCHUP_ROW_LIMIT ||
-      previousMatchupBucketRows.some((rows) => rows.length === perBucketMatchupLimit);
-    const previousMatchups = buildTrendMatchups(
-      previousMatchupRowsWithOverflow.slice(0, DAILY_MATCHUP_ROW_LIMIT),
-    ).map((row) => ({ ...row, trophyBucket }));
-    previous.stats = previous.stats.map((row) => ({ ...row, trophyBucket }));
-    const comparisonReady =
-      coverageStartAt !== null &&
-      coverageStartAt <= previousStart &&
-      !currentCapped &&
-      !previousCapped &&
-      current.sampleSize > 0 &&
-      previous.sampleSize > 0;
-    return {
-      window: args.window,
-      windowDays,
-      coverageStartAt,
-      current,
-      previous,
-      currentMatchups,
-      previousMatchups,
-      matchupCapped: currentMatchupCapped || previousMatchupCapped,
-      comparisonReady,
-      currentCoverageComplete: coverageStartAt !== null && coverageStartAt <= currentStart && !currentCapped,
-      minPicks: MIN_META_PICKS,
-      rowLimit,
-      matchupRowLimit: DAILY_MATCHUP_ROW_LIMIT,
-    };
+    return null;
   },
 });
 

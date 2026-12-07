@@ -7,12 +7,14 @@ import { backgroundCronEnabled } from "../cronPolicy";
 import { drainRetention } from "./pipelinePolicy";
 import {
   brawlTagKey,
-  createBrawlUpstreamIntake,
   type BrawlPlayerSighting,
-  type BrawlUpstreamTelemetryEvent,
+  type BrawlProfileSnapshot,
 } from "./upstreamIntake";
+import { createBufferedIntake } from "./publicCache";
 
 declare const process: { env: Record<string, string | undefined> };
+
+const CRAWL_CONCURRENCY = 4;
 
 type CrawlTargetInput = {
   tag: string;
@@ -23,32 +25,6 @@ type CrawlTargetInput = {
 function integerEnv(name: string, fallback: number, maximum: number): number {
   const value = Number(process.env[name]);
   return Number.isFinite(value) ? Math.min(Math.max(Math.floor(value), 1), maximum) : fallback;
-}
-
-function telemetryOutcome(
-  event: BrawlUpstreamTelemetryEvent,
-): "success" | "upstream_rejected" | "transport_failure" | "configuration_error" {
-  if (event.ok) return "success";
-  if (event.errorCode === "not_configured") return "configuration_error";
-  if (event.errorCode === "unavailable") return "transport_failure";
-  return "upstream_rejected";
-}
-
-function crawlerIntake(ctx: ActionCtx, runId: Id<"brawlPipelineRuns">) {
-  return createBrawlUpstreamIntake({
-    telemetry: async (event) => {
-      await ctx.runMutation(internal.brawl.pipeline.recordUpstreamFetch, {
-        operation: event.endpoint,
-        consumer: "crawler",
-        outcome: telemetryOutcome(event),
-        source: event.source,
-        durationMs: event.durationMs,
-        runId,
-        ...(event.status > 0 ? { status: event.status } : {}),
-        ...(event.errorCode ? { errorCode: event.errorCode } : {}),
-      });
-    },
-  });
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -88,13 +64,13 @@ export const discover = internalAction({
   args: {},
   returns: v.object({ discovered: v.number(), added: v.number(), failures: v.number() }),
   handler: async (ctx) => {
-    if (!backgroundCronEnabled(process.env)) {
+    if (!backgroundCronEnabled(process.env) || !envEnabled(process.env.BRAWL_CRAWLER_ENABLED)) {
       return { discovered: 0, added: 0, failures: 0 };
     }
     const runId = await ctx.runMutation(internal.brawl.pipeline.beginPipelineRun, {
       job: "discover",
     });
-    const intake = crawlerIntake(ctx, runId);
+    const { intake, flushTelemetry } = createBufferedIntake(ctx, { consumer: "crawler", runId });
     const targets: CrawlTargetInput[] = [];
     let discovered = 0;
     let added = 0;
@@ -181,9 +157,31 @@ export const discover = internalAction({
         note,
       });
       throw error;
+    } finally {
+      await flushTelemetry();
     }
   },
 });
+
+async function mapWithConcurrency<Item, Result>(
+  items: readonly Item[],
+  concurrency: number,
+  fn: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    for (;;) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, () => worker()),
+  );
+  return results;
+}
 
 export const crawl = internalAction({
   args: {},
@@ -197,7 +195,7 @@ export const crawl = internalAction({
     const runId = await ctx.runMutation(internal.brawl.pipeline.beginPipelineRun, {
       job: "crawl",
     });
-    const intake = crawlerIntake(ctx, runId);
+    const { intake, flushTelemetry } = createBufferedIntake(ctx, { consumer: "crawler", runId });
     const batchSize = integerEnv("BRAWL_CRAWL_BATCH", 8, 25);
     const hourlyLimit = boundedInteger(
       process.env.BRAWL_CRAWL_MAX_CALLS_PER_HOUR,
@@ -207,6 +205,7 @@ export const crawl = internalAction({
     );
     const revisitMinutes = integerEnv("BRAWL_CRAWL_REVISIT_MINUTES", 30, 24 * 60);
     const revisitMs = revisitMinutes * 60 * 1_000;
+    const profileIntervalMs = integerEnv("BRAWL_PROFILE_INTERVAL_HOURS", 12, 168) * 60 * 60 * 1_000;
     let fetched = 0;
     let battles = 0;
     let failures = 0;
@@ -253,70 +252,128 @@ export const crawl = internalAction({
         });
         throw error;
       }
+      if (claim.status !== "claimed") {
+        await ctx.runMutation(internal.brawl.pipeline.releaseApiBudget, {
+          scope: "crawl",
+          unused: budget.granted,
+          now: budgetNow,
+        });
+        throw new Error("Crawl run is no longer active");
+      }
+
+      const targetsWithMode = claim.targets.map((target) => ({
+        target,
+        fetchProfile:
+          target.lastProfileFetchedAt === undefined ||
+          budgetNow - target.lastProfileFetchedAt >= profileIntervalMs,
+      }));
+      const plannedCalls = targetsWithMode.reduce(
+        (sum, item) => sum + 1 + Number(item.fetchProfile),
+        0,
+      );
       await ctx.runMutation(internal.brawl.pipeline.releaseApiBudget, {
         scope: "crawl",
-        unused: Math.max(0, budget.granted - claim.targets.length * 2),
+        unused: Math.max(0, budget.granted - plannedCalls),
         now: budgetNow,
       });
-      if (claim.status !== "claimed") throw new Error("Crawl run is no longer active");
 
-      for (const target of claim.targets) {
-        try {
-          const [profile, battleLog] = await Promise.all([
-            intake.official.player(target.tag),
-            intake.official.battleLog(target.tag),
-          ]);
-          if (!profile.ok || !battleLog.ok) {
-            failures += 1;
-            const note = resultMessage([profile, battleLog]);
-            await ctx.runMutation(internal.brawl.pipeline.recordCrawlOutcome, {
-              runId,
-              targetId: target.id,
-              leaseToken: target.leaseToken,
-              revisitMs,
-              outcome: { type: "failure", note },
-            });
-            console.error("Failed to crawl player", target.tag, note);
-            continue;
+      const fetchedItems = await mapWithConcurrency(
+        targetsWithMode,
+        CRAWL_CONCURRENCY,
+        async ({ target, fetchProfile }) => {
+          try {
+            const [profile, battleLog] = await Promise.all([
+              fetchProfile ? intake.official.player(target.tag) : Promise.resolve(null),
+              intake.official.battleLog(target.tag),
+            ]);
+            if ((profile && !profile.ok) || !battleLog.ok) {
+              const failedResults = [
+                ...(profile && !profile.ok ? [profile] : []),
+                ...(!battleLog.ok ? [battleLog] : []),
+              ];
+              const note = resultMessage(failedResults);
+              console.error("Failed to crawl player", target.tag, note);
+              return { ok: false as const, target, note };
+            }
+            const newItems = itemsAfter(battleLog.value.items, target.lastBattleTime);
+            return {
+              ok: true as const,
+              target,
+              fetchProfile,
+              profileValue: profile?.ok ? profile.value : null,
+              newItems,
+              latestBattleTime: battleLog.value.latestBattleTime,
+            };
+          } catch (error: unknown) {
+            const note = error instanceof Error ? error.message : "Player crawl failed";
+            console.error("Failed to crawl player", target.tag, error);
+            return { ok: false as const, target, note };
           }
+        },
+      );
 
-          const snapshot = await ctx.runMutation(
-            internal.brawl.players.recordProfile,
-            profile.value,
-          );
-          const newItems = itemsAfter(battleLog.value.items, target.lastBattleTime);
-          const ingestion = await ctx.runMutation(internal.brawl.ingest.ingestBattleLogItems, {
-            items: newItems,
-            focusTag: target.tag,
-          });
-          const outcome = await ctx.runMutation(internal.brawl.pipeline.recordCrawlOutcome, {
-            runId,
-            targetId: target.id,
-            leaseToken: target.leaseToken,
-            revisitMs,
-            outcome: {
-              type: "success",
-              lastBattleTime: battleLog.value.latestBattleTime,
-              battles: ingestion.inserted,
-              profileSnapshotCreated: snapshot.createdSnapshot,
-            },
-          });
-          if (outcome.status === "accepted") {
-            fetched += 1;
-            battles += ingestion.inserted;
-          }
-        } catch (error: unknown) {
-          failures += 1;
-          const note = error instanceof Error ? error.message : "Player crawl failed";
-          await ctx.runMutation(internal.brawl.pipeline.recordCrawlOutcome, {
-            runId,
-            targetId: target.id,
-            leaseToken: target.leaseToken,
-            revisitMs,
-            outcome: { type: "failure", note },
-          });
-          console.error("Failed to crawl player", target.tag, error);
+      const profileInputs: Array<{ resultIdx: number; value: BrawlProfileSnapshot }> = [];
+      const battleInputs: Array<{ resultIdx: number; focusTag: string; items: unknown[] }> = [];
+      for (const [idx, item] of fetchedItems.entries()) {
+        if (!item.ok) continue;
+        if (item.profileValue) profileInputs.push({ resultIdx: idx, value: item.profileValue });
+        if (item.newItems.length > 0) {
+          battleInputs.push({ resultIdx: idx, focusTag: item.target.tag, items: item.newItems });
         }
+      }
+
+      const snapshotByIdx = new Map<number, boolean>();
+      if (profileInputs.length > 0) {
+        const snapshotBatch = await ctx.runMutation(internal.brawl.players.recordProfilesBatch, {
+          players: profileInputs.map((entry) => entry.value),
+        });
+        profileInputs.forEach((entry, offset) => {
+          snapshotByIdx.set(entry.resultIdx, snapshotBatch.results[offset] ?? false);
+        });
+      }
+
+      const battlesInsertedByIdx = new Map<number, number>();
+      if (battleInputs.length > 0) {
+        const battleBatch = await ctx.runMutation(internal.brawl.ingest.ingestBattleLogBatch, {
+          batches: battleInputs.map((entry) => ({ focusTag: entry.focusTag, items: entry.items })),
+        });
+        battleInputs.forEach((entry, offset) => {
+          battlesInsertedByIdx.set(entry.resultIdx, battleBatch.counts[offset] ?? 0);
+        });
+      }
+
+      const outcomes = fetchedItems.map((item, idx) => {
+        if (!item.ok) {
+          failures += 1;
+          return {
+            targetId: item.target.id,
+            leaseToken: item.target.leaseToken,
+            revisitMs,
+            outcome: { type: "failure" as const, note: item.note },
+          };
+        }
+        const insertedCount = battlesInsertedByIdx.get(idx) ?? 0;
+        fetched += 1;
+        battles += insertedCount;
+        return {
+          targetId: item.target.id,
+          leaseToken: item.target.leaseToken,
+          revisitMs,
+          outcome: {
+            type: "success" as const,
+            lastBattleTime: item.latestBattleTime,
+            battles: insertedCount,
+            profileSnapshotCreated: snapshotByIdx.get(idx) ?? false,
+            profileFetched: item.fetchProfile,
+          },
+        };
+      });
+
+      if (outcomes.length > 0) {
+        await ctx.runMutation(internal.brawl.pipeline.settleCrawlBatch, {
+          runId,
+          outcomes,
+        });
       }
 
       await ctx.runMutation(internal.brawl.pipeline.completePipelineRun, {
@@ -332,6 +389,8 @@ export const crawl = internalAction({
         note,
       });
       throw error;
+    } finally {
+      await flushTelemetry();
     }
   },
 });

@@ -100,7 +100,7 @@ export type PersonalizationStore = {
   clearRecents: () => void;
   updatePreferences: (preferences: AlertPreferences) => Promise<void>;
   observe: (observation: ObservationInput) => Promise<PersonalizationAlert[]>;
-  createPairCode: () => Promise<{ code: string; expiresAt: number }>;
+  createPairCode: (deviceLabel?: string) => Promise<{ code: string; expiresAt: number }>;
   pairWithCode: (code: string, deviceLabel: string) => Promise<void>;
   clearAll: () => Promise<void>;
 };
@@ -298,7 +298,7 @@ abstract class StatefulPersonalizationAdapter implements PersonalizationStore {
     return [];
   }
 
-  async createPairCode(): Promise<{ code: string; expiresAt: number }> {
+  async createPairCode(_deviceLabel?: string): Promise<{ code: string; expiresAt: number }> {
     throw new Error(SYNC_UNAVAILABLE_MESSAGE);
   }
 
@@ -327,11 +327,13 @@ export class LocalPersonalizationAdapter extends StatefulPersonalizationAdapter 
 type SynchronizedAdapterOptions = AdapterOptions & {
   transport: SynchronizedPersonalizationTransport;
   createPairSecret?: () => string;
+  lazyConnect?: boolean;
 };
 
 export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationAdapter {
   private readonly transport: SynchronizedPersonalizationTransport;
   private readonly createPairSecret: () => string;
+  private readonly lazyConnect: boolean;
   private connecting: Promise<void> | null = null;
   private connectedDeviceSecret = "";
   private hasRemoteState = false;
@@ -340,6 +342,14 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
     super("connecting", options);
     this.transport = options.transport;
     this.createPairSecret = options.createPairSecret ?? randomPairCode;
+    this.lazyConnect = options.lazyConnect ?? false;
+    if (this.lazyConnect && !this.snapshot.state.migratedToSync) {
+      this.snapshot = { ...this.snapshot, status: "local" };
+    }
+  }
+
+  private isSyncEnabled(): boolean {
+    return !this.lazyConnect || this.snapshot.state.migratedToSync || this.connectedDeviceSecret !== "";
   }
 
   connect(deviceLabel: string): Promise<void> {
@@ -405,6 +415,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   override async observe(observation: ObservationInput): Promise<PersonalizationAlert[]> {
+    if (!this.isSyncEnabled()) return [];
     const normalized = { ...observation, tag: normalizeProfileTag(observation.tag) };
     return this.runRemote(() => this.transport.observeProfile({
       deviceSecret: this.snapshot.state.deviceSecret,
@@ -412,7 +423,10 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
     }));
   }
 
-  override async createPairCode(): Promise<{ code: string; expiresAt: number }> {
+  override async createPairCode(deviceLabel = "Browser"): Promise<{ code: string; expiresAt: number }> {
+    if (this.lazyConnect && !this.connectedDeviceSecret) {
+      await this.connect(deviceLabel);
+    }
     const codeSecret = this.createPairSecret();
     const result = await this.runRemote(() => this.transport.createPairingCode({
       deviceSecret: this.snapshot.state.deviceSecret,
@@ -429,10 +443,20 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
       codeSecret,
       deviceLabel,
     }));
+    const nextState = { ...this.snapshot.state, migratedToSync: true as const };
+    this.store.write(nextState);
+    this.connectedDeviceSecret = nextState.deviceSecret;
+    this.publish({
+      ...this.snapshot,
+      state: nextState,
+      readyForRemoteQuery: true,
+    });
   }
 
   override async clearAll(): Promise<void> {
-    await this.runRemote(() => this.transport.clearAccount({ deviceSecret: this.snapshot.state.deviceSecret }));
+    if (this.isSyncEnabled()) {
+      await this.runRemote(() => this.transport.clearAccount({ deviceSecret: this.snapshot.state.deviceSecret }));
+    }
     this.connectedDeviceSecret = "";
     this.hasRemoteState = false;
     const state = this.store.reset();
@@ -440,7 +464,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
     this.publish({
       ...this.snapshot,
       state,
-      status: "connecting",
+      status: this.lazyConnect ? "local" : "connecting",
       devices: [],
       error: "",
       readyForRemoteQuery: false,
@@ -448,6 +472,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   protected override async didTrack(profile: ProfileInput): Promise<void> {
+    if (!this.isSyncEnabled()) return;
     await this.runRemote(() => this.transport.saveProfile({
       deviceSecret: this.snapshot.state.deviceSecret,
       profile,
@@ -455,6 +480,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   protected override async didUntrack(kind: ProfileKind, tag: string): Promise<void> {
+    if (!this.isSyncEnabled()) return;
     await this.runRemote(() => this.transport.removeProfile({
       deviceSecret: this.snapshot.state.deviceSecret,
       kind,
@@ -463,6 +489,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   protected override async didSetDefault(tag: string | null): Promise<void> {
+    if (!this.isSyncEnabled()) return;
     await this.runRemote(() => this.transport.setDefaultProfile({
       deviceSecret: this.snapshot.state.deviceSecret,
       tag,
@@ -470,6 +497,7 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   protected override async didRemember(recent: RecentInput): Promise<void> {
+    if (!this.isSyncEnabled()) return;
     await this.runRemote(() => this.transport.recordRecent({
       deviceSecret: this.snapshot.state.deviceSecret,
       recent,
@@ -477,12 +505,14 @@ export class SynchronizedPersonalizationAdapter extends StatefulPersonalizationA
   }
 
   protected override didClearRecents(): void {
+    if (!this.isSyncEnabled()) return;
     void this.runRemote(() => this.transport.clearRecents({
       deviceSecret: this.snapshot.state.deviceSecret,
     })).catch(() => undefined);
   }
 
   protected override async didUpdatePreferences(preferences: AlertPreferences): Promise<void> {
+    if (!this.isSyncEnabled()) return;
     await this.runRemote(() => this.transport.updatePreferences({
       deviceSecret: this.snapshot.state.deviceSecret,
       preferences,

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { cardReportQuery } from "@/lib/analytics";
 import { topCardsQuery, topTowerTroopsQuery } from "@/lib/convex";
 import type { MetaMode } from "@/lib/clash/battles";
@@ -20,9 +20,9 @@ export const DEFAULT_META_WINDOW = 7;
  * Requires the Convex provider.
  */
 export function useCardMeta(mode: MetaMode = DEFAULT_META_MODE, windowDays = DEFAULT_META_WINDOW) {
-  const payload = useQuery(topCardsQuery, { mode, windowDays, limit: 200 });
-  const report = useQuery(cardReportQuery, { mode, windowDays });
-  const towerPayload = useQuery(topTowerTroopsQuery, { mode, windowDays, limit: 200 });
+  const payload = useConvexOneShot(topCardsQuery, { mode, windowDays, limit: 200 }, { staleTime: 15 * 60_000 });
+  const report = useConvexOneShot(cardReportQuery, { mode, windowDays }, { staleTime: 15 * 60_000 });
+  const towerPayload = useConvexOneShot(topTowerTroopsQuery, { mode, windowDays, limit: 200 }, { staleTime: 15 * 60_000 });
 
   return useMemo(() => {
     const byId = buildCardMetaRecords({ cards: payload?.cards ?? [], report });

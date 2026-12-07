@@ -16,6 +16,7 @@ import {
 } from "./summaryPolicy";
 
 const MAX_WINDOW_DAYS = 7;
+const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1_000;
 const CARD_DAY_LIMIT = 400;
 const TOWER_DAY_LIMIT = 100;
 const DECK_DAY_LIMIT = 750;
@@ -174,6 +175,102 @@ export const playerActivity = query({
   }
 });
 
+export async function computeCardReport(
+  ctx: QueryCtx,
+  mode: MetaMode,
+  requestedWindowDays?: number,
+) {
+  const daysPerPeriod = windowDays(requestedWindowDays);
+  const days = dayKeysBack(daysPerPeriod * 2);
+  const daily = new Map<number, Map<string, Aggregate>>();
+  const denominators = new Map<number, number>();
+  const recent = new Map<number, Aggregate>();
+  const previous = new Map<number, Aggregate>();
+  let truncated = false;
+
+  for (const [dayIndex, day] of days.entries()) {
+    const rows = await ctx.db
+      .query("cardStats")
+      .withIndex("by_day_and_mode_and_card", (q) => q.eq("day", day).eq("mode", mode))
+      .take(CARD_DAY_LIMIT);
+    truncated ||= rows.length === CARD_DAY_LIMIT;
+    const dayMap = new Map<string, Aggregate>();
+    for (const row of rows) {
+      add(dayMap, String(row.cardId), row.uses, row.wins);
+      add(dayIndex < daysPerPeriod ? recent : previous, row.cardId, row.uses, row.wins);
+    }
+    daily.set(day, dayMap);
+    denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0) / 8);
+  }
+
+  const recentDecks = days.slice(0, daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
+  const previousDecks = days.slice(daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
+  const minTierUses = Math.max(25, Math.ceil(recentDecks * 0.0025));
+  const minMoverUses = Math.max(25, Math.ceil(Math.min(recentDecks, previousDecks) * 0.0025));
+
+  const eligible = [...recent.entries()]
+    .filter(([, value]) => value.uses >= minTierUses)
+    .map(([cardId, value]) => ({
+      cardId,
+      uses: value.uses,
+      wins: value.wins,
+      winRate: value.wins / value.uses,
+      usageRate: recentDecks ? value.uses / recentDecks : 0,
+      score: wilsonLowerBound(value.wins, value.uses)
+    }))
+    .sort((left, right) => right.score - left.score || right.uses - left.uses || left.cardId - right.cardId);
+
+  const tiers = eligible.map((row, index) => {
+    const percentile = eligible.length ? index / eligible.length : 1;
+    const tier = percentile < 0.1 ? "S" : percentile < 0.3 ? "A" : percentile < 0.7 ? "B" : "C";
+    return { ...row, tier } as const;
+  });
+
+  const movers = [...recent.entries()]
+    .flatMap(([cardId, current]) => {
+      const prior = previous.get(cardId);
+      if (!prior || current.uses < minMoverUses || prior.uses < minMoverUses || !recentDecks || !previousDecks) return [];
+      return [{
+        cardId,
+        recentUses: current.uses,
+        previousUses: prior.uses,
+        recentWinRate: current.wins / current.uses,
+        previousWinRate: prior.wins / prior.uses,
+        usageDelta: current.uses / recentDecks - prior.uses / previousDecks,
+        winRateDelta: current.wins / current.uses - prior.wins / prior.uses
+      }];
+    });
+
+  const topIds = [...recent.entries()]
+    .sort((left, right) => right[1].uses - left[1].uses || left[0] - right[0])
+    .slice(0, 6)
+    .map(([cardId]) => cardId);
+
+  return {
+    windowDays: daysPerPeriod,
+    recentDecks,
+    previousDecks,
+    minTierUses,
+    minMoverUses,
+    truncated,
+    tiers,
+    risers: movers.filter((row) => row.usageDelta > 0).sort((a, b) => b.usageDelta - a.usageDelta).slice(0, 6),
+    decliners: movers.filter((row) => row.usageDelta < 0).sort((a, b) => a.usageDelta - b.usageDelta).slice(0, 6),
+    trends: topIds.map((cardId) => {
+      const total = recent.get(cardId)!;
+      return {
+        id: String(cardId),
+        uses: total.uses,
+        wins: total.wins,
+        winRate: total.wins / total.uses,
+        usageRate: recentDecks ? total.uses / recentDecks : 0,
+        points: pointsFor(days.slice(0, daysPerPeriod), daily, String(cardId), denominators)
+      };
+    }),
+    methodology: "Eligible cards meet the displayed sample floor. Cards are ordered by the 95% Wilson lower confidence bound of win rate, then split by percentile: top 10% S, next 20% A, next 40% B, remainder C. Movers compare equal adjacent windows and must clear the sample floor in both."
+  };
+}
+
 export const cardReport = query({
   args: { mode: metaMode, windowDays: v.optional(v.number()) },
   returns: v.object({
@@ -190,139 +287,71 @@ export const cardReport = query({
     methodology: v.string()
   }),
   handler: async (ctx, args) => {
-    const daysPerPeriod = windowDays(args.windowDays);
-    const days = dayKeysBack(daysPerPeriod * 2);
-    const daily = new Map<number, Map<string, Aggregate>>();
-    const denominators = new Map<number, number>();
-    const recent = new Map<number, Aggregate>();
-    const previous = new Map<number, Aggregate>();
-    let truncated = false;
-
-    for (const [dayIndex, day] of days.entries()) {
-      const rows = await ctx.db
-        .query("cardStats")
-        .withIndex("by_day_and_mode_and_card", (q) => q.eq("day", day).eq("mode", args.mode))
-        .take(CARD_DAY_LIMIT);
-      truncated ||= rows.length === CARD_DAY_LIMIT;
-      const dayMap = new Map<string, Aggregate>();
-      for (const row of rows) {
-        add(dayMap, String(row.cardId), row.uses, row.wins);
-        add(dayIndex < daysPerPeriod ? recent : previous, row.cardId, row.uses, row.wins);
-      }
-      daily.set(day, dayMap);
-      denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0) / 8);
+    const days = windowDays(args.windowDays);
+    const key = `cardReport:${args.mode}:${days}`;
+    const snapshot = await ctx.db.query("clashMetaSnapshots").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (snapshot && Date.now() - snapshot.computedAt < SNAPSHOT_MAX_AGE_MS) {
+      return JSON.parse(snapshot.payload) as Awaited<ReturnType<typeof computeCardReport>>;
     }
-
-    const recentDecks = days.slice(0, daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
-    const previousDecks = days.slice(daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
-    const minTierUses = Math.max(25, Math.ceil(recentDecks * 0.0025));
-    const minMoverUses = Math.max(25, Math.ceil(Math.min(recentDecks, previousDecks) * 0.0025));
-
-    const eligible = [...recent.entries()]
-      .filter(([, value]) => value.uses >= minTierUses)
-      .map(([cardId, value]) => ({
-        cardId,
-        uses: value.uses,
-        wins: value.wins,
-        winRate: value.wins / value.uses,
-        usageRate: recentDecks ? value.uses / recentDecks : 0,
-        score: wilsonLowerBound(value.wins, value.uses)
-      }))
-      .sort((left, right) => right.score - left.score || right.uses - left.uses || left.cardId - right.cardId);
-
-    const tiers = eligible.map((row, index) => {
-      const percentile = eligible.length ? index / eligible.length : 1;
-      const tier = percentile < 0.1 ? "S" : percentile < 0.3 ? "A" : percentile < 0.7 ? "B" : "C";
-      return { ...row, tier } as const;
-    });
-
-    const movers = [...recent.entries()]
-      .flatMap(([cardId, current]) => {
-        const prior = previous.get(cardId);
-        if (!prior || current.uses < minMoverUses || prior.uses < minMoverUses || !recentDecks || !previousDecks) return [];
-        return [{
-          cardId,
-          recentUses: current.uses,
-          previousUses: prior.uses,
-          recentWinRate: current.wins / current.uses,
-          previousWinRate: prior.wins / prior.uses,
-          usageDelta: current.uses / recentDecks - prior.uses / previousDecks,
-          winRateDelta: current.wins / current.uses - prior.wins / prior.uses
-        }];
-      });
-
-    const topIds = [...recent.entries()]
-      .sort((left, right) => right[1].uses - left[1].uses || left[0] - right[0])
-      .slice(0, 6)
-      .map(([cardId]) => cardId);
-
-    return {
-      windowDays: daysPerPeriod,
-      recentDecks,
-      previousDecks,
-      minTierUses,
-      minMoverUses,
-      truncated,
-      tiers,
-      risers: movers.filter((row) => row.usageDelta > 0).sort((a, b) => b.usageDelta - a.usageDelta).slice(0, 6),
-      decliners: movers.filter((row) => row.usageDelta < 0).sort((a, b) => a.usageDelta - b.usageDelta).slice(0, 6),
-      trends: topIds.map((cardId) => {
-        const total = recent.get(cardId)!;
-        return {
-          id: String(cardId),
-          uses: total.uses,
-          wins: total.wins,
-          winRate: total.wins / total.uses,
-          usageRate: recentDecks ? total.uses / recentDecks : 0,
-          points: pointsFor(days.slice(0, daysPerPeriod), daily, String(cardId), denominators)
-        };
-      }),
-      methodology: "Eligible cards meet the displayed sample floor. Cards are ordered by the 95% Wilson lower confidence bound of win rate, then split by percentile: top 10% S, next 20% A, next 40% B, remainder C. Movers compare equal adjacent windows and must clear the sample floor in both."
-    };
+    return computeCardReport(ctx, args.mode, args.windowDays);
   }
 });
+
+export async function computeTowerReport(
+  ctx: QueryCtx,
+  mode: MetaMode,
+  requestedWindowDays?: number,
+) {
+  const daysCount = windowDays(requestedWindowDays);
+  const days = dayKeysBack(daysCount);
+  const totals = new Map<number, Aggregate>();
+  const daily = new Map<number, Map<string, Aggregate>>();
+  const denominators = new Map<number, number>();
+  let truncated = false;
+
+  for (const day of days) {
+    const rows = await ctx.db
+      .query("towerStats")
+      .withIndex("by_day_and_mode_and_tower", (q) => q.eq("day", day).eq("mode", mode))
+      .take(TOWER_DAY_LIMIT);
+    truncated ||= rows.length === TOWER_DAY_LIMIT;
+    const dayMap = new Map<string, Aggregate>();
+    for (const row of rows) {
+      add(totals, row.towerCardId, row.uses, row.wins);
+      add(dayMap, String(row.towerCardId), row.uses, row.wins);
+    }
+    daily.set(day, dayMap);
+    denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0));
+  }
+  const decksObserved = [...denominators.values()].reduce((sum, value) => sum + value, 0);
+  return {
+    windowDays: daysCount,
+    decksObserved,
+    truncated,
+    trends: [...totals.entries()]
+      .sort((left, right) => right[1].uses - left[1].uses || left[0] - right[0])
+      .map(([towerCardId, total]) => ({
+        id: String(towerCardId),
+        uses: total.uses,
+        wins: total.wins,
+        winRate: total.wins / total.uses,
+        usageRate: decksObserved ? total.uses / decksObserved : 0,
+        points: pointsFor(days, daily, String(towerCardId), denominators)
+      }))
+  };
+}
 
 export const towerReport = query({
   args: { mode: metaMode, windowDays: v.optional(v.number()) },
   returns: v.object({ windowDays: v.number(), decksObserved: v.number(), truncated: v.boolean(), trends: v.array(entityTrend) }),
   handler: async (ctx, args) => {
-    const daysCount = windowDays(args.windowDays);
-    const days = dayKeysBack(daysCount);
-    const totals = new Map<number, Aggregate>();
-    const daily = new Map<number, Map<string, Aggregate>>();
-    const denominators = new Map<number, number>();
-    let truncated = false;
-
-    for (const day of days) {
-      const rows = await ctx.db
-        .query("towerStats")
-        .withIndex("by_day_and_mode_and_tower", (q) => q.eq("day", day).eq("mode", args.mode))
-        .take(TOWER_DAY_LIMIT);
-      truncated ||= rows.length === TOWER_DAY_LIMIT;
-      const dayMap = new Map<string, Aggregate>();
-      for (const row of rows) {
-        add(totals, row.towerCardId, row.uses, row.wins);
-        add(dayMap, String(row.towerCardId), row.uses, row.wins);
-      }
-      daily.set(day, dayMap);
-      denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0));
+    const days = windowDays(args.windowDays);
+    const key = `towerReport:${args.mode}:${days}`;
+    const snapshot = await ctx.db.query("clashMetaSnapshots").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (snapshot && Date.now() - snapshot.computedAt < SNAPSHOT_MAX_AGE_MS) {
+      return JSON.parse(snapshot.payload) as Awaited<ReturnType<typeof computeTowerReport>>;
     }
-    const decksObserved = [...denominators.values()].reduce((sum, value) => sum + value, 0);
-    return {
-      windowDays: daysCount,
-      decksObserved,
-      truncated,
-      trends: [...totals.entries()]
-        .sort((left, right) => right[1].uses - left[1].uses || left[0] - right[0])
-        .map(([towerCardId, total]) => ({
-          id: String(towerCardId),
-          uses: total.uses,
-          wins: total.wins,
-          winRate: total.wins / total.uses,
-          usageRate: decksObserved ? total.uses / decksObserved : 0,
-          points: pointsFor(days, daily, String(towerCardId), denominators)
-        }))
-    };
+    return computeTowerReport(ctx, args.mode, args.windowDays);
   }
 });
 
@@ -331,6 +360,130 @@ function distinctivePair(cardIds: number[], frequencies: Map<number, number>) {
     .sort((left, right) => (frequencies.get(left) ?? 0) - (frequencies.get(right) ?? 0) || left - right)
     .slice(0, 2)
     .sort((left, right) => left - right);
+}
+
+export async function computeDeckReport(
+  ctx: QueryCtx,
+  mode: MetaMode,
+  requestedWindowDays?: number,
+) {
+  const daysPerPeriod = windowDays(requestedWindowDays);
+  const days = dayKeysBack(daysPerPeriod * 2);
+  const recentDecks = new Map<string, DeckAggregate>();
+  const previousDecks = new Map<string, DeckAggregate>();
+  const dailyDecks = new Map<number, Map<string, Aggregate>>();
+  const denominators = new Map<number, number>();
+  const frequencies = new Map<number, number>();
+  let truncated = false;
+
+  for (const [dayIndex, day] of days.entries()) {
+    const rows = await ctx.db
+      .query("deckStats")
+      .withIndex("by_day_and_mode_and_uses", (q) => q.eq("day", day).eq("mode", mode))
+      .order("desc")
+      .take(DECK_DAY_LIMIT);
+    truncated ||= rows.length === DECK_DAY_LIMIT;
+    const target = dayIndex < daysPerPeriod ? recentDecks : previousDecks;
+    const dayMap = new Map<string, Aggregate>();
+    for (const row of rows) {
+      const current = target.get(row.deckHash) ?? {
+        deckHash: row.deckHash,
+        cardIds: row.cardIds,
+        evolutionIds: row.evolutionIds,
+        uses: 0,
+        wins: 0
+      };
+      current.uses += row.uses;
+      current.wins += row.wins;
+      target.set(row.deckHash, current);
+      add(dayMap, row.deckHash, row.uses, row.wins);
+      for (const cardId of row.cardIds) frequencies.set(cardId, (frequencies.get(cardId) ?? 0) + row.uses);
+    }
+    dailyDecks.set(day, dayMap);
+    denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0));
+  }
+
+  const recentTotal = days.slice(0, daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
+  const previousTotal = days.slice(daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
+  const minArchetypeUses = Math.max(10, Math.ceil(recentTotal * 0.0025));
+  const recentArchetypes = new Map<string, { coreCardIds: number[]; uses: number; wins: number; decks: DeckAggregate[] }>();
+  const previousArchetypes = new Map<string, Aggregate>();
+  const dailyArchetypes = new Map<number, Map<string, Aggregate>>();
+
+  for (const [deckHash, deck] of recentDecks) {
+    const coreCardIds = distinctivePair(deck.cardIds, frequencies);
+    if (coreCardIds.length !== 2) continue;
+    const id = coreCardIds.join("-");
+    const current = recentArchetypes.get(id) ?? { coreCardIds, uses: 0, wins: 0, decks: [] };
+    current.uses += deck.uses;
+    current.wins += deck.wins;
+    current.decks.push(deck);
+    recentArchetypes.set(id, current);
+    for (const day of days.slice(0, daysPerPeriod)) {
+      const dayDeck = dailyDecks.get(day)?.get(deckHash);
+      if (!dayDeck) continue;
+      const dayMap = dailyArchetypes.get(day) ?? new Map<string, Aggregate>();
+      add(dayMap, id, dayDeck.uses, dayDeck.wins);
+      dailyArchetypes.set(day, dayMap);
+    }
+  }
+
+  for (const deck of previousDecks.values()) {
+    const coreCardIds = distinctivePair(deck.cardIds, frequencies);
+    if (coreCardIds.length === 2) add(previousArchetypes, coreCardIds.join("-"), deck.uses, deck.wins);
+  }
+
+  const deckTrends = [...recentDecks.values()]
+    .sort((left, right) => right.uses - left.uses || left.deckHash.localeCompare(right.deckHash))
+    .slice(0, 6)
+    .map((deck) => ({
+      id: deck.deckHash,
+      uses: deck.uses,
+      wins: deck.wins,
+      winRate: deck.wins / deck.uses,
+      usageRate: recentTotal ? deck.uses / recentTotal : 0,
+      points: pointsFor(days.slice(0, daysPerPeriod), dailyDecks, deck.deckHash, denominators)
+    }));
+
+  const archetypes = [...recentArchetypes.entries()]
+    .filter(([, value]) => value.uses >= minArchetypeUses)
+    .sort((left, right) => right[1].uses - left[1].uses || left[0].localeCompare(right[0]))
+    .slice(0, 16)
+    .map(([id, value]) => ({
+      id,
+      coreCardIds: value.coreCardIds,
+      uses: value.uses,
+      wins: value.wins,
+      winRate: value.wins / value.uses,
+      usageRate: recentTotal ? value.uses / recentTotal : 0,
+      usageDelta: previousTotal
+        ? value.uses / recentTotal - (previousArchetypes.get(id)?.uses ?? 0) / previousTotal
+        : 0,
+      points: pointsFor(days.slice(0, daysPerPeriod), dailyArchetypes, id, denominators),
+      representativeDecks: value.decks
+        .sort((left, right) => right.uses - left.uses || left.deckHash.localeCompare(right.deckHash))
+        .slice(0, 4)
+        .map((deck) => ({
+          deckHash: deck.deckHash,
+          cardIds: deck.cardIds,
+          evolutionIds: deck.evolutionIds,
+          uses: deck.uses,
+          wins: deck.wins,
+          winRate: deck.wins / deck.uses,
+          usageRate: recentTotal ? deck.uses / recentTotal : 0
+        }))
+    }));
+
+  return {
+    windowDays: daysPerPeriod,
+    recentDecks: recentTotal,
+    previousDecks: previousTotal,
+    minArchetypeUses,
+    truncated,
+    deckTrends,
+    archetypes,
+    methodology: "An archetype is a deterministic core pair, not an editorial label. For each deck, choose the two least-common cards across the selected sample (card id breaks ties), then group decks sharing that pair. This favors the cards that distinguish a deck from generic support cards."
+  };
 }
 
 export const deckReport = query({
@@ -346,122 +499,13 @@ export const deckReport = query({
     methodology: v.string()
   }),
   handler: async (ctx, args) => {
-    const daysPerPeriod = windowDays(args.windowDays);
-    const days = dayKeysBack(daysPerPeriod * 2);
-    const recentDecks = new Map<string, DeckAggregate>();
-    const previousDecks = new Map<string, DeckAggregate>();
-    const dailyDecks = new Map<number, Map<string, Aggregate>>();
-    const denominators = new Map<number, number>();
-    const frequencies = new Map<number, number>();
-    let truncated = false;
-
-    for (const [dayIndex, day] of days.entries()) {
-      const rows = await ctx.db
-        .query("deckStats")
-        .withIndex("by_day_and_mode", (q) => q.eq("day", day).eq("mode", args.mode))
-        .take(DECK_DAY_LIMIT);
-      truncated ||= rows.length === DECK_DAY_LIMIT;
-      const target = dayIndex < daysPerPeriod ? recentDecks : previousDecks;
-      const dayMap = new Map<string, Aggregate>();
-      for (const row of rows) {
-        const current = target.get(row.deckHash) ?? {
-          deckHash: row.deckHash,
-          cardIds: row.cardIds,
-          evolutionIds: row.evolutionIds,
-          uses: 0,
-          wins: 0
-        };
-        current.uses += row.uses;
-        current.wins += row.wins;
-        target.set(row.deckHash, current);
-        add(dayMap, row.deckHash, row.uses, row.wins);
-        for (const cardId of row.cardIds) frequencies.set(cardId, (frequencies.get(cardId) ?? 0) + row.uses);
-      }
-      dailyDecks.set(day, dayMap);
-      denominators.set(day, rows.reduce((sum, row) => sum + row.uses, 0));
+    const days = windowDays(args.windowDays);
+    const key = `deckReport:${args.mode}:${days}`;
+    const snapshot = await ctx.db.query("clashMetaSnapshots").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (snapshot && Date.now() - snapshot.computedAt < SNAPSHOT_MAX_AGE_MS) {
+      return JSON.parse(snapshot.payload) as Awaited<ReturnType<typeof computeDeckReport>>;
     }
-
-    const recentTotal = days.slice(0, daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
-    const previousTotal = days.slice(daysPerPeriod).reduce((sum, day) => sum + (denominators.get(day) ?? 0), 0);
-    const minArchetypeUses = Math.max(10, Math.ceil(recentTotal * 0.0025));
-    const recentArchetypes = new Map<string, { coreCardIds: number[]; uses: number; wins: number; decks: DeckAggregate[] }>();
-    const previousArchetypes = new Map<string, Aggregate>();
-    const dailyArchetypes = new Map<number, Map<string, Aggregate>>();
-
-    for (const [deckHash, deck] of recentDecks) {
-      const coreCardIds = distinctivePair(deck.cardIds, frequencies);
-      if (coreCardIds.length !== 2) continue;
-      const id = coreCardIds.join("-");
-      const current = recentArchetypes.get(id) ?? { coreCardIds, uses: 0, wins: 0, decks: [] };
-      current.uses += deck.uses;
-      current.wins += deck.wins;
-      current.decks.push(deck);
-      recentArchetypes.set(id, current);
-      for (const day of days.slice(0, daysPerPeriod)) {
-        const dayDeck = dailyDecks.get(day)?.get(deckHash);
-        if (!dayDeck) continue;
-        const dayMap = dailyArchetypes.get(day) ?? new Map<string, Aggregate>();
-        add(dayMap, id, dayDeck.uses, dayDeck.wins);
-        dailyArchetypes.set(day, dayMap);
-      }
-    }
-
-    for (const deck of previousDecks.values()) {
-      const coreCardIds = distinctivePair(deck.cardIds, frequencies);
-      if (coreCardIds.length === 2) add(previousArchetypes, coreCardIds.join("-"), deck.uses, deck.wins);
-    }
-
-    const deckTrends = [...recentDecks.values()]
-      .sort((left, right) => right.uses - left.uses || left.deckHash.localeCompare(right.deckHash))
-      .slice(0, 6)
-      .map((deck) => ({
-        id: deck.deckHash,
-        uses: deck.uses,
-        wins: deck.wins,
-        winRate: deck.wins / deck.uses,
-        usageRate: recentTotal ? deck.uses / recentTotal : 0,
-        points: pointsFor(days.slice(0, daysPerPeriod), dailyDecks, deck.deckHash, denominators)
-      }));
-
-    const archetypes = [...recentArchetypes.entries()]
-      .filter(([, value]) => value.uses >= minArchetypeUses)
-      .sort((left, right) => right[1].uses - left[1].uses || left[0].localeCompare(right[0]))
-      .slice(0, 16)
-      .map(([id, value]) => ({
-        id,
-        coreCardIds: value.coreCardIds,
-        uses: value.uses,
-        wins: value.wins,
-        winRate: value.wins / value.uses,
-        usageRate: recentTotal ? value.uses / recentTotal : 0,
-        usageDelta: previousTotal
-          ? value.uses / recentTotal - (previousArchetypes.get(id)?.uses ?? 0) / previousTotal
-          : 0,
-        points: pointsFor(days.slice(0, daysPerPeriod), dailyArchetypes, id, denominators),
-        representativeDecks: value.decks
-          .sort((left, right) => right.uses - left.uses || left.deckHash.localeCompare(right.deckHash))
-          .slice(0, 4)
-          .map((deck) => ({
-            deckHash: deck.deckHash,
-            cardIds: deck.cardIds,
-            evolutionIds: deck.evolutionIds,
-            uses: deck.uses,
-            wins: deck.wins,
-            winRate: deck.wins / deck.uses,
-            usageRate: recentTotal ? deck.uses / recentTotal : 0
-          }))
-      }));
-
-    return {
-      windowDays: daysPerPeriod,
-      recentDecks: recentTotal,
-      previousDecks: previousTotal,
-      minArchetypeUses,
-      truncated,
-      deckTrends,
-      archetypes,
-      methodology: "An archetype is a deterministic core pair, not an editorial label. For each deck, choose the two least-common cards across the selected sample (card id breaks ties), then group decks sharing that pair. This favors the cards that distinguish a deck from generic support cards."
-    };
+    return computeDeckReport(ctx, args.mode, args.windowDays);
   }
 });
 
@@ -514,7 +558,8 @@ async function cardDetailLive(
 
     const deckRows = await ctx.db
       .query("deckStats")
-      .withIndex("by_day_and_mode", (q) => q.eq("day", day).eq("mode", args.mode))
+      .withIndex("by_day_and_mode_and_uses", (q) => q.eq("day", day).eq("mode", args.mode))
+      .order("desc")
       .take(DETAIL_DECK_DAY_LIMIT);
     truncated ||= deckRows.length === DETAIL_DECK_DAY_LIMIT;
     for (const row of deckRows) {
@@ -533,7 +578,9 @@ async function cardDetailLive(
 
     const matchupRows = await ctx.db
       .query("matchupStats")
-      .withIndex("by_day_and_mode", (q) => q.eq("day", day).eq("mode", args.mode as MetaMode))
+      .withIndex("by_day_and_mode_and_deck_hash_and_opp_deck_hash", (q) =>
+        q.eq("day", day).eq("mode", args.mode as MetaMode)
+      )
       .take(DETAIL_MATCHUP_DAY_LIMIT);
     truncated ||= matchupRows.length === DETAIL_MATCHUP_DAY_LIMIT;
     for (const row of matchupRows) {
@@ -601,30 +648,60 @@ export const cardDetail = query({
     // Fast path: one bounded read per requested day instead of the per-day
     // scan of cardStats, deckStats, and matchupStats. Days order oldest first
     // to match the trend axis the live path produces.
-    const summaries: Array<CardDaySummary | null> = [];
-    for (const day of [...days].reverse()) {
-      const row = await ctx.db
-        .query("cardDaySummaries")
-        .withIndex("by_mode_card_and_day", (q) =>
-          q.eq("mode", args.mode).eq("cardId", args.cardId).eq("day", day)
-        )
-        .unique();
-      summaries.push(row
-        ? {
-            day: row.day,
-            uses: row.uses,
-            wins: row.wins,
-            decksObserved: row.decksObserved,
-            pairings: row.pairings,
-            counters: row.counters,
-            evolvedUses: row.evolvedUses,
-            evolvedWins: row.evolvedWins,
-            baseUses: row.baseUses,
-            baseWins: row.baseWins,
-            truncated: row.truncated
-          }
-        : null);
-    }
+    const dayList = [...days].reverse();
+    const rawSummaries = await Promise.all(
+      dayList.map((day) =>
+        ctx.db
+          .query("cardDaySummaries")
+          .withIndex("by_mode_card_and_day", (q) =>
+            q.eq("mode", args.mode).eq("cardId", args.cardId).eq("day", day)
+          )
+          .unique(),
+      ),
+    );
+    const markers = await Promise.all(
+      dayList.map((day, idx) =>
+        rawSummaries[idx]
+          ? Promise.resolve(null)
+          : ctx.db
+              .query("cardSummaryRuns")
+              .withIndex("by_mode_and_day", (q) => q.eq("mode", args.mode).eq("day", day))
+              .unique(),
+      ),
+    );
+    const summaries: Array<CardDaySummary | null> = rawSummaries.map((row, idx) => {
+      if (row) {
+        return {
+          day: row.day,
+          uses: row.uses,
+          wins: row.wins,
+          decksObserved: row.decksObserved,
+          pairings: row.pairings,
+          counters: row.counters,
+          evolvedUses: row.evolvedUses,
+          evolvedWins: row.evolvedWins,
+          baseUses: row.baseUses,
+          baseWins: row.baseWins,
+          truncated: row.truncated
+        };
+      }
+      if (markers[idx]) {
+        return {
+          day: dayList[idx],
+          uses: 0,
+          wins: 0,
+          decksObserved: 0,
+          pairings: [],
+          counters: [],
+          evolvedUses: 0,
+          evolvedWins: 0,
+          baseUses: 0,
+          baseWins: 0,
+          truncated: false
+        };
+      }
+      return null;
+    });
 
     const core: CardDetailCore = summaries.every((summary) => summary !== null)
       ? {
@@ -634,7 +711,7 @@ export const cardDetail = query({
           evolution: composeCardEvolution(summaries as CardDaySummary[]),
           truncated: composeCardTruncated(summaries as CardDaySummary[])
         }
-      : await cardDetailLive(ctx, { cardId: args.cardId, mode: args.mode, days: [...days].reverse() });
+      : await cardDetailLive(ctx, { cardId: args.cardId, mode: args.mode, days: dayList });
 
     const rankings = await ctx.db
       .query("deckRankings")

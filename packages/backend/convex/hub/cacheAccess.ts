@@ -45,6 +45,7 @@ export async function readThrough<T>(
     resource: Resource;
     guard: (value: unknown) => value is T;
     load: () => Promise<AdapterResult<T>>;
+    touchActivity?: boolean;
   },
 ): Promise<ReadThroughResult<T>> {
   const cached = await ctx.runQuery(internal.hub.internal.profileCache.get, {
@@ -85,6 +86,7 @@ export async function readThrough<T>(
       fetchedAt: fresh.cache.fetchedAt,
       expiresAt: fresh.cache.expiresAt,
       staleUntil: fresh.cache.expiresAt + 86_400_000,
+      ...(options.touchActivity ? { touchActivity: true } : {}),
     });
     return { result: { data: fresh.data, cache: fresh.cache }, synced: true };
   } catch (error) {
@@ -112,12 +114,12 @@ async function refreshResource(
     ...candidate,
     resource: "summary",
     guard: isProfileSummary,
-    load: () => adapter.getProfileSummary(candidate.playerTag),
+    load: () => adapter.getProfileSummary(candidate.playerTag, ctx),
   });
 }
 
 const WATCH_POLL_BATCH = 20;
-const WATCH_DAILY_LIMIT = 500;
+const WATCH_DAILY_LIMIT = 2_000;
 
 /**
  * Polls due premium/connected watch targets. claimDuePlayerTargets leases the
@@ -154,7 +156,7 @@ export const refreshDueWatchTargets = internalAction({
         const refreshed = await refreshResource(ctx, { game: target.game, playerTag: target.playerTag });
         succeeded = refreshed.synced || refreshed.result.cache.state === "hit";
         if (refreshed.synced) refreshedTargets += 1;
-        else failedTargets += 1;
+        else if (!succeeded) failedTargets += 1;
       } catch (error) {
         failedTargets += 1;
         console.warn("Watch target refresh failed", {

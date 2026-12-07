@@ -1,8 +1,10 @@
-import { useQuery } from "convex/react";
+import { Suspense, lazy } from "react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import Link from "./Link";
 import { DeckCardGrid } from "./portfolio/DeckCardGrid";
 import { GameCardArt } from "./portfolio/GameCardArt";
-import { TrendChart } from "./TrendChart";
+
+const TrendChart = lazy(() => import("./TrendChart").then((module) => ({ default: module.TrendChart })));
 import { cardDetailQuery, type DeckSummary, type RelatedCardStat } from "@/lib/analytics";
 import { cardSlug } from "@/lib/clash/cards";
 import { modeLabel, type MetaMode } from "@/lib/clash/battles";
@@ -80,7 +82,7 @@ function RelatedStats({
 }
 
 export function CardDeepAnalytics({ card, mode, byId }: { card: Card; mode: MetaMode; byId: Map<number, Card> }) {
-  const report = useQuery(cardDetailQuery, typeof card.id === "number" ? { cardId: card.id, mode, windowDays: 7 } : "skip");
+  const report = useConvexOneShot(cardDetailQuery, typeof card.id === "number" ? { cardId: card.id, mode, windowDays: 7 } : "skip", { staleTime: 15 * 60_000 });
 
   if (typeof card.id !== "number") return null;
   if (report === undefined) {
@@ -102,10 +104,12 @@ export function CardDeepAnalytics({ card, mode, byId }: { card: Card; mode: Meta
           <p>{modeLabel(mode)} · last 7 days</p>
         </header>
         {report.trend.some((point) => point.uses > 0) ? (
-          <div className="card-report-trends">
-            <div className="card-report-trend"><h3>Daily usage</h3><TrendChart points={report.trend} metric="usageRate" label={card.name} /></div>
-            <div className="card-report-trend"><h3>Daily win rate</h3><TrendChart points={report.trend} metric="winRate" label={card.name} /></div>
-          </div>
+          <Suspense fallback={<p className="empty-results">Loading chart…</p>}>
+            <div className="card-report-trends">
+              <div className="card-report-trend"><h3>Daily usage</h3><TrendChart points={report.trend} metric="usageRate" label={card.name} /></div>
+              <div className="card-report-trend"><h3>Daily win rate</h3><TrendChart points={report.trend} metric="winRate" label={card.name} /></div>
+            </div>
+          </Suspense>
         ) : <p className="empty-results">{card.name} was not observed in this mode during the last seven daily aggregates.</p>}
         <p className="card-report-note">Missing days mean no observations. Usage is the share of observed decks containing this card.</p>
       </section>

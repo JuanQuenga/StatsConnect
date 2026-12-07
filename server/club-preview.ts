@@ -1,7 +1,7 @@
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../packages/backend/convex/_generated/api.js";
 import { mapClanBundle } from "../apps/clashcrown/src/lib/clash/mappers.ts";
-import { configuredBackend, type ProfileIdentity } from "./profile-data.ts";
+import { configuredBackend } from "./backend-config.ts";
+import { convexHttpClient, type ProfileIdentity } from "./profile-data.ts";
 import { injectDocumentHead } from "./profile-metadata.ts";
 import { pageHeadTags } from "./site-pages.ts";
 
@@ -25,7 +25,7 @@ export function clubUrl({ game, tag }: ClubIdentity): string {
 export async function loadClub(identity: ClubIdentity): Promise<ClubSummary> {
   const { convexUrl, convexSiteUrl } = await configuredBackend();
   if (identity.game === "cr") {
-    const client = new ConvexHttpClient(convexUrl, { fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(12000) }) });
+    const client = convexHttpClient(convexUrl);
     const clan = mapClanBundle(await client.action(api.clash.clashApi.getClanBundle, { tag: identity.tag }));
     return { name: clan.name, members: clan.members.length, trophies: clan.score, type: clan.type };
   }

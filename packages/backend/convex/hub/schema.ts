@@ -223,6 +223,5 @@ export const hubTables = {
     clientId: v.string(),
     status: v.union(v.literal("new"), v.literal("read"), v.literal("archived")),
   })
-    .index("by_client_id", ["clientId"])
-    .index("by_status", ["status"]),
+    .index("by_client_id", ["clientId"]),
 };

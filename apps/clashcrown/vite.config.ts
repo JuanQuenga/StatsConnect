@@ -7,6 +7,7 @@ import { adsensePlugin } from "../../scripts/adsense-vite.ts";
 import { sentryViteIntegration } from "../../scripts/sentry-vite.ts";
 import {
   deliveryApp,
+  vendorRolldownOutput,
   viteBasePath,
   viteOutputDirectory,
 } from "../../scripts/production-delivery";
@@ -49,6 +50,7 @@ export default defineConfig({
         manifest: true,
       }
       : {}),
+    rolldownOptions: { output: vendorRolldownOutput },
     ...sentry.build,
   },
 });

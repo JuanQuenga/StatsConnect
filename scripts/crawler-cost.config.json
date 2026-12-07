@@ -7,7 +7,7 @@
     "Jobs with dailyUpstreamRequestCap apply the repository's hard reservation limit to upstream totals even though function/database proxy units remain conservative full-batch estimates.",
     "Child calls are approximate Convex ctx.runQuery/ctx.runMutation calls per run and per work item; database work inside those calls is not counted as another child call.",
     "Rough database reads and writes are proxy row-operation units, not Convex invoice units or live dashboard readings.",
-    "The estimate excludes frontend traffic, manual lookups, retries, storage, bandwidth, and data-dependent prune work. Hub profile refresh is included as a worst-case mixed-adapter lane."
+    "The estimate excludes frontend traffic, manual lookups, retries, storage, bandwidth, and data-dependent prune work. Hub profile refresh models the single watch-target lane under its daily cap."
   ],
   "jobs": [
     {
@@ -19,12 +19,12 @@
       "fixedUpstreamRequestsPerRun": 0,
       "upstreamRequestsPerItem": 2,
       "fixedChildCallsPerRun": 5,
-      "childCallsPerItem": 4,
+      "childCallsPerItem": 0,
       "roughDbReadsPerRun": 1,
-      "roughDbReadsPerItem": 4,
+      "roughDbReadsPerItem": 2,
       "roughDbWritesPerRun": 2,
-      "roughDbWritesPerItem": 5,
-      "notes": "Two calls per item is an upper bound: every target fetches a battle log, while profiles refresh separately about every 12 hours. The shared 500/hour crawl budget is enforced in code."
+      "roughDbWritesPerItem": 3,
+      "notes": "4x bounded concurrency with 12-hour profile cadence, buffered fetch telemetry, and batched commits (recordProfilesBatch, ingestBattleLogBatch, settleCrawlBatch). Two upstream requests per item is an upper bound; the shared 500/hour crawl budget is enforced in code."
     },
     {
       "id": "brawl.discover",
@@ -49,13 +49,13 @@
       "fixedUpstreamRequestsPerRun": 0,
       "upstreamRequestsPerItem": 1,
       "dailyUpstreamRequestCap": 4000,
-      "fixedChildCallsPerRun": 7,
-      "childCallsPerItem": 1,
+      "fixedChildCallsPerRun": 3,
+      "childCallsPerItem": 0,
       "roughDbReadsPerRun": 1,
-      "roughDbReadsPerItem": 4,
+      "roughDbReadsPerItem": 2,
       "roughDbWritesPerRun": 2,
-      "roughDbWritesPerItem": 5,
-      "notes": "One battle-log fetch per target, capped at 8 per run and 4,000 per UTC day; optional sighting writes are not itemized."
+      "roughDbWritesPerItem": 1,
+      "notes": "One battle-log fetch per target, capped at 8 per run and 4,000 per UTC day. Uses beginCrawlTick, a single commitCrawlBatch writing clashSeenBattles.fold, and logFetchBatch for buffered telemetry."
     },
     {
       "id": "clash.discover",
@@ -75,15 +75,15 @@
       "id": "clash.rollup",
       "game": "Clash",
       "name": "roll up deck rankings",
-      "intervalMinutes": 30,
+      "intervalMinutes": 360,
       "batchSize": 1,
       "fixedUpstreamRequestsPerRun": 0,
       "upstreamRequestsPerItem": 0,
-      "fixedChildCallsPerRun": 3,
+      "fixedChildCallsPerRun": 5,
       "childCallsPerItem": 0,
       "roughDbReadsPerRun": 4510,
-      "roughDbWritesPerRun": 4000,
-      "notes": "Worst-case bounded proxy for ten exact boards: 250 indexed candidates plus up to 200 prior rows per board; normalization and publication occur on separate runs."
+      "roughDbWritesPerRun": 1500,
+      "notes": "Consolidated 6-hour rollup cron performing deferred battle folding, deck/card/tower rollups, and clashMetaSnapshots precomputation."
     },
     {
       "id": "clash.tracked-clan-poll",
@@ -106,18 +106,18 @@
       "id": "hub.profile-refresh",
       "game": "Hub",
       "name": "refresh due connected and watched players",
-      "intervalMinutes": 10,
-      "batchSize": 10,
+      "intervalMinutes": 15,
+      "batchSize": 20,
       "fixedUpstreamRequestsPerRun": 0,
-      "upstreamRequestsPerItem": 3,
-      "dailyUpstreamRequestCap": 1440,
+      "upstreamRequestsPerItem": 1,
+      "dailyUpstreamRequestCap": 2000,
       "fixedChildCallsPerRun": 1,
-      "childCallsPerItem": 3,
-      "roughDbReadsPerRun": 10,
-      "roughDbReadsPerItem": 2,
-      "roughDbWritesPerRun": 10,
-      "roughDbWritesPerItem": 3,
-      "notes": "Worst case assumes every due target uses the three-request Clash adapter. The default 480-target daily reservation cap limits this lane to 1,440 upstream calls; Brawl uses one cached service request that can fan into at most two budgeted upstream calls."
+      "childCallsPerItem": 2,
+      "roughDbReadsPerRun": 20,
+      "roughDbReadsPerItem": 1,
+      "roughDbWritesPerRun": 20,
+      "roughDbWritesPerItem": 2,
+      "notes": "Retired refreshExpiredConnected; refreshDueWatchTargets polls up to 20 targets every 15 minutes under a 2,000/day cap using direct internal Brawl cache actions and shared Clash apiCache."
     }
   ]
 }

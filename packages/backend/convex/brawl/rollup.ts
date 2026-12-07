@@ -41,6 +41,8 @@ const FOLD_SETTLE_MS = 60_000;
  * Covers the time between deploying deferred folding and the first run.
  */
 const FOLD_FIRST_RUN_LOOKBACK_MS = 48 * 60 * 60 * 1_000;
+/** Process at most 24 hours of battles per slice so Node memory stays bounded. */
+const MAX_FOLD_WINDOW_MS = 24 * 60 * 60 * 1_000;
 
 const foldEntry = v.object({
   table: v.union(
@@ -76,15 +78,34 @@ export const beginFold = internalMutation({
     if (state?.rangeEnd !== undefined) {
       return { rangeStart: state.cursor, rangeEnd: state.rangeEnd, nextChunk: state.nextChunk ?? 0 };
     }
-    const rangeEnd = now - FOLD_SETTLE_MS;
-    if (state) {
-      const end = Math.max(rangeEnd, state.cursor);
-      await ctx.db.patch(state._id, { rangeEnd: end, nextChunk: 0, updatedAt: now });
-      return { rangeStart: state.cursor, rangeEnd: end, nextChunk: 0 };
+    const rawEnd = now - FOLD_SETTLE_MS;
+    let start = state ? state.cursor : now - FOLD_FIRST_RUN_LOOKBACK_MS;
+    let end = Math.min(rawEnd, start + MAX_FOLD_WINDOW_MS);
+    if (end < rawEnd) {
+      const firstInWindow = await ctx.db
+        .query("brawlSeenBattles")
+        .withIndex("by_creation_time", (q) => q.gt("_creationTime", start).lte("_creationTime", end))
+        .first();
+      if (!firstInWindow) {
+        const nextRow = await ctx.db
+          .query("brawlSeenBattles")
+          .withIndex("by_creation_time", (q) => q.gt("_creationTime", end).lte("_creationTime", rawEnd))
+          .first();
+        if (nextRow) {
+          start = Math.max(start, nextRow._creationTime - 1);
+          end = Math.min(rawEnd, start + MAX_FOLD_WINDOW_MS);
+        } else {
+          end = rawEnd;
+        }
+      }
     }
-    const cursor = now - FOLD_FIRST_RUN_LOOKBACK_MS;
-    await ctx.db.insert("brawlFoldState", { cursor, rangeEnd, nextChunk: 0, updatedAt: now });
-    return { rangeStart: cursor, rangeEnd, nextChunk: 0 };
+    end = Math.max(end, start);
+    if (state) {
+      await ctx.db.patch(state._id, { cursor: start, rangeEnd: end, nextChunk: 0, updatedAt: now });
+      return { rangeStart: start, rangeEnd: end, nextChunk: 0 };
+    }
+    await ctx.db.insert("brawlFoldState", { cursor: start, rangeEnd: end, nextChunk: 0, updatedAt: now });
+    return { rangeStart: start, rangeEnd: end, nextChunk: 0 };
   },
 });
 
@@ -134,7 +155,7 @@ export const finishFold = internalMutation({
   returns: v.object({ finished: v.boolean() }),
   handler: async (ctx, args) => {
     const state = await ctx.db.query("brawlFoldState").first();
-    if (!state || state.rangeEnd !== args.rangeEnd || (state.nextChunk ?? 0) !== args.chunks) {
+    if (!state || state.rangeEnd !== args.rangeEnd || (state.nextChunk ?? 0) < args.chunks) {
       return { finished: false };
     }
     await ctx.db.patch(state._id, {

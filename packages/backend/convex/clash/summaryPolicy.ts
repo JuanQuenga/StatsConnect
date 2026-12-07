@@ -15,10 +15,9 @@ export const DETAIL_MATCHUP_DAY_LIMIT = 600;
 
 /**
  * Per-day partner lists are truncated by uses so one summary document stays
- * small. 128 covers effectively every co-occurrence observed per card per day;
- * the summed top-8 output is unaffected unless a day exceeds the cap.
+ * compact while still covering top pairings and counters accurately.
  */
-export const SUMMARY_ENTRY_CAP = 128;
+export const SUMMARY_ENTRY_CAP = 48;
 
 /**
  * Rolling freshness window for volatile (today/yesterday) summaries. Each

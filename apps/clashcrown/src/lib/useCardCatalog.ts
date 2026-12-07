@@ -43,8 +43,16 @@ export function useCardLibrary() {
     for (const card of [...cards, ...towerTroops]) {
       if (typeof card.id === "number") byId.set(card.id, card);
     }
-    return { cards, towerTroops, byId, isLoading: query.isLoading, error: query.error };
-  }, [query.data, query.isLoading, query.error]);
+    return {
+      cards,
+      towerTroops,
+      byId,
+      isLoading: query.isLoading,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+      error: query.error
+    };
+  }, [query.data, query.isLoading, query.isFetching, query.refetch, query.error]);
 }
 
 /** Card id -> card, for turning the numeric ids in deck statistics into art. */

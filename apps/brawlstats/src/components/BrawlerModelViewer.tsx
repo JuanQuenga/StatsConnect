@@ -50,24 +50,6 @@ const runtimeLoader = {
   loadBinary: async (url: string) => (await fetchBytes(url)).slice(0),
 };
 
-function prefetchAnimations(manifest: BrawlerSkinManifest, signal: { cancelled: boolean }): void {
-  const urls: string[] = [];
-  for (const entry of Object.values(manifest.animations)) {
-    for (const asset of [entry[0], entry[2]]) if (asset.kind === "ready") urls.push(asset.url);
-  }
-  const queue = [...new Set(urls)].filter((url) => !bytesCache.has(url));
-  const idle = (callback: () => void): void => {
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(callback, { timeout: 2000 });
-    else globalThis.setTimeout(callback, 200);
-  };
-  const next = () => {
-    const url = queue.shift();
-    if (!url || signal.cancelled) return;
-    void fetchBytes(url).catch(() => undefined).finally(() => idle(next));
-  };
-  idle(next);
-}
-
 function reportFallback(brawlerId: number, reason: string, error?: unknown): void {
   const detail = error instanceof Error && error.message ? ` (${error.message})` : "";
   console.warn(`[BrawlerModelViewer] ${brawlerId}: ${reason}${detail}`);
@@ -388,7 +370,6 @@ export function BrawlerModelViewer({ brawlerId, alt, artworkSrc, fallbackSrc, ar
         outlineEnabled: state?.outlineEnabled ?? false,
         animationKey: playback,
       });
-      if (manifest) prefetchAnimations(manifest, signal);
     };
     load().catch((error: unknown) => {
       if (signal.cancelled) return;

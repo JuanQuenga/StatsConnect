@@ -1,6 +1,8 @@
+import { internal } from "../../_generated/api";
 import { displayTag, normalizeTag, upstreamTag } from "./tags";
 import {
   AdapterError,
+  type AdapterContext,
   type AdapterResult,
   type GameAdapter,
   type ProfileSummary,
@@ -104,8 +106,44 @@ function summary(player: ClashPlayer, tag: string): ProfileSummary {
   };
 }
 
-async function getSummary(tagInput: string): Promise<AdapterResult<ProfileSummary>> {
+async function getSummary(tagInput: string, ctx?: AdapterContext): Promise<AdapterResult<ProfileSummary>> {
   const tag = normalizeTag(tagInput);
+  if (ctx) {
+    const cached = await ctx.runQuery(internal.clash.cache.get, { key: `player:${tag}` });
+    if (cached && cached.expiresAt > Date.now()) {
+      try {
+        const player = parsePlayer(JSON.parse(cached.payload) as unknown);
+        return {
+          data: summary(player, tag),
+          cache: {
+            state: "refreshed",
+            fetchedAt: cached.fetchedAt,
+            expiresAt: Math.max(cached.expiresAt, cached.fetchedAt + ttlMs()),
+          },
+        };
+      } catch {
+        // Malformed or compact cached snapshot falls through to live refresh.
+      }
+    }
+    const raw = await request(`/players/${upstreamTag(tag)}`);
+    const player = parsePlayer(raw);
+    const out = result(summary(player, tag));
+    try {
+      await ctx.runMutation(internal.clash.cache.put, {
+        key: `player:${tag}`,
+        kind: "player",
+        payload: JSON.stringify(raw),
+        fetchedAt: out.cache.fetchedAt,
+        expiresAt: out.cache.expiresAt,
+        ...(player.trophies !== undefined
+          ? { profile: { kind: "player" as const, tag, name: player.name, value: player.trophies } }
+          : {}),
+      });
+    } catch {
+      // Cache write failure must not fail the player summary lookup.
+    }
+    return out;
+  }
   return result(summary(parsePlayer(await request(`/players/${upstreamTag(tag)}`)), tag));
 }
 

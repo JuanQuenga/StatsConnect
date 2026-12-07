@@ -57,12 +57,12 @@ function PlayersPage() {
   });
 
   const historyQuery = useQuery({
-    ...brawlData.playerHistory(tag, playerQuery.dataUpdatedAt),
+    ...brawlData.playerHistory(tag),
     enabled: Boolean(tag && playerQuery.data),
   });
 
   const analyticsQuery = useInfiniteQuery({
-    ...brawlData.playerAnalytics(tag, playerQuery.dataUpdatedAt),
+    ...brawlData.playerAnalytics(tag),
     enabled: Boolean(tag && playerQuery.data),
   });
 

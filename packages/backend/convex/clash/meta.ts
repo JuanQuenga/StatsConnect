@@ -4,7 +4,8 @@ import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import { clashTables, crawlSource, metaMode } from "./schema";
 import { dayKey, dayKeysBack, type DeckObservation, type MetaMode } from "./lib/battles";
-import { cardSummaryFreezeAt } from "./summaryPolicy";
+import { applyClashDeltas } from "./foldStore";
+import { accumulateObservations, encodeClashFoldInput, newClashFoldDeltas } from "./foldPolicy";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -20,6 +21,7 @@ const RETENTION_DAYS = 30;
  * the full window plus a day of slack.
  */
 const MATCHUP_RETENTION_DAYS = 8;
+const SUMMARY_RETENTION_DAYS = 8;
 /** Name search only needs players seen recently; `record` refreshes updatedAt on re-sighting. */
 const PLAYER_DIRECTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 /** Battle logs only go back 25 battles, so dedup keys older than this are dead weight. */
@@ -30,12 +32,7 @@ const MIN_TOWER_USES = 5;
 const MIN_MATCHUP_USES = 5;
 const PROFILE_HISTORY_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 const PLAYER_ACTIVITY_RETENTION_MS = 120 * 24 * 60 * 60 * 1000;
-/**
- * The activity calendar reads the last 90 days. Rows store retentionAt as
- * battleTime + 120 days, so pruning 28 days early keeps 92 days of battles
- * without rewriting any stored row.
- */
-const PLAYER_ACTIVITY_EARLY_PRUNE_MS = 28 * 24 * 60 * 60 * 1000;
+const PLAYER_ACTIVITY_PRUNE_AGE_MS = 92 * 24 * 60 * 60 * 1000;
 
 const observation = v.object({
   fingerprint: v.string(),
@@ -130,11 +127,20 @@ export const upsertTargets = internalMutation({
         .unique();
 
       if (existing) {
+        const nextPriority = Math.min(existing.priority, target.priority);
+        if (
+          existing.source === target.source
+          && existing.priority === nextPriority
+          && !existing.disabled
+          && existing.consecutiveFailures === 0
+        ) {
+          continue;
+        }
         // Re-appearing at the top of a leaderboard revives a target that had
         // been disabled for repeated failures.
         await ctx.db.patch(existing._id, {
           source: target.source,
-          priority: Math.min(existing.priority, target.priority),
+          priority: nextPriority,
           disabled: false,
           consecutiveFailures: 0
         });
@@ -177,6 +183,110 @@ export const claimTargets = internalMutation({
   }
 });
 
+export const beginCrawlTick = internalMutation({
+  args: {
+    limit: v.number(),
+    leaseMs: v.number(),
+    dailyLimit: v.number(),
+  },
+  returns: v.object({
+    granted: v.number(),
+    used: v.number(),
+    limit: v.number(),
+    targets: v.array(v.object({
+      id: v.id("clashCrawlTargets"),
+      tag: v.string(),
+      lastBattleTime: v.optional(v.number()),
+    })),
+  }),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const day = dayKey(now);
+    const requested = Math.min(Math.max(1, Math.floor(args.limit)), 50);
+    const limit = Math.max(0, Math.floor(args.dailyLimit));
+    const budgetRow = await ctx.db
+      .query("clashCrawlerBudgets")
+      .withIndex("by_day_and_job", (q) => q.eq("day", day).eq("job", "crawl"))
+      .unique();
+    const used = budgetRow?.reserved ?? 0;
+    const cap = Math.min(requested, Math.max(0, limit - used));
+    if (cap === 0) {
+      return { granted: 0, used, limit, targets: [] };
+    }
+
+    const due = await ctx.db
+      .query("clashCrawlTargets")
+      .withIndex("by_due", (q) => q.eq("disabled", false).lte("nextDueAt", now))
+      .take(cap);
+    const granted = due.length;
+
+    await Promise.all(due.map((target) => ctx.db.patch(target._id, { nextDueAt: now + args.leaseMs })));
+    if (granted > 0) {
+      if (budgetRow) {
+        await ctx.db.patch(budgetRow._id, { reserved: used + granted, updatedAt: now });
+      } else {
+        await ctx.db.insert("clashCrawlerBudgets", { day, job: "crawl", reserved: granted, updatedAt: now });
+      }
+    }
+
+    return {
+      granted,
+      used: used + granted,
+      limit,
+      targets: due.map((target) => ({ id: target._id, tag: target.tag, lastBattleTime: target.lastBattleTime })),
+    };
+  }
+});
+
+async function settleTargetRow(
+  ctx: MutationCtx,
+  targetId: Id<"clashCrawlTargets">,
+  params: {
+    now: number;
+    failed: boolean;
+    revisitSeconds: number;
+    newestBattleTime?: number;
+    observations: DeckObservation[];
+  },
+) {
+  const target = await ctx.db.get(targetId);
+  if (!target) return;
+  const failures = params.failed ? target.consecutiveFailures + 1 : 0;
+  await ctx.db.patch(targetId, {
+    lastFetchedAt: params.now,
+    consecutiveFailures: failures,
+    // Three strikes usually means the tag was deleted or renamed.
+    disabled: failures >= 3,
+    nextDueAt: params.now + params.revisitSeconds * 1000,
+    lastBattleTime: params.observations.reduce(
+      (newest, item) => Math.max(newest, item.battleTime),
+      Math.max(target.lastBattleTime ?? 0, params.newestBattleTime ?? 0)
+    )
+  });
+}
+
+async function dedupeNewBattles(
+  ctx: MutationCtx,
+  rawObservations: DeckObservation[],
+): Promise<{ accepted: DeckObservation[]; freshFingerprints: string[] }> {
+  const malformed = new Set(
+    rawObservations.filter((item) => !isKnownDeck(item.cardIds)).map((item) => item.fingerprint)
+  );
+  const valid = rawObservations.filter((item) => !malformed.has(item.fingerprint));
+  const fingerprints = [...new Set(valid.map((item) => item.fingerprint))];
+  const seenRows = await Promise.all(
+    fingerprints.map((fingerprint) =>
+      ctx.db.query("clashSeenBattles").withIndex("by_fingerprint", (q) => q.eq("fingerprint", fingerprint)).unique()
+    )
+  );
+  const freshFingerprints = fingerprints.filter((_, idx) => !seenRows[idx]);
+  const freshSet = new Set(freshFingerprints);
+  return {
+    accepted: valid.filter((item) => freshSet.has(item.fingerprint)),
+    freshFingerprints,
+  };
+}
+
 // --- Ingest ---------------------------------------------------------------
 
 export const ingestBattles = internalMutation({
@@ -193,21 +303,13 @@ export const ingestBattles = internalMutation({
     const now = Date.now();
 
     if (args.targetId) {
-      const target = await ctx.db.get(args.targetId);
-      if (target) {
-        const failures = args.failed ? target.consecutiveFailures + 1 : 0;
-        await ctx.db.patch(args.targetId, {
-          lastFetchedAt: now,
-          consecutiveFailures: failures,
-          // Three strikes usually means the tag was deleted or renamed.
-          disabled: failures >= 3,
-          nextDueAt: now + args.revisitSeconds * 1000,
-          lastBattleTime: args.observations.reduce(
-            (newest, item) => Math.max(newest, item.battleTime),
-            Math.max(target.lastBattleTime ?? 0, args.newestBattleTime ?? 0)
-          )
-        });
-      }
+      await settleTargetRow(ctx, args.targetId, {
+        now,
+        failed: Boolean(args.failed),
+        revisitSeconds: args.revisitSeconds,
+        newestBattleTime: args.newestBattleTime,
+        observations: args.observations,
+      });
     }
 
     if (args.failed) {
@@ -218,245 +320,128 @@ export const ingestBattles = internalMutation({
 
     // Aggregates assume eight-card decks (the rankings derive deck totals from
     // card uses / 8), so a battle with any malformed side is dropped whole.
-    const malformed = new Set(
-      args.observations.filter((item) => !isKnownDeck(item.cardIds)).map((item) => item.fingerprint)
+    const { accepted, freshFingerprints } = await dedupeNewBattles(ctx, args.observations);
+    if (!freshFingerprints.length) return { battles: 0, observations: 0 };
+
+    await Promise.all(
+      freshFingerprints.map((fingerprint) => {
+        const time = accepted.find((item) => item.fingerprint === fingerprint)?.battleTime ?? now;
+        return ctx.db.insert("clashSeenBattles", { fingerprint, battleTime: time });
+      })
     );
-    const observations = args.observations.filter((item) => !malformed.has(item.fingerprint));
 
-    // One battle produces two observations sharing a fingerprint. Keep the
-    // whole battle if it is new, so both decks are counted or neither is.
-    const fingerprints = [...new Set(observations.map((item) => item.fingerprint))];
-    const fresh: string[] = [];
-    for (const fingerprint of fingerprints) {
-      const seen = await ctx.db
-        .query("clashSeenBattles")
-        .withIndex("by_fingerprint", (q) => q.eq("fingerprint", fingerprint))
-        .unique();
-      if (!seen) fresh.push(fingerprint);
-    }
-    if (!fresh.length) return { battles: 0, observations: 0 };
+    // Fold in memory first so shared rows are updated once per transaction.
+    const deltas = newClashFoldDeltas();
+    accumulateObservations(deltas, accepted);
+    await applyClashDeltas(ctx, deltas, now);
 
-    const freshSet = new Set(fresh);
-    const accepted = observations.filter((item) => freshSet.has(item.fingerprint));
-
-    for (const fingerprint of fresh) {
-      const time = accepted.find((item) => item.fingerprint === fingerprint)?.battleTime ?? now;
-      await ctx.db.insert("clashSeenBattles", { fingerprint, battleTime: time });
-    }
-
-    // Fold in memory first: 50 observations touch the same ~120 card rows, and
-    // a transaction should not write the same document fifty times.
-    type DeckDelta = {
-      day: number;
-      mode: MetaMode;
-      deckHash: string;
-      cardIds: number[];
-      evolutionIds: number[];
-      uses: number;
-      wins: number;
-      crowns: number;
-      trophySum: number;
-      trophySamples: number;
-      arenaIds: Set<number>;
-      arenaNames: Set<string>;
-    };
-    const deckDeltas = new Map<string, DeckDelta>();
-    const cardDeltas = new Map<string, { day: number; mode: MetaMode; cardId: number; uses: number; wins: number }>();
-    const towerDeltas = new Map<
-      string,
-      { day: number; mode: MetaMode; towerCardId: number; uses: number; wins: number }
-    >();
-    type MatchupDelta = {
-      day: number;
-      mode: MetaMode;
-      deckHash: string;
-      oppDeckHash: string;
-      cardIds: number[];
-      oppCardIds: number[];
-      uses: number;
-      wins: number;
-    };
-    const matchupDeltas = new Map<string, MatchupDelta>();
-
-    for (const item of accepted) {
-      const day = dayKey(item.battleTime);
-      const mode = item.mode as MetaMode;
-      const deckKey = `${day}:${mode}:${item.deckHash}`;
-      const deck = deckDeltas.get(deckKey) ?? {
-        day,
-        mode,
-        deckHash: item.deckHash,
-        cardIds: item.cardIds,
-        evolutionIds: item.evolutionIds,
-        uses: 0,
-        wins: 0,
-        crowns: 0,
-        trophySum: 0,
-        trophySamples: 0,
-        arenaIds: new Set<number>(),
-        arenaNames: new Set<string>()
-      };
-      deck.uses += 1;
-      deck.wins += item.won ? 1 : 0;
-      deck.crowns += item.crowns;
-      if (item.trophies !== undefined) {
-        deck.trophySum += item.trophies;
-        deck.trophySamples += 1;
-      }
-      if (item.arenaId !== undefined) deck.arenaIds.add(item.arenaId);
-      if (item.arenaName) deck.arenaNames.add(item.arenaName);
-      deckDeltas.set(deckKey, deck);
-
-      for (const cardId of item.cardIds) {
-        const cardKey = `${day}:${mode}:${cardId}`;
-        const card = cardDeltas.get(cardKey) ?? { day, mode, cardId, uses: 0, wins: 0 };
-        card.uses += 1;
-        card.wins += item.won ? 1 : 0;
-        cardDeltas.set(cardKey, card);
-      }
-
-      // Older battle logs and reconnects can lack a Tower Troop reading
-      // entirely; skip rather than folding it under a sentinel id so the
-      // aggregate never counts a troop that was never observed.
-      if (item.towerCardId !== undefined) {
-        const towerKey = `${day}:${mode}:${item.towerCardId}`;
-        const tower = towerDeltas.get(towerKey) ?? { day, mode, towerCardId: item.towerCardId, uses: 0, wins: 0 };
-        tower.uses += 1;
-        tower.wins += item.won ? 1 : 0;
-        towerDeltas.set(towerKey, tower);
-      }
-    }
-
-    // Each fresh battle contributes both ordered perspectives exactly once.
-    // The parser normally guarantees two eight-card sides; keep the guard here
-    // as well so malformed or future observations never pollute the matchup table.
-    const observationsByBattle = new Map<string, DeckObservation[]>();
-    for (const item of accepted) {
-      const sides = observationsByBattle.get(item.fingerprint) ?? [];
-      sides.push(item);
-      observationsByBattle.set(item.fingerprint, sides);
-    }
-    for (const sides of observationsByBattle.values()) {
-      if (sides.length !== 2) continue;
-      const [left, right] = sides;
-      if (!isKnownDeck(left.cardIds) || !isKnownDeck(right.cardIds)) continue;
-
-      for (const [self, opponent] of [
-        [left, right],
-        [right, left]
-      ] as const) {
-        const day = dayKey(self.battleTime);
-        const matchupKey = `${day}:${self.mode}:${self.deckHash}:${opponent.deckHash}`;
-        const matchup = matchupDeltas.get(matchupKey) ?? {
-          day,
-          mode: self.mode as MetaMode,
-          deckHash: self.deckHash,
-          oppDeckHash: opponent.deckHash,
-          cardIds: self.cardIds,
-          oppCardIds: opponent.cardIds,
-          uses: 0,
-          wins: 0
-        };
-        matchup.uses += 1;
-        matchup.wins += self.won ? 1 : 0;
-        matchupDeltas.set(matchupKey, matchup);
-      }
-    }
-
-    for (const delta of deckDeltas.values()) {
-      const existing = await ctx.db
-        .query("deckStats")
-        .withIndex("by_day_and_mode_and_deck", (q) =>
-          q.eq("day", delta.day).eq("mode", delta.mode).eq("deckHash", delta.deckHash)
-        )
-        .unique();
-
-      if (existing) {
-        await ctx.db.patch(existing._id, {
-          uses: existing.uses + delta.uses,
-          wins: existing.wins + delta.wins,
-          crowns: existing.crowns + delta.crowns,
-          trophySum: (existing.trophySum ?? 0) + delta.trophySum,
-          trophySamples: (existing.trophySamples ?? 0) + delta.trophySamples,
-          arenaIds: [...new Set([...(existing.arenaIds ?? []), ...delta.arenaIds])],
-          arenaNames: [...new Set([...(existing.arenaNames ?? []), ...delta.arenaNames])]
-        });
-      } else {
-        await ctx.db.insert("deckStats", {
-          ...delta,
-          arenaIds: [...delta.arenaIds],
-          arenaNames: [...delta.arenaNames]
-        });
-      }
-    }
-
-    for (const delta of cardDeltas.values()) {
-      const existing = await ctx.db
-        .query("cardStats")
-        .withIndex("by_day_and_mode_and_card", (q) =>
-          q.eq("day", delta.day).eq("mode", delta.mode).eq("cardId", delta.cardId)
-        )
-        .unique();
-
-      if (existing) await ctx.db.patch(existing._id, { uses: existing.uses + delta.uses, wins: existing.wins + delta.wins });
-      else await ctx.db.insert("cardStats", delta);
-    }
-
-    for (const delta of towerDeltas.values()) {
-      const existing = await ctx.db
-        .query("towerStats")
-        .withIndex("by_day_and_mode_and_tower", (q) =>
-          q.eq("day", delta.day).eq("mode", delta.mode).eq("towerCardId", delta.towerCardId)
-        )
-        .unique();
-
-      if (existing) await ctx.db.patch(existing._id, { uses: existing.uses + delta.uses, wins: existing.wins + delta.wins });
-      else await ctx.db.insert("towerStats", delta);
-    }
-
-    for (const delta of matchupDeltas.values()) {
-      const existing = await ctx.db
-        .query("matchupStats")
-        .withIndex("by_day_and_mode_and_deck_hash_and_opp_deck_hash", (q) =>
-          q
-            .eq("day", delta.day)
-            .eq("mode", delta.mode)
-            .eq("deckHash", delta.deckHash)
-            .eq("oppDeckHash", delta.oppDeckHash)
-        )
-        .unique();
-
-      if (existing) {
-        await ctx.db.patch(existing._id, {
-          uses: existing.uses + delta.uses,
-          wins: existing.wins + delta.wins
-        });
-      } else {
-        await ctx.db.insert("matchupStats", delta);
-      }
-    }
-
-    // Late battles for a day whose card summary already froze mark it dirty,
-    // once per rebuild cycle, so materializeCardDay rebuilds that (mode, day)
-    // after its refresh window instead of on every late arrival.
-    const touched = new Map([...deckDeltas.values()].map((delta) => [`${delta.mode}:${delta.day}`, delta]));
-    for (const { mode, day } of touched.values()) {
-      if (now < cardSummaryFreezeAt(day)) continue;
-      const marker = await ctx.db
-        .query("cardSummaryRuns")
-        .withIndex("by_mode_and_day", (q) => q.eq("mode", mode).eq("day", day))
-        .unique();
-      if (marker && marker.dirtySince === undefined && marker.computedAt >= cardSummaryFreezeAt(day)) {
-        await ctx.db.patch(marker._id, { dirtySince: now });
-      }
-    }
-
-    await bump(ctx, "battlesIngested", fresh.length);
+    await bump(ctx, "battlesIngested", freshFingerprints.length);
     await bump(ctx, "observationsIngested", accepted.length);
 
-    return { battles: fresh.length, observations: accepted.length };
+    return { battles: freshFingerprints.length, observations: accepted.length };
   }
 });
+
+export const commitCrawlBatch = internalMutation({
+  args: {
+    entries: v.array(v.object({
+      targetId: v.id("clashCrawlTargets"),
+      failed: v.boolean(),
+      revisitSeconds: v.number(),
+      newestBattleTime: v.optional(v.number()),
+      observations: v.array(observation),
+    })),
+    playerActivityBatches: v.array(v.object({
+      tag: v.string(),
+      battles: v.array(v.object({
+        fingerprint: v.string(),
+        battleTime: v.number(),
+        result: playerBattleResult,
+      })),
+    })),
+  },
+  returns: v.object({ battles: v.number(), observations: v.number() }),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    let fetches = 0;
+    let failures = 0;
+    const allObservations: DeckObservation[] = [];
+
+    for (const entry of args.entries) {
+      await settleTargetRow(ctx, entry.targetId, {
+        now,
+        failed: entry.failed,
+        revisitSeconds: entry.revisitSeconds,
+        newestBattleTime: entry.newestBattleTime,
+        observations: entry.observations,
+      });
+      if (entry.failed) {
+        failures += 1;
+      } else {
+        fetches += 1;
+        allObservations.push(...entry.observations);
+      }
+    }
+
+    const { accepted, freshFingerprints } = await dedupeNewBattles(ctx, allObservations);
+    if (freshFingerprints.length > 0) {
+      const byFingerprint = new Map<string, DeckObservation[]>();
+      for (const item of accepted) {
+        const list = byFingerprint.get(item.fingerprint) ?? [];
+        list.push(item);
+        byFingerprint.set(item.fingerprint, list);
+      }
+      await Promise.all(
+        freshFingerprints.map((fingerprint) => {
+          const sides = byFingerprint.get(fingerprint) ?? [];
+          const time = sides[0]?.battleTime ?? now;
+          return ctx.db.insert("clashSeenBattles", {
+            fingerprint,
+            battleTime: time,
+            fold: encodeClashFoldInput(sides),
+          });
+        })
+      );
+    }
+
+    for (const batch of args.playerActivityBatches) {
+      await insertPlayerActivityRows(ctx, batch.tag, batch.battles);
+    }
+
+    await bump(ctx, "playerFetches", fetches);
+    await bump(ctx, "playerFetchFailures", failures);
+    await bump(ctx, "battlesIngested", freshFingerprints.length);
+    await bump(ctx, "observationsIngested", accepted.length);
+
+    return { battles: freshFingerprints.length, observations: accepted.length };
+  }
+});
+
+async function insertPlayerActivityRows(
+  ctx: MutationCtx,
+  rawTag: string,
+  battles: Array<{ fingerprint: string; battleTime: number; result: "win" | "loss" | "draw" }>,
+): Promise<number> {
+  const tag = rawTag.trim().replaceAll(" ", "").replace(/^#/, "").toUpperCase();
+  let inserted = 0;
+
+  for (const battle of battles.slice(0, 50)) {
+    const sameSecond = await ctx.db
+      .query("clashPlayerBattles")
+      .withIndex("by_tag_and_battle_time", (q) => q.eq("tag", tag).eq("battleTime", battle.battleTime))
+      .take(8);
+    if (sameSecond.some((row) => row.fingerprint === battle.fingerprint)) continue;
+
+    await ctx.db.insert("clashPlayerBattles", {
+      tag,
+      ...battle,
+      retentionAt: battle.battleTime + PLAYER_ACTIVITY_RETENTION_MS
+    });
+    inserted += 1;
+  }
+
+  return inserted;
+}
 
 export const ingestPlayerActivity = internalMutation({
   args: {
@@ -469,24 +454,7 @@ export const ingestPlayerActivity = internalMutation({
   },
   returns: v.object({ inserted: v.number(), seen: v.number() }),
   handler: async (ctx, args) => {
-    const tag = args.tag.trim().replaceAll(" ", "").replace(/^#/, "").toUpperCase();
-    let inserted = 0;
-
-    for (const battle of args.battles.slice(0, 50)) {
-      const existing = await ctx.db
-        .query("clashPlayerBattles")
-        .withIndex("by_tag_and_fingerprint", (q) => q.eq("tag", tag).eq("fingerprint", battle.fingerprint))
-        .first();
-      if (existing) continue;
-
-      await ctx.db.insert("clashPlayerBattles", {
-        tag,
-        ...battle,
-        retentionAt: battle.battleTime + PLAYER_ACTIVITY_RETENTION_MS
-      });
-      inserted += 1;
-    }
-
+    const inserted = await insertPlayerActivityRows(ctx, args.tag, args.battles);
     return { inserted, seen: Math.min(args.battles.length, 50) };
   }
 });
@@ -645,20 +613,25 @@ export const pruneBatch = internalMutation({
     };
     const dayCutoff = dayKey(now - RETENTION_DAYS * 86_400_000);
     const matchupCutoff = dayKey(now - MATCHUP_RETENTION_DAYS * 86_400_000);
+    const summaryCutoff = dayKey(now - SUMMARY_RETENTION_DAYS * 86_400_000);
 
     if (args.phase === "ledger") {
       const seenCutoff = now - SEEN_BATTLE_RETENTION_MS;
-      await remove(
-        await ctx.db
-          .query("clashSeenBattles")
-          .withIndex("by_battle_time", (q) => q.lt("battleTime", seenCutoff))
-          .take(1_000),
-        1_000
-      );
+      const foldCursor = (await ctx.db.query("clashFoldState").first())?.cursor;
+      const rawSeen = await ctx.db
+        .query("clashSeenBattles")
+        .withIndex("by_battle_time", (q) => q.lt("battleTime", seenCutoff))
+        .take(1_000);
+      const deletableSeen = foldCursor === undefined
+        ? rawSeen
+        : rawSeen.filter((row) => row._creationTime <= foldCursor);
+      for (const row of deletableSeen) await ctx.db.delete(row._id);
+      deleted += deletableSeen.length;
+      if (deletableSeen.length === 1_000) more = true;
       await remove(
         await ctx.db
           .query("clashPlayerBattles")
-          .withIndex("by_retention_at", (q) => q.lt("retentionAt", now + PLAYER_ACTIVITY_EARLY_PRUNE_MS))
+          .withIndex("by_creation_time", (q) => q.lt("_creationTime", now - PLAYER_ACTIVITY_PRUNE_AGE_MS))
           .take(1_000),
         1_000
       );
@@ -679,7 +652,7 @@ export const pruneBatch = internalMutation({
         500
       );
       await remove(
-        await ctx.db.query("matchupStats").withIndex("by_day_and_mode", (q) => q.lt("day", matchupCutoff)).take(1_000),
+        await ctx.db.query("matchupStats").withIndex("by_day_and_deck_hash", (q) => q.lt("day", matchupCutoff)).take(1_000),
         1_000
       );
       await remove(
@@ -698,13 +671,13 @@ export const pruneBatch = internalMutation({
         await ctx.db.query("apiCache").withIndex("by_expires_at", (q) => q.lt("expiresAt", now)).take(8),
         8
       );
-      // Card summaries carry two arrays of ~100 entries (~10 KB).
+      // Card summaries carry two arrays of ~100 entries (~10 KB); 8 days covers the 7-day report.
       await remove(
-        await ctx.db.query("cardDaySummaries").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(64),
+        await ctx.db.query("cardDaySummaries").withIndex("by_day", (q) => q.lt("day", summaryCutoff)).take(64),
         64
       );
       await remove(
-        await ctx.db.query("cardSummaryRuns").withIndex("by_day", (q) => q.lt("day", dayCutoff)).take(64),
+        await ctx.db.query("cardSummaryRuns").withIndex("by_day", (q) => q.lt("day", summaryCutoff)).take(64),
         64
       );
     }
@@ -761,8 +734,12 @@ export const pruneBatch = internalMutation({
 
       const budgetCutoff = dayKey(now - 2 * 86_400_000);
       await remove(
-        await ctx.db.query("clashCrawlerBudgets").withIndex("by_day", (q) => q.lt("day", budgetCutoff)).take(32),
+        await ctx.db.query("clashCrawlerBudgets").withIndex("by_day_and_job", (q) => q.lt("day", budgetCutoff)).take(32),
         32
+      );
+      await remove(
+        await ctx.db.query("clashPersonalPairingCodes").withIndex("by_expires_at", (q) => q.lt("expiresAt", now)).take(64),
+        64
       );
     }
 

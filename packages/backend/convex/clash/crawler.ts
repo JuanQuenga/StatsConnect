@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import type { PaginationResult } from "convex/server";
 import { internalAction } from "../_generated/server";
 import type { ActionCtx } from "../_generated/server";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
-import { clashUpstream, GLOBAL_LOCATION_ID } from "./clashFetch";
+import { createBufferedClashUpstream, GLOBAL_LOCATION_ID } from "./clashFetch";
 import { battleObservations, dayKey, META_MODES, playerBattleObservation, type DeckObservation, type MetaMode, type PlayerBattleObservation } from "./lib/battles";
 import { BACKGROUND_CRON_ENV, ROLLUP_ALL_WINDOWS, backgroundCronEnabled } from "../cronPolicy";
 import { planCardSummaryPairs, refreshMsFromEnv } from "./summaryPolicy";
@@ -158,11 +158,12 @@ export const discover = internalAction({
   handler: async (ctx, args) => {
     const disabled = cronDisabled();
     if (disabled) return disabled;
-    const upstream = clashUpstream(ctx);
+    const { upstream, flush } = createBufferedClashUpstream(ctx);
     const limit = Math.min(args.limit ?? envNumber("CLASH_DISCOVER_LIMIT", 200), 1000);
     const configuredClanCount = Math.min(envNumber("CLASH_CLAN_SEED", 20), 100);
 
-    return run(ctx, "discover", async (): Promise<RunResult> => {
+    try {
+      return await run(ctx, "discover", async (): Promise<RunResult> => {
       if (!envEnabled("CLASH_CRAWLER_ENABLED")) {
         return { note: "Crawler disabled by CLASH_CRAWLER_ENABLED.", counters: { disabled: 1 } };
       }
@@ -280,159 +281,210 @@ export const discover = internalAction({
         counters: { discovered: seen, added, requests, reserved: budget.granted },
       };
     });
+    } finally {
+      await flush();
+    }
   }
 });
 
 // --- Crawl ----------------------------------------------------------------
+
+const CLASH_CRAWL_CONCURRENCY = 4;
+
+async function mapWithConcurrency<Item, Result>(
+  items: readonly Item[],
+  concurrency: number,
+  fn: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    for (;;) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, () => worker()),
+  );
+  return results;
+}
 
 export const crawl = internalAction({
   args: { batch: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const disabled = cronDisabled();
     if (disabled) return disabled;
-    const upstream = clashUpstream(ctx);
+    const { upstream, flush } = createBufferedClashUpstream(ctx);
     const batch = Math.min(args.batch ?? envNumber("CLASH_CRAWL_BATCH", 8), 50);
 
-    return run(ctx, "crawl", async (): Promise<RunResult> => {
-      if (!envEnabled("CLASH_CRAWLER_ENABLED")) {
-        return { note: "Crawler disabled by CLASH_CRAWLER_ENABLED.", counters: { disabled: 1 } };
-      }
-      const perRunLimit = Math.min(batch, envNumber("CLASH_CRAWL_REQUEST_BUDGET_PER_RUN", 8));
-      const budget = await reserveBudget(
-        ctx,
-        "crawl",
-        perRunLimit,
-        envNumber("CLASH_CRAWL_DAILY_REQUEST_BUDGET", 4_000),
-      );
-      if (budget.granted === 0) {
-        return {
-          note: `Daily crawl budget exhausted (${budget.used}/${budget.limit}).`,
-          counters: { budgetDenied: 1 },
-        };
-      }
-      const claimed = await ctx.runMutation(internal.clash.meta.claimTargets, {
-        limit: budget.granted,
-        leaseMs: LEASE_MS,
-      });
-      if (!claimed.length) return { note: "No targets due.", counters: { fetched: 0, battles: 0 } };
-
-      let battles = 0;
-      let observations = 0;
-      let failures = 0;
-      // Every battle names both participants, which makes the crawl the
-      // richest source of (name, tag) pairs the site has.
-      const sightings: Sighting[] = [];
-
-      // Sequential on purpose: the shared API token has one rate limit and a
-      // burst of parallel requests is the fastest way to get 429ed.
-      for (const target of claimed) {
-        const response = await upstream.battleLog(target.tag);
-
-        if (!response.ok) {
-          failures += 1;
-          await ctx.runMutation(internal.clash.meta.ingestBattles, {
-            targetId: target.id,
-            observations: [],
-            revisitSeconds: REVISIT_SECONDS,
-            failed: true
-          });
-          continue;
+    try {
+      return await run(ctx, "crawl", async (): Promise<RunResult> => {
+        if (!envEnabled("CLASH_CRAWLER_ENABLED")) {
+          return { note: "Crawler disabled by CLASH_CRAWLER_ENABLED.", counters: { disabled: 1 } };
         }
-
-        const collected: DeckObservation[] = [];
-        const playerActivity: PlayerBattleObservation[] = [];
-        let targetSnapshot: {
-          player: {
-            tag: string;
-            name: string;
-            trophies?: number;
-            clanTag?: string;
-            clanName?: string;
-            currentDeck?: Array<{ id: number; level?: number; evolutionLevel?: number }>;
+        const perRunLimit = Math.min(batch, envNumber("CLASH_CRAWL_REQUEST_BUDGET_PER_RUN", 8));
+        const tick: {
+          granted: number;
+          used: number;
+          limit: number;
+          targets: Array<{ id: Id<"clashCrawlTargets">; tag: string; lastBattleTime?: number }>;
+        } = await ctx.runMutation(internal.clash.meta.beginCrawlTick, {
+          limit: perRunLimit,
+          leaseMs: LEASE_MS,
+          dailyLimit: envNumber("CLASH_CRAWL_DAILY_REQUEST_BUDGET", 4_000),
+        });
+        if (tick.granted === 0 && tick.used >= tick.limit) {
+          return {
+            note: `Daily crawl budget exhausted (${tick.used}/${tick.limit}).`,
+            counters: { budgetDenied: 1 },
           };
-          observedAt: number;
-        } | undefined;
-        for (const battle of response.data ?? []) {
-          const parsed = battleObservations(battle);
-          const activity = playerBattleObservation(battle, target.tag);
-          for (const participant of [...(battle.team ?? []), ...(battle.opponent ?? [])]) {
-            if (!participant.tag || !participant.name) continue;
-            const participantTag = participant.tag.replace(/^#/, "").toUpperCase();
-            sightings.push({
-              tag: participantTag,
-              name: participant.name,
-              clanTag: participant.clan?.tag?.replace(/^#/, ""),
-              clanName: participant.clan?.name,
-              // Battle logs report the trophies a player started the match on,
-              // which is the closest thing to a current count they carry.
-              trophies: participant.startingTrophies
-            });
-            if (!targetSnapshot && participantTag === target.tag.toUpperCase() && parsed[0]?.battleTime) {
-              targetSnapshot = {
-                player: {
+        }
+        if (!tick.targets.length) return { note: "No targets due.", counters: { fetched: 0, battles: 0 } };
+
+        const sightings: Sighting[] = [];
+        const fetched = await mapWithConcurrency(
+          tick.targets,
+          CLASH_CRAWL_CONCURRENCY,
+          async (target) => {
+            const response = await upstream.battleLog(target.tag);
+            if (!response.ok) {
+              return { target, failed: true as const };
+            }
+
+            const collected: DeckObservation[] = [];
+            const playerActivity: PlayerBattleObservation[] = [];
+            const localSightings: Sighting[] = [];
+            let targetSnapshot: {
+              player: {
+                tag: string;
+                name: string;
+                trophies?: number;
+                clanTag?: string;
+                clanName?: string;
+                currentDeck?: Array<{ id: number; level?: number; evolutionLevel?: number }>;
+              };
+              observedAt: number;
+            } | undefined;
+
+            for (const battle of response.data ?? []) {
+              const parsed = battleObservations(battle);
+              if (parsed.length && target.lastBattleTime && parsed[0].battleTime <= target.lastBattleTime) {
+                continue;
+              }
+              const activity = playerBattleObservation(battle, target.tag);
+              for (const participant of [...(battle.team ?? []), ...(battle.opponent ?? [])]) {
+                if (!participant.tag || !participant.name) continue;
+                const participantTag = participant.tag.replace(/^#/, "").toUpperCase();
+                localSightings.push({
                   tag: participantTag,
                   name: participant.name,
-                  ...(participant.startingTrophies !== undefined ? { trophies: participant.startingTrophies } : {}),
-                  ...(participant.clan?.tag ? { clanTag: participant.clan.tag.replace(/^#/, "") } : {}),
-                  ...(participant.clan?.name ? { clanName: participant.clan.name } : {}),
-                  ...(participant.cards?.length ? {
-                    currentDeck: participant.cards.map((card) => ({
-                      id: card.id,
-                      ...(card.level !== undefined ? { level: card.level } : {}),
-                      ...(card.evolutionLevel !== undefined ? { evolutionLevel: card.evolutionLevel } : {})
-                    }))
-                  } : {})
-                },
-                observedAt: parsed[0].battleTime
-              };
+                  clanTag: participant.clan?.tag?.replace(/^#/, ""),
+                  clanName: participant.clan?.name,
+                  trophies: participant.startingTrophies
+                });
+                if (!targetSnapshot && participantTag === target.tag.toUpperCase() && parsed[0]?.battleTime) {
+                  targetSnapshot = {
+                    player: {
+                      tag: participantTag,
+                      name: participant.name,
+                      ...(participant.startingTrophies !== undefined ? { trophies: participant.startingTrophies } : {}),
+                      ...(participant.clan?.tag ? { clanTag: participant.clan.tag.replace(/^#/, "") } : {}),
+                      ...(participant.clan?.name ? { clanName: participant.clan.name } : {}),
+                      ...(participant.cards?.length ? {
+                        currentDeck: participant.cards.map((card) => ({
+                          id: card.id,
+                          ...(card.level !== undefined ? { level: card.level } : {}),
+                          ...(card.evolutionLevel !== undefined ? { evolutionLevel: card.evolutionLevel } : {})
+                        }))
+                      } : {})
+                    },
+                    observedAt: parsed[0].battleTime
+                  };
+                }
+              }
+              collected.push(...parsed);
+              if (activity && (!target.lastBattleTime || activity.battleTime > target.lastBattleTime)) {
+                playerActivity.push(activity);
+              }
             }
+
+            return {
+              target,
+              failed: false as const,
+              collected,
+              playerActivity,
+              localSightings,
+              targetSnapshot: collected.length > 0 || !target.lastBattleTime ? targetSnapshot : undefined,
+            };
+          },
+        );
+
+        let failures = 0;
+        const commitEntries: Array<{
+          targetId: typeof tick.targets[number]["id"];
+          failed: boolean;
+          revisitSeconds: number;
+          newestBattleTime?: number;
+          observations: DeckObservation[];
+        }> = [];
+        const playerActivityBatches: Array<{ tag: string; battles: PlayerBattleObservation[] }> = [];
+
+        for (const item of fetched) {
+          if (item.failed) {
+            failures += 1;
+            commitEntries.push({
+              targetId: item.target.id,
+              failed: true,
+              revisitSeconds: REVISIT_SECONDS,
+              observations: [],
+            });
+            continue;
           }
-
-          // Anything at or before the newest battle we already stored is a
-          // re-read; the log is ordered newest first but not guaranteed to be.
-          const items = parsed;
-          if (items.length && target.lastBattleTime && items[0].battleTime <= target.lastBattleTime) continue;
-          collected.push(...items);
-          if (activity && (!target.lastBattleTime || activity.battleTime > target.lastBattleTime)) playerActivity.push(activity);
-        }
-
-        if (targetSnapshot) {
-          await ctx.runMutation(internal.clash.history.recordPlayerSnapshot, {
-            ...targetSnapshot,
-            source: "battle_log"
+          sightings.push(...item.localSightings);
+          if (item.targetSnapshot) {
+            await ctx.runMutation(internal.clash.history.recordPlayerSnapshot, {
+              ...item.targetSnapshot,
+              source: "battle_log"
+            });
+          }
+          if (item.playerActivity.length > 0) {
+            playerActivityBatches.push({ tag: item.target.tag, battles: item.playerActivity });
+          }
+          commitEntries.push({
+            targetId: item.target.id,
+            failed: false,
+            revisitSeconds: REVISIT_SECONDS,
+            ...(item.playerActivity.length
+              ? { newestBattleTime: item.playerActivity.reduce((newest, battle) => Math.max(newest, battle.battleTime), 0) }
+              : {}),
+            observations: item.collected,
           });
         }
 
-        const result = await ctx.runMutation(internal.clash.meta.ingestBattles, {
-          targetId: target.id,
-          observations: collected,
-          ...(playerActivity.length ? {
-            newestBattleTime: playerActivity.reduce((newest, battle) => Math.max(newest, battle.battleTime), 0)
-          } : {}),
-          revisitSeconds: REVISIT_SECONDS
+        const committed = await ctx.runMutation(internal.clash.meta.commitCrawlBatch, {
+          entries: commitEntries,
+          playerActivityBatches,
         });
-        await ctx.runMutation(internal.clash.meta.ingestPlayerActivity, {
-          tag: target.tag,
-          battles: playerActivity
-        });
-        battles += result.battles;
-        observations += result.observations;
-      }
 
-      await recordSightings(ctx, sightings);
+        await recordSightings(ctx, sightings);
 
-      return {
-        note: `${claimed.length} tags, ${battles} new battles${failures ? `, ${failures} failed` : ""}`,
-        counters: {
-          fetched: claimed.length,
-          battles,
-          observations,
-          failures,
-          named: sightings.length,
-          reserved: budget.granted,
-        }
-      };
-    });
+        return {
+          note: `${tick.targets.length} tags, ${committed.battles} new battles${failures ? `, ${failures} failed` : ""}`,
+          counters: {
+            fetched: tick.targets.length,
+            battles: committed.battles,
+            observations: committed.observations,
+            failures,
+            named: sightings.length,
+            reserved: tick.granted,
+          }
+        };
+      });
+    } finally {
+      await flush();
+    }
   }
 });
 
@@ -558,6 +610,14 @@ export const rollup = internalAction({
     );
 
     return run(ctx, "rollup", async (): Promise<RunResult> => {
+      let folded = 0;
+      try {
+        const foldResult = await ctx.runAction(internal.clash.fold.foldPending, {});
+        folded = foldResult.battles;
+      } catch {
+        // Pending battles stay in the ledger until the next run succeeds.
+      }
+
       let written = 0;
       let rowsRead = 0;
       const truncatedWindows: number[] = [];
@@ -598,7 +658,7 @@ export const rollup = internalAction({
         }
       }
 
-      // Fresh rankings make fresh card summaries possible; both share the tick.
+      // Fresh rankings make fresh card summaries and meta report snapshots possible.
       let summaries = { pairs: 0, materialized: 0 };
       try {
         summaries = await materializeCardSummaries(ctx);
@@ -606,13 +666,28 @@ export const rollup = internalAction({
         // Summaries are a cache; a failed refresh must not fail the rollup.
       }
 
+      try {
+        for (const mode of ["ladder", "pathOfLegends"] as const) {
+          for (const kind of ["cardReport", "deckReport", "towerReport"] as const) {
+            await ctx.runMutation(internal.clash.fold.materializeMetaSnapshot, {
+              kind,
+              mode,
+              windowDays: 7,
+            });
+          }
+        }
+      } catch {
+        // Snapshots are optional accelerators over live queries.
+      }
+
       const note = truncatedWindows.length
-        ? `${written} rows; windows ${truncatedWindows.join(", ")}d hit the ${MAX_ROLLUP_ROWS}-row read cap and are partial`
-        : `${written} ranking rows from ${rowsRead} daily aggregates`;
+        ? `${written} rows (${folded} folded); windows ${truncatedWindows.join(", ")}d hit the ${MAX_ROLLUP_ROWS}-row read cap and are partial`
+        : `${written} ranking rows from ${rowsRead} daily aggregates (${folded} folded)`;
 
       return {
         note,
         counters: {
+          folded,
           written,
           rowsRead,
           truncated: truncatedWindows.length,

@@ -28,6 +28,11 @@ const scalars = {
 };
 equal(snapshotScalarsChanged(scalars, { ...scalars }), false, "identical scalars are unchanged");
 equal(
+  snapshotScalarsChanged(scalars, { ...scalars, recordedAt: 2 }),
+  false,
+  "only recordedAt changing is unchanged",
+);
+equal(
   snapshotScalarsChanged(scalars, { ...scalars, trophies: 101 }),
   true,
   "a trophy change is detected",

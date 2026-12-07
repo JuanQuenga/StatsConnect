@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ChevronRight, Crown, Flame, Shield, Sparkles, TrendingUp } from "lucide-react";
 import { DeckCardGrid } from "@/components/portfolio/DeckCardGrid";
 import { GameCardArt } from "@/components/portfolio/GameCardArt";
@@ -78,7 +78,7 @@ export function MetaOverview({
   decksObserved: number | undefined;
 }) {
   const { copy, locale, pct, pts, count, modeName } = useMetaCopy();
-  const deckReport = useQuery(deckReportQuery, { mode: state.mode, windowDays: state.windowDays });
+  const deckReport = useConvexOneShot(deckReportQuery, { mode: state.mode, windowDays: state.windowDays }, { staleTime: 15 * 60_000 });
   const pulse = selectMetaPulse({
     decks: board?.decks ?? [],
     tiers: cardReport?.tiers ?? [],

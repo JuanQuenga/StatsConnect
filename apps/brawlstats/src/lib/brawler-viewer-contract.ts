@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { appPath } from "./paths.ts";
+import { app3dAssetPath } from "./paths.ts";
 
 export type ViewerAsset =
   | { readonly kind: "ready"; readonly url: string }
@@ -7,7 +7,7 @@ export type ViewerAsset =
 
 export function localViewerAsset(path: string): ViewerAsset {
   if (!isStrictLocalAssetUrl(path)) throw new Error("viewer assets must be same-origin paths");
-  return { kind: "ready", url: appPath(path) };
+  return { kind: "ready", url: app3dAssetPath(path) };
 }
 
 export function isStrictLocalAssetUrl(path: string): boolean {

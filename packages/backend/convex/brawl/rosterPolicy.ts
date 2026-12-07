@@ -29,7 +29,6 @@ export type SnapshotScalars = {
 };
 
 const SCALAR_FIELDS = [
-  "recordedAt",
   "name",
   "trophies",
   "highestTrophies",

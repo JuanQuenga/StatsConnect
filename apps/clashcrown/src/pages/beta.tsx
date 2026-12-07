@@ -1,7 +1,9 @@
 import Head from "@/components/Head";
 import { DeckCardGrid } from "@/components/portfolio/DeckCardGrid";
+import { useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ArenaRouteHero } from "@/components/portfolio/ArenaRouteHero";
 import { Layout } from "@/components/portfolio/Layout";
 import { SetupState } from "@/components/portfolio/AsyncState";
@@ -55,9 +57,9 @@ function Beta() {
   const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(7);
   const [now] = useState(() => Date.now());
 
-  const status = useQuery(pipelineStatusQuery, { now });
-  const decks = useQuery(topDecksQuery, { mode, windowDays, limit: 20 });
-  const cards = useQuery(topCardsQuery, { mode, windowDays, limit: 24 });
+  const status = useConvexOneShot(pipelineStatusQuery, { now }, { staleTime: 30_000 });
+  const decks = useConvexOneShot(topDecksQuery, { mode, windowDays, limit: 20 }, { staleTime: 15 * 60_000 });
+  const cards = useConvexOneShot(topCardsQuery, { mode, windowDays, limit: 24 }, { staleTime: 15 * 60_000 });
 
   // The catalog is only needed to turn card ids into art, so it goes through
   // the same shared query the rest of the site uses.
@@ -427,6 +429,7 @@ function Playground({ byId }: { byId: Map<number, Card> }) {
 
 /** Pushes a specific player to the front of the crawl queue, for testing a tag on demand. */
 function SeedTag() {
+  const queryClient = useQueryClient();
   const seed = useMutation(seedTagMutation);
   const [tag, setTag] = useState("");
   const [key, setKey] = useState("");
@@ -437,7 +440,11 @@ function SeedTag() {
     event.preventDefault();
     setPending(true);
     try {
-      setResult(await seed({ tag, key }));
+      const response = await seed({ tag, key });
+      setResult(response);
+      if (response.ok) {
+        void queryClient.invalidateQueries({ queryKey: ["convex-oneshot"] });
+      }
     } catch (error) {
       setResult({ ok: false, message: error instanceof Error ? error.message : "Request failed." });
     } finally {

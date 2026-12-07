@@ -1,9 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { profilePreviewConfigPath, profilePreviewConfiguration } from "../shared/profile-preview-config.ts";
 import { writeSeoFiles } from "./seo-files.ts";
+import { writeStaticSitePages } from "./static-site-pages.ts";
 
 export type DeliveryAppId = "statsconnect" | "brawlstats" | "clashcrown";
 
@@ -90,7 +91,6 @@ export const unifiedPublicEnvironment = {
 
 export const applicationShellManifestPath = "dist/application-shell-manifest.json";
 export const standaloneApplicationDocumentPaths = deliveryApps
-  .slice(1)
   .map((app) => path.join(app.outputDirectory, "index.html"));
 
 const applicationShellMetadata = {
@@ -119,8 +119,61 @@ export function viteOutputDirectory(id: DeliveryAppId): string {
   );
 }
 
-export function planVercelRelease(vercelEnvironment: string | undefined): VercelReleasePlan {
-  if (vercelEnvironment === "production") {
+export const vendorRolldownOutput = {
+  codeSplitting: {
+    groups: [
+      {
+        name: "vendor-react",
+        test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+        priority: 30,
+      },
+      {
+        name: "vendor-tanstack",
+        test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+        priority: 25,
+      },
+      {
+        name: "vendor-convex",
+        test: /[\\/]node_modules[\\/]convex[\\/]/,
+        priority: 20,
+      },
+      {
+        name: "vendor-clerk",
+        test: /[\\/]node_modules[\\/]@clerk[\\/]/,
+        priority: 20,
+      },
+      {
+        name: "vendor-charts",
+        test: /[\\/]node_modules[\\/](?:recharts|d3-[^\\/]+)[\\/]/,
+        priority: 15,
+      },
+      {
+        name: "vendor-three",
+        test: /[\\/]node_modules[\\/]three[\\/]/,
+        priority: 15,
+      },
+    ],
+  },
+};
+
+export function hasBackendChanges(environment: NodeJS.ProcessEnv = process.env): boolean {
+  if (environment.FORCE_CONVEX_DEPLOY === "1") return true;
+  const previousSha = environment.VERCEL_GIT_PREVIOUS_SHA?.trim();
+  const currentSha = environment.VERCEL_GIT_COMMIT_SHA?.trim();
+  if (!previousSha || !currentSha) return true;
+  const diff = spawnSync("git", ["diff", "--name-only", `${previousSha}...${currentSha}`, "--", "packages/backend/"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  });
+  if (diff.status !== 0) return true;
+  return diff.stdout.trim().length > 0;
+}
+
+export function planVercelRelease(
+  vercelEnvironment: string | undefined,
+  backendChanged = true,
+): VercelReleasePlan {
+  if (vercelEnvironment === "production" && backendChanged) {
     return {
       command: {
         command: "pnpm",
@@ -153,7 +206,26 @@ function runCommand(command: DeliveryCommand, environment: NodeJS.ProcessEnv = p
   }
 }
 
-export function runUnifiedBuild(): void {
+function runCommandAsync(command: DeliveryCommand, environment: NodeJS.ProcessEnv = process.env): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command.command, command.args, {
+      cwd: repositoryRoot,
+      env: environment,
+      stdio: "inherit",
+    });
+    child.on("error", reject);
+    child.on("close", (status, signal) => {
+      if (status === 0) {
+        resolve();
+        return;
+      }
+      const outcome = signal ? `signal ${signal}` : `exit code ${status ?? "unknown"}`;
+      reject(new Error(`${command.command} ${command.args.join(" ")} failed with ${outcome}`));
+    });
+  });
+}
+
+export async function runUnifiedBuild(): Promise<void> {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     ...unifiedPublicEnvironment,
@@ -165,13 +237,18 @@ export function runUnifiedBuild(): void {
     STATSCONNECT_UNIFIED_BUILD: "1",
   };
 
-  for (const app of deliveryApps) {
-    runCommand({ command: "pnpm", args: ["--filter", app.packageName, "build"] }, environment);
-  }
+  const [rootApp, ...gameApps] = deliveryApps;
+  runCommand({ command: "pnpm", args: ["--filter", rootApp.packageName, "build"] }, environment);
+  await Promise.all(
+    gameApps.map((app) =>
+      runCommandAsync({ command: "pnpm", args: ["--filter", app.packageName, "build"] }, environment),
+    ),
+  );
 
   writeApplicationShellManifest();
   writeProfilePreviewConfiguration(environment);
   writeSeoFiles();
+  writeStaticSitePages();
   removeStandaloneApplicationDocuments();
 }
 
@@ -238,19 +315,19 @@ function usage(): never {
   throw new Error("Usage: node scripts/production-delivery.ts <build|deploy|vercel>");
 }
 
-function main(argument: string | undefined): void {
+async function main(argument: string | undefined): Promise<void> {
   if (argument === "build") {
-    runUnifiedBuild();
+    await runUnifiedBuild();
     return;
   }
 
   if (argument === "deploy") {
-    runCommand(planVercelRelease("production").command);
+    runCommand(planVercelRelease("production", hasBackendChanges()).command);
     return;
   }
 
   if (argument === "vercel") {
-    runCommand(planVercelRelease(process.env.VERCEL_ENV).command);
+    runCommand(planVercelRelease(process.env.VERCEL_ENV, hasBackendChanges()).command);
     return;
   }
 
@@ -259,10 +336,8 @@ function main(argument: string | undefined): void {
 
 const invokedPath = process.argv[1];
 if (invokedPath && path.resolve(invokedPath) === fileURLToPath(import.meta.url)) {
-  try {
-    main(process.argv[2]);
-  } catch (error) {
+  void main(process.argv[2]).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  }
+  });
 }

@@ -1,13 +1,12 @@
-"use node";
-
 import { anyApi } from "convex/server";
 import { v } from "convex/values";
 import { action, internalAction, type ActionCtx } from "../_generated/server";
 import { backgroundCronEnabled } from "../cronPolicy";
 import {
   clashData,
-  clashUpstream,
   ClashUpstreamError,
+  createBufferedClashUpstream,
+  type ClashUpstream,
   type ClashUpstreamResponse,
 } from "./clashFetch";
 import { normalizeTag } from "./lib/tag";
@@ -161,11 +160,20 @@ function mapWarWeeks(
   return weeks;
 }
 
-async function observeOne(ctx: ActionCtx, inputTag: string): Promise<ObserveResult> {
-  const upstream = clashUpstream(ctx);
+async function observeOne(
+  ctx: ActionCtx,
+  inputTag: string,
+  options: { refreshWatch: boolean; upstream?: ClashUpstream },
+): Promise<ObserveResult> {
+  const owned = options.upstream ? null : createBufferedClashUpstream(ctx);
+  const upstream = options.upstream ?? owned!.upstream;
   const tag = normalizeTag(inputTag);
   const requestedAt = Date.now();
-  const prepared = await ctx.runMutation(managementApi.prepareObservation, { tag, requestedAt }) as PrepareResult;
+  const prepared = await ctx.runMutation(managementApi.prepareObservation, {
+    tag,
+    requestedAt,
+    refreshWatch: options.refreshWatch,
+  }) as PrepareResult;
   if (!prepared.shouldObserve) return { observed: false, observedAt: prepared.lastObservedAt };
 
   try {
@@ -192,20 +200,23 @@ async function observeOne(ctx: ActionCtx, inputTag: string): Promise<ObserveResu
         members
       },
       warWeeks: mapWarWeeks(tag, current, log, observedAt),
-      observedAt
+      observedAt,
+      refreshWatch: options.refreshWatch,
     });
     return { observed: true, observedAt };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Clan observation failed.";
     await ctx.runMutation(managementApi.recordObservationFailure, { tag, failedAt: Date.now(), message });
     throw error;
+  } finally {
+    await owned?.flush();
   }
 }
 
 export const observe = action({
   args: { tag: v.string() },
   returns: v.object({ observed: v.boolean(), observedAt: v.union(v.number(), v.null()) }),
-  handler: async (ctx, args): Promise<ObserveResult> => observeOne(ctx, args.tag)
+  handler: async (ctx, args): Promise<ObserveResult> => observeOne(ctx, args.tag, { refreshWatch: true })
 });
 
 export const pollTrackedClans = internalAction({
@@ -216,17 +227,23 @@ export const pollTrackedClans = internalAction({
       return null;
     }
     const due = await ctx.runQuery(managementApi.dueTrackedClans, { now: Date.now(), limit: 3 }) as Array<{ tag: string }>;
+    if (!due.length) return null;
     const budget = await ctx.runMutation(metaApi.reserveRequestBudget, {
       job: "clanWatch",
       requested: due.length * 3,
       dailyLimit: envNumber("CLASH_CLAN_WATCH_DAILY_REQUEST_BUDGET", 36),
     }) as { granted: number };
-    for (const clan of due.slice(0, Math.floor(budget.granted / 3))) {
-      try {
-        await observeOne(ctx, clan.tag);
-      } catch {
-        // Failure state and a one-hour retry were recorded by observeOne.
+    const buffered = createBufferedClashUpstream(ctx);
+    try {
+      for (const clan of due.slice(0, Math.floor(budget.granted / 3))) {
+        try {
+          await observeOne(ctx, clan.tag, { refreshWatch: false, upstream: buffered.upstream });
+        } catch {
+          // Failure state and a one-hour retry were recorded by observeOne.
+        }
       }
+    } finally {
+      await buffered.flush();
     }
     return null;
   }

@@ -236,6 +236,64 @@ test("synchronized Adapter formats pairing codes without changing their persiste
   assert.equal(pairing.code.replaceAll("-", ""), secret);
 });
 
+test("lazy synchronized Adapter stays local-only until pairing is initiated", async () => {
+  const calls: string[] = [];
+  const adapter = new SynchronizedPersonalizationAdapter({
+    store: memoryStore(),
+    lazyConnect: true,
+    createPairSecret: () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789ABCDEFGHJK",
+    transport: synchronizedTransport({
+      ensureAccount: async () => {
+        calls.push("ensureAccount");
+        return ACCOUNT_ID;
+      },
+      saveProfile: async () => {
+        calls.push("saveProfile");
+        return null;
+      },
+      recordRecent: async () => {
+        calls.push("recordRecent");
+        return null;
+      },
+      updatePreferences: async () => {
+        calls.push("updatePreferences");
+        return null;
+      },
+      observeProfile: async () => {
+        calls.push("observeProfile");
+        return [];
+      },
+      createPairingCode: async () => {
+        calls.push("createPairingCode");
+        return { expiresAt: 100 };
+      },
+      clearAccount: async () => {
+        calls.push("clearAccount");
+        return null;
+      },
+    }),
+  });
+
+  assert.equal(adapter.getSnapshot().status, "local");
+  assert.equal(adapter.getSnapshot().readyForRemoteQuery, false);
+
+  await adapter.track({ kind: "players", tag: "#abc", name: "Local" });
+  await adapter.remember({ kind: "players", tag: "#def", name: "Recent" });
+  await adapter.updatePreferences({ chestAlerts: true, progressionAlerts: false, warAlerts: false });
+  assert.deepEqual(await adapter.observe({ kind: "players", tag: "#abc", name: "Local" }), []);
+  assert.deepEqual(calls, []);
+
+  await adapter.clearAll();
+  assert.equal(adapter.getSnapshot().status, "local");
+  assert.deepEqual(calls, []);
+
+  await adapter.track({ kind: "players", tag: "#abc", name: "Local" });
+  await adapter.createPairCode("Test browser");
+  assert.deepEqual(calls, ["ensureAccount", "createPairingCode"]);
+  assert.equal(adapter.getSnapshot().state.migratedToSync, true);
+  assert.equal(adapter.getSnapshot().readyForRemoteQuery, true);
+});
+
 function incrementingClock(): () => number {
   let value = 0;
   return () => {

@@ -13,11 +13,13 @@ function configuredValue(name: string): string | undefined {
 }
 
 export function sentryViteIntegration(outputDirectory: string): SentryViteIntegration {
+  const allowUpload =
+    process.env.VERCEL_ENV === "production" || process.env.SENTRY_UPLOAD_SOURCEMAPS === "1";
   const authToken = configuredValue("SENTRY_AUTH_TOKEN");
   const org = configuredValue("SENTRY_ORG");
   const project = configuredValue("SENTRY_PROJECT");
 
-  if (!authToken || !org || !project) {
+  if (!allowUpload || !authToken || !org || !project) {
     return { build: {}, plugin: null };
   }
 

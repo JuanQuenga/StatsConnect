@@ -186,14 +186,22 @@ export async function completeTargetPoll(
     lastActivityAt: existing.lastActivityAt,
     now: options.now,
   });
+  const consecutiveFailures = options.succeeded
+    ? 0
+    : existing.consecutiveFailures + 1;
+  const baseDelay = Math.max(
+    60_000,
+    scheduledAt(cadence, targetKey, options.now) - options.now,
+  );
+  const backoff =
+    consecutiveFailures === 0 ? 1 : Math.min(8, 2 ** (consecutiveFailures - 1));
+  const nextDueAt = options.now + baseDelay * backoff;
   await ctx.db.patch(existing._id, {
     status: idle ? "idle" : "active",
     cadence,
-    nextDueAt: scheduledAt(cadence, targetKey, options.now),
+    nextDueAt,
     lastPolledAt: options.now,
-    consecutiveFailures: options.succeeded
-      ? 0
-      : existing.consecutiveFailures + 1,
+    consecutiveFailures,
     ...(idle ? { idleAt: options.now } : {}),
     updatedAt: options.now,
   });

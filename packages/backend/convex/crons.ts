@@ -2,18 +2,12 @@ import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
 import {
   BRAWL_FOLD_INTERVAL_HOURS,
-  ROLLUP_FAST_INTERVAL_MINUTES,
+  ROLLUP_ALL_WINDOWS,
   ROLLUP_FULL_INTERVAL_MINUTES,
-  rollupWindowsForCron,
 } from "./cronPolicy";
 
 const crons = cronJobs();
 
-crons.interval(
-  "hub: refresh due connected and watched targets",
-  { minutes: 10 },
-  internal.hub.cacheAccess.refreshExpiredConnected,
-);
 crons.interval(
   "hub: poll due watch targets",
   { minutes: 15 },
@@ -21,18 +15,18 @@ crons.interval(
 );
 crons.interval(
   "hub: register legacy connected refresh targets",
-  { hours: 1 },
+  { hours: 24 },
   internal.hub.internal.watchTargets.backfillConnectedProfiles,
 );
 crons.interval(
   "hub: expire premium watch demand",
-  { hours: 1 },
+  { hours: 6 },
   internal.hub.internal.watchTargets.expireWatchDemands,
 );
 crons.interval(
   "hub: prune expired background data",
-  { hours: 1 },
-  internal.hub.cacheAccess.pruneExpired,
+  { hours: 6 },
+  internal.hub.internal.maintenance.pruneAll,
 );
 
 crons.interval(
@@ -69,16 +63,10 @@ crons.interval(
   {},
 );
 crons.interval(
-  "clash: roll up daily deck rankings",
-  { minutes: ROLLUP_FAST_INTERVAL_MINUTES },
-  internal.clash.crawler.rollup,
-  { windows: rollupWindowsForCron("fast") },
-);
-crons.interval(
-  "clash: roll up weekly deck rankings",
+  "clash: fold battles and roll up rankings",
   { minutes: ROLLUP_FULL_INTERVAL_MINUTES },
   internal.clash.crawler.rollup,
-  { windows: rollupWindowsForCron("full") },
+  { windows: [...ROLLUP_ALL_WINDOWS] },
 );
 crons.interval(
   "clash: prune expired rows",

@@ -108,7 +108,10 @@ export async function prepareAssets({ sourceDir, verificationReport, outputDir }
     for (const old of oldShards) await rm(path.join(temporary, old));
     for (const [relative, content] of changed) await writeFile(path.join(temporary, relative), content);
     await writeFile(path.join(temporary, 'catalog.json'), json(index));
-    await writeFile(path.join(temporary, '_headers'), '/*\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n  X-Robots-Tag: noindex\n\n/catalog.json\n  Cache-Control: no-cache, must-revalidate\n\n/catalog/*\n  Cache-Control: no-cache, must-revalidate\n\n/reference-bridge/objects/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+    await writeFile(
+      path.join(temporary, '_headers'),
+      '/*\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n  X-Robots-Tag: noindex\n\n/catalog.json\n  Cache-Control: no-cache, must-revalidate\n\n/catalog/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/models/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/textures/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/animations/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/faces/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/reference-bridge/objects/*\n  Cache-Control: public, max-age=31536000, immutable\n',
+    );
     const report = { generator: 'prepare-brawl-cloudflare-assets-v1', brawlers: index.brawlers.length, originalSkins, releasedSkins, originalSelectableSkins, selectableSkins, quarantinedSkins: [...matched].sort(), quarantinePolicy: 'whole-skin-on-any-runtime-failure', referencedAssets: needed.size };
     await writeFile(path.join(temporary, 'cloudflare-release-report.json'), json(report));
     const finalFiles = await filesUnder(temporary);

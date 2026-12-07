@@ -1,4 +1,4 @@
-import { appPath } from "./paths.ts";
+import { app3dAssetPath } from "./paths.ts";
 
 const MODEL_ASSET_ROOT = "/assets/brawlers/3d";
 
@@ -28,5 +28,5 @@ export function brawlerModel3dAsset(brawlerId: number): BrawlerModelAsset | unde
 
 export function brawlerModel3dUrl(brawlerId: number): string | undefined {
   const asset = brawlerModel3dAsset(brawlerId);
-  return asset ? appPath(`${MODEL_ASSET_ROOT}/${asset.filename}`) : undefined;
+  return asset ? app3dAssetPath(`${MODEL_ASSET_ROOT}/${asset.filename}`) : undefined;
 }

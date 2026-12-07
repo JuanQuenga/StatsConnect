@@ -1,7 +1,5 @@
 import { Hammer, LoaderCircle, Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useAction } from "convex/react";
 import Head from "@/components/Head";
 import { DeckBuilder } from "@/components/decks/DeckBuilder";
 import { DeckDiscovery } from "@/components/decks/DeckDiscovery";
@@ -9,8 +7,8 @@ import { DeckHelp } from "@/components/decks/DeckHelp";
 import { clashDeckContent } from "../../../../shared/clash-deck-content";
 import { ArenaRouteHero } from "@/components/portfolio/ArenaRouteHero";
 import { Layout } from "@/components/portfolio/Layout";
-import { mapCardsPayload } from "@/lib/clash/mappers";
-import { cardsAction, errorMessage, isConvexConfigured } from "@/lib/convex";
+import { errorMessage, isConvexConfigured } from "@/lib/convex";
+import { useCardLibrary } from "@/lib/useCardCatalog";
 import { useRouter } from "@/lib/router";
 import type { Card } from "@/lib/clash/domain";
 import { cards as localCards } from "@/lib/mock-data";
@@ -26,35 +24,26 @@ export default function DecksPage() {
 function LiveDeckExperience() {
   const { locale, t } = useI18n();
   const router = useRouter();
-  const getCards = useAction(cardsAction);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [surface, setSurface] = useState<DeckSurface>(router.query.include || router.query.deck || router.query.tool === "builder" ? "builder" : "discover");
   const [builderSeed, setBuilderSeed] = useState<{ cards: Card[]; key: string }>({ cards: [], key: "" });
-  const query = useQuery({
-    queryKey: ["cards", refreshKey],
-    // Browser refreshes re-run the read-through request. Force refreshes are
-    // reserved for the protected admin path and must never be sent here.
-    queryFn: async () => mapCardsPayload(await getCards({})),
-    placeholderData: (previous) => previous,
-    retry: false
-  });
+  const library = useCardLibrary();
 
-  if (query.isLoading) {
+  if (library.isLoading) {
     return <Layout><div className="data-state"><LoaderCircle className="state-spinner" size={38} /><h1>{t("deck.loading")}</h1><p>{locale === "es" ? "Sincronizando el catálogo antes de buscar mazos observados." : "Syncing the card catalog before matching observed decks."}</p></div></Layout>;
   }
 
-  const cards = query.data ?? localCards;
-  const catalogMessage = query.error ? `${locale === "es" ? "Catálogo en vivo no disponible" : "Live card catalog unavailable"}: ${errorMessage(query.error)}` : undefined;
+  const cards = library.cards.length ? library.cards : localCards;
+  const catalogMessage = library.error ? `${locale === "es" ? "Catálogo en vivo no disponible" : "Live card catalog unavailable"}: ${errorMessage(library.error)}` : undefined;
   return (
     <DeckExperienceShell surface={surface} setSurface={setSurface}>
       <div hidden={surface !== "builder"}>
         <DeckBuilder
           cards={cards}
-          source={query.data ? (locale === "es" ? "Catálogo en vivo de Clash Royale" : "Live Clash Royale card catalog") : (locale === "es" ? "Respaldo del catálogo local" : "Local catalog fallback")}
+          source={library.cards.length ? (locale === "es" ? "Catálogo en vivo de Clash Royale" : "Live Clash Royale card catalog") : (locale === "es" ? "Respaldo del catálogo local" : "Local catalog fallback")}
           initialCards={builderSeed.cards}
           initialKey={builderSeed.key}
-          onRefresh={() => setRefreshKey((value) => value + 1)}
-          isRefreshing={query.isFetching}
+          onRefresh={() => { void library.refetch(); }}
+          isRefreshing={library.isFetching}
         />
       </div>
       <div hidden={surface === "builder"}>

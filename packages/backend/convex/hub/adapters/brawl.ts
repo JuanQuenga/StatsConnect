@@ -1,8 +1,11 @@
+import { internal } from "../../_generated/api";
 import { displayTag, normalizeTag } from "./tags";
 import {
   AdapterError,
+  type AdapterContext,
   type AdapterResult,
   type GameAdapter,
+  type ProfileErrorCode,
   type ProfileSummary,
 } from "./types";
 
@@ -99,8 +102,43 @@ function summary(player: BrawlPlayer, tag: string): ProfileSummary {
   };
 }
 
-async function getSummary(input: string): Promise<AdapterResult<ProfileSummary>> {
+const PROFILE_ERROR_CODES = new Set<ProfileErrorCode>([
+  "INVALID_VIEWER",
+  "INVALID_TAG",
+  "PROFILE_NOT_FOUND",
+  "NOT_CONFIGURED",
+  "UPSTREAM_FORBIDDEN",
+  "RATE_LIMITED",
+  "UPSTREAM_UNAVAILABLE",
+  "BAD_UPSTREAM_RESPONSE",
+]);
+
+function toProfileErrorCode(code: string): ProfileErrorCode {
+  return PROFILE_ERROR_CODES.has(code as ProfileErrorCode)
+    ? (code as ProfileErrorCode)
+    : "UPSTREAM_UNAVAILABLE";
+}
+
+async function getSummary(input: string, ctx?: AdapterContext): Promise<AdapterResult<ProfileSummary>> {
   const tag = normalizeTag(input);
+  if (ctx) {
+    const fetched = await ctx.runAction(internal.brawl.publicCache.fetchHubProfileSummary, { tag });
+    if (!fetched.ok) {
+      throw new AdapterError(toProfileErrorCode(fetched.code), fetched.message);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fetched.rawPlayerJson) as unknown;
+    } catch {
+      throw new AdapterError("BAD_UPSTREAM_RESPONSE", "Brawl Stars returned an unreadable response.");
+    }
+    const player = parsePlayer(parsed);
+    const fetchedAt = fetched.fetchedAt;
+    return {
+      data: summary(player, tag),
+      cache: { state: "refreshed", fetchedAt, expiresAt: fetchedAt + ttlMs() },
+    };
+  }
   return result(summary(await fetchProfile(tag), tag));
 }
 

@@ -1,6 +1,6 @@
 import { Check, Copy, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useQuery as useConvexQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { GameCardArt } from "@/components/portfolio/GameCardArt";
 import Link from "@/components/Link";
 import { averageElixir, copyDeckLink, fourCardCycle } from "@/lib/clash/assets";
@@ -170,7 +170,7 @@ function DeckPerformance({ cards }: { cards: Card[] }) {
   const ids = cards.map((card) => card.id).filter((id): id is number => typeof id === "number");
   const complete = ids.length === 8;
   const hash = complete ? deckHash(ids, []) : "";
-  const stats = useConvexQuery(deckMetaQuery, complete ? { deckHash: hash, mode, windowDays: DEFAULT_META_WINDOW } : "skip");
+  const stats = useConvexOneShot(deckMetaQuery, complete ? { deckHash: hash, mode, windowDays: DEFAULT_META_WINDOW } : "skip", { staleTime: 15 * 60_000 });
 
   return (
     <section className="profile-section">

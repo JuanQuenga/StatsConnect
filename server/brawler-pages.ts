@@ -1,6 +1,6 @@
 import { brawlerPageCopy } from "../shared/brawl-page-content.ts";
 import { siteOrigin } from "../shared/site-routes.ts";
-import { configuredBackend } from "./profile-data.ts";
+import { configuredBackend } from "./backend-config.ts";
 import { applicationShell, escapeHtml, injectDocumentHead } from "./profile-metadata.ts";
 import { injectStaticBody, pageHeadTags, siteCacheControl, staticBodyStyles, type SitePageParts } from "./site-pages.ts";
 

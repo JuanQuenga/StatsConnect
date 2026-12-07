@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { Check, ChevronDown, Copy, Hammer, Swords } from "lucide-react";
 import Link from "@/components/Link";
 import { DeckCardGrid } from "@/components/portfolio/DeckCardGrid";
@@ -122,7 +122,7 @@ export function DeckTile({ deck, rank, byId, variant = "full" }: { deck: TileDec
 
 function DeckMatchups({ deckHash, byId }: { deckHash: string; byId: CardIndex }) {
   const { copy, pct, count } = useMetaCopy();
-  const matchups = useQuery(deckMatchupsQuery, { deckHash });
+  const matchups = useConvexOneShot(deckMatchupsQuery, { deckHash }, { staleTime: 15 * 60_000 });
   if (!matchups) return <div className={styles.matchups}><BlockSkeleton count={2} height={86} /></div>;
 
   const groups = [

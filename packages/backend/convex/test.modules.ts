@@ -9,8 +9,13 @@ export const modules = {
   "./brawl/pipeline.ts": () => import("./brawl/pipeline"),
   "./brawl/ingest.ts": () => import("./brawl/ingest"),
   "./brawl/players.ts": () => import("./brawl/players"),
+  "./brawl/publicCache.ts": () => import("./brawl/publicCache"),
   "./brawl/rollup.ts": () => import("./brawl/rollup"),
   "./brawl/rollupNode.ts": () => import("./brawl/rollupNode"),
+  "./brawl/stats.ts": () => import("./brawl/stats"),
+  "./clash/analytics.ts": () => import("./clash/analytics"),
+  "./clash/fold.ts": () => import("./clash/fold"),
   "./clash/meta.ts": () => import("./clash/meta"),
   "./clash/summaries.ts": () => import("./clash/summaries"),
+  "./hub/internal/maintenance.ts": () => import("./hub/internal/maintenance"),
 };

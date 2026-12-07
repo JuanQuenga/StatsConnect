@@ -1,5 +1,5 @@
 import { brawlerIdFromRoute, brawlerPageDocument } from "../server/brawler-pages.ts";
-import { siteCacheControl, sitePageDocument } from "../server/site-pages.ts";
+import { resolveSiteRoute, siteCacheControl, sitePageDocument } from "../server/site-pages.ts";
 
 /** Serve Game Site routes with crawler-visible titles, descriptions, and editorial copy. */
 export async function GET(request: Request): Promise<Response> {
@@ -30,6 +30,20 @@ async function brawlerResponse(id: number): Promise<Response> {
 }
 
 export async function HEAD(request: Request): Promise<Response> {
-  const response = await GET(request);
-  return new Response(null, { status: response.status, headers: response.headers });
+  const url = new URL(request.url);
+  const game = url.searchParams.get("game");
+  const route = url.searchParams.get("route");
+  const brawlerId = game === "bs" ? brawlerIdFromRoute(route) : undefined;
+  if (brawlerId !== undefined) {
+    const response = await brawlerResponse(brawlerId);
+    return new Response(null, { status: response.status, headers: response.headers });
+  }
+  const resolved = resolveSiteRoute(game, route);
+  if (!resolved) {
+    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  return new Response(null, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": siteCacheControl },
+  });
 }

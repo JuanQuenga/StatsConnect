@@ -90,7 +90,8 @@ export const materializeCardDay = internalMutation({
 
     const deckRows = await ctx.db
       .query("deckStats")
-      .withIndex("by_day_and_mode", (q) => q.eq("day", args.day).eq("mode", args.mode))
+      .withIndex("by_day_and_mode_and_uses", (q) => q.eq("day", args.day).eq("mode", args.mode))
+      .order("desc")
       .take(DETAIL_DECK_DAY_LIMIT + 1);
     const truncatedDecks = deckRows.length > DETAIL_DECK_DAY_LIMIT;
     const pairings = new Map<number, Map<number, SummaryPartner>>();
@@ -137,7 +138,9 @@ export const materializeCardDay = internalMutation({
 
     const matchupRows = await ctx.db
       .query("matchupStats")
-      .withIndex("by_day_and_mode", (q) => q.eq("day", args.day).eq("mode", args.mode))
+      .withIndex("by_day_and_mode_and_deck_hash_and_opp_deck_hash", (q) =>
+        q.eq("day", args.day).eq("mode", args.mode)
+      )
       .take(DETAIL_MATCHUP_DAY_LIMIT + 1);
     const truncatedMatchups = matchupRows.length > DETAIL_MATCHUP_DAY_LIMIT;
     const counters = new Map<number, Map<number, SummaryPartner>>();

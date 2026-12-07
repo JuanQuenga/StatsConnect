@@ -1,5 +1,5 @@
 import { CalendarDays, Database, LoaderCircle } from "lucide-react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import type { CSSProperties, ReactNode } from "react";
 import "@/styles/activity.css";
 import { Badge } from "@/components/ui/badge";
@@ -36,7 +36,7 @@ export function PlayerActivity({ player, isDemo = false }: { player: Player; isD
 }
 
 function LivePlayerActivity({ player }: { player: Player }) {
-  const report = useQuery(playerActivityQuery, { tag: player.tag });
+  const report = useConvexOneShot(playerActivityQuery, { tag: player.tag }, { staleTime: 5 * 60_000 });
 
   if (!report) {
     return (

@@ -1,9 +1,9 @@
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import Link from "@/components/Link";
 import { clanManagementDashboardQuery } from "@/lib/clanManagement";
 
 export function ClanWarInsights({ tag }: { tag: string }) {
-  const dashboard = useQuery(clanManagementDashboardQuery, { tag: tag.replace(/^#/, "").toUpperCase() });
+  const dashboard = useConvexOneShot(clanManagementDashboardQuery, { tag: tag.replace(/^#/, "").toUpperCase() }, { staleTime: 30_000 });
 
   if (dashboard === undefined) {
     return <section className="profile-section"><p className="empty-results">Loading observed River Race history…</p></section>;

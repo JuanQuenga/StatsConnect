@@ -1,4 +1,8 @@
+import type { ActionCtx } from "../../_generated/server";
+
 export type GameId = "clash-royale" | "brawl-stars";
+
+export type AdapterContext = Pick<ActionCtx, "runQuery" | "runMutation" | "runAction">;
 
 export type ProfileDisplay = {
   name: string;
@@ -44,5 +48,5 @@ export class AdapterError extends Error {
 export interface GameAdapter {
   readonly game: GameId;
   normalizeTag(input: string): string;
-  getProfileSummary(tag: string): Promise<AdapterResult<ProfileSummary>>;
+  getProfileSummary(tag: string, ctx?: AdapterContext): Promise<AdapterResult<ProfileSummary>>;
 }

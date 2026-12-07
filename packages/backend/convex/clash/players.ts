@@ -78,12 +78,14 @@ export const record = internalMutation({
         continue;
       }
 
-      // A rename or a clan move has to land immediately — that is the whole
-      // point of re-seeing a player. An identical sighting can wait.
+      // A rename or a clan move lands immediately; minor trophy noise waits.
+      const trophyChanged =
+        player.trophies !== undefined &&
+        (existing.trophies === undefined || Math.abs(player.trophies - existing.trophies) >= 200);
       const moved =
         existing.name !== player.name ||
         (player.clanTag !== undefined && existing.clanTag !== player.clanTag) ||
-        (player.trophies !== undefined && existing.trophies !== player.trophies);
+        trophyChanged;
       if (!moved && now - existing.updatedAt < REFRESH_MS) continue;
 
       await ctx.db.patch(existing._id, {

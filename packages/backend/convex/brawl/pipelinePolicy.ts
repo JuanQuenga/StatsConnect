@@ -46,6 +46,7 @@ export type RetentionCategory =
   | "clubActivityEvents"
   | "playerCache"
   | "playerDirectory"
+  | "publicCache"
   | "apiBudgets"
   | "apiTelemetry";
 
@@ -76,6 +77,7 @@ export const RETENTION_BATCH_ROWS: Record<RetentionCategory, number> = {
   // Each row holds a full profile and battle-log payload (~110 KB).
   playerCache: 8,
   playerDirectory: 1_000,
+  publicCache: 64,
   apiBudgets: 500,
   apiTelemetry: 500,
 };

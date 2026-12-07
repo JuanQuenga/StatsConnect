@@ -1,5 +1,5 @@
-import { v } from "convex/values";
-import { internalMutation, query } from "../_generated/server";
+import { v, type Infer } from "convex/values";
+import { internalMutation, internalQuery, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { hourBucket } from "./controls";
 import { snapshotScalarsChanged } from "./rosterPolicy";
@@ -202,86 +202,111 @@ export async function recordPlayerSightings(
     return { recorded };
 }
 
+async function upsertProfileCore(
+  ctx: MutationCtx,
+  now: number,
+  day: number,
+  args: Infer<typeof profileSnapshot>,
+): Promise<{ createdSnapshot: boolean }> {
+  const tag = cleanTag(args.tag);
+  if (!tag) return { createdSnapshot: false };
+
+  const existingPlayer = await ctx.db
+    .query("brawlPlayerDirectory")
+    .withIndex("by_tag", (q) => q.eq("tag", tag))
+    .unique();
+  const directoryValues = {
+    name: args.name.trim(),
+    nameLower: args.name.trim().toLocaleLowerCase(),
+    clubTag: args.clubTag ? cleanTag(args.clubTag) ?? undefined : undefined,
+    clubName: args.clubName,
+    trophies: args.trophies,
+    iconId: args.iconId,
+    updatedAt: now,
+  };
+  if (existingPlayer) {
+    const changed =
+      existingPlayer.name !== directoryValues.name ||
+      existingPlayer.nameLower !== directoryValues.nameLower ||
+      existingPlayer.clubTag !== directoryValues.clubTag ||
+      existingPlayer.clubName !== directoryValues.clubName ||
+      existingPlayer.trophies !== directoryValues.trophies ||
+      existingPlayer.iconId !== directoryValues.iconId;
+    if (changed) {
+      await ctx.db.patch(existingPlayer._id, {
+        ...directoryValues,
+        sightings: existingPlayer.sightings + 1,
+      });
+    }
+  } else {
+    await ctx.db.insert("brawlPlayerDirectory", {
+      tag,
+      ...directoryValues,
+      sightings: 1,
+    });
+  }
+
+  const existingSnapshot = await ctx.db
+    .query("playerSnapshots")
+    .withIndex("by_tag_and_day", (q) => q.eq("tag", tag).eq("day", day))
+    .unique();
+  const snapshot = {
+    recordedAt: now,
+    name: args.name.trim(),
+    trophies: args.trophies,
+    highestTrophies: args.highestTrophies,
+    expLevel: args.expLevel,
+    victory3v3: args.victory3v3,
+    soloVictories: args.soloVictories,
+    duoVictories: args.duoVictories,
+    clubTag: args.clubTag ? cleanTag(args.clubTag) ?? undefined : undefined,
+    clubName: args.clubName,
+    iconId: args.iconId,
+    brawlerCount: args.brawlerCount,
+    power11Count: args.power11Count,
+    rankedCurrent: args.rankedCurrent,
+    rankedCurrentName: args.rankedCurrentName,
+    rankedSeasonBest: args.rankedSeasonBest,
+    rankedSeasonBestName: args.rankedSeasonBestName,
+    rankedBest: args.rankedBest,
+    rankedBestName: args.rankedBestName,
+  };
+  // The owned-brawler roster in the payload (~35 KB) is deliberately not
+  // stored. A copy per player per day was the largest table in the
+  // deployment and no page reads it: the profile page shows the live roster
+  // from the upstream profile. Daily history keeps the scalar counts.
+  if (existingSnapshot) {
+    if (!snapshotScalarsChanged(existingSnapshot, snapshot)) return { createdSnapshot: false };
+    await ctx.db.patch(existingSnapshot._id, snapshot);
+    return { createdSnapshot: false };
+  }
+  await ctx.db.insert("playerSnapshots", { tag, day, ...snapshot });
+  return { createdSnapshot: true };
+}
+
 export const recordProfile = internalMutation({
   args: profileSnapshot,
   returns: v.object({ createdSnapshot: v.boolean() }),
   handler: async (ctx, args) => {
-    const tag = cleanTag(args.tag);
-    if (!tag) return { createdSnapshot: false };
-
     const now = Date.now();
-    const existingPlayer = await ctx.db
-      .query("brawlPlayerDirectory")
-      .withIndex("by_tag", (q) => q.eq("tag", tag))
-      .unique();
-    const directoryValues = {
-      name: args.name.trim(),
-      nameLower: args.name.trim().toLocaleLowerCase(),
-      clubTag: args.clubTag ? cleanTag(args.clubTag) ?? undefined : undefined,
-      clubName: args.clubName,
-      trophies: args.trophies,
-      iconId: args.iconId,
-      updatedAt: now,
-    };
-    if (existingPlayer) {
-      const changed =
-        existingPlayer.name !== directoryValues.name ||
-        existingPlayer.nameLower !== directoryValues.nameLower ||
-        existingPlayer.clubTag !== directoryValues.clubTag ||
-        existingPlayer.clubName !== directoryValues.clubName ||
-        existingPlayer.trophies !== directoryValues.trophies ||
-        existingPlayer.iconId !== directoryValues.iconId;
-      if (changed) {
-        await ctx.db.patch(existingPlayer._id, {
-          ...directoryValues,
-          sightings: existingPlayer.sightings + 1,
-        });
-      }
-    } else {
-      await ctx.db.insert("brawlPlayerDirectory", {
-        tag,
-        ...directoryValues,
-        sightings: 1,
-      });
-    }
+    return upsertProfileCore(ctx, now, utcDay(now), args);
+  },
+});
 
+export const recordProfilesBatch = internalMutation({
+  args: { players: v.array(profileSnapshot) },
+  returns: v.object({ createdSnapshots: v.number(), results: v.array(v.boolean()) }),
+  handler: async (ctx, args) => {
+    const now = Date.now();
     const day = utcDay(now);
-    const existingSnapshot = await ctx.db
-      .query("playerSnapshots")
-      .withIndex("by_tag_and_day", (q) => q.eq("tag", tag).eq("day", day))
-      .unique();
-    const snapshot = {
-      recordedAt: now,
-      name: args.name.trim(),
-      trophies: args.trophies,
-      highestTrophies: args.highestTrophies,
-      expLevel: args.expLevel,
-      victory3v3: args.victory3v3,
-      soloVictories: args.soloVictories,
-      duoVictories: args.duoVictories,
-      clubTag: args.clubTag ? cleanTag(args.clubTag) ?? undefined : undefined,
-      clubName: args.clubName,
-      iconId: args.iconId,
-      brawlerCount: args.brawlerCount,
-      power11Count: args.power11Count,
-      rankedCurrent: args.rankedCurrent,
-      rankedCurrentName: args.rankedCurrentName,
-      rankedSeasonBest: args.rankedSeasonBest,
-      rankedSeasonBestName: args.rankedSeasonBestName,
-      rankedBest: args.rankedBest,
-      rankedBestName: args.rankedBestName,
-    };
-    // The owned-brawler roster in the payload (~35 KB) is deliberately not
-    // stored. A copy per player per day was the largest table in the
-    // deployment and no page reads it: the profile page shows the live roster
-    // from the upstream profile. Daily history keeps the scalar counts.
-    if (existingSnapshot) {
-      if (!snapshotScalarsChanged(existingSnapshot, snapshot)) return { createdSnapshot: false };
-      await ctx.db.patch(existingSnapshot._id, snapshot);
-      return { createdSnapshot: false };
+    let createdSnapshots = 0;
+    const results: boolean[] = [];
+    for (const player of args.players) {
+      const outcome = await upsertProfileCore(ctx, now, day, player);
+      results.push(outcome.createdSnapshot);
+      if (outcome.createdSnapshot) createdSnapshots += 1;
     }
-    await ctx.db.insert("playerSnapshots", { tag, day, ...snapshot });
-    return { createdSnapshot: true };
+    return { createdSnapshots, results };
   },
 });
 
@@ -298,18 +323,29 @@ export const search = query({
 
     const possibleTag = cleanTag(raw) ?? undefined;
     const exactName = raw.toLocaleLowerCase();
-    const [tagMatch, exactMatches, fuzzyMatches] = await Promise.all([
-      possibleTag
-        ? ctx.db.query("brawlPlayerDirectory").withIndex("by_tag", (q) => q.eq("tag", possibleTag)).unique()
-        : null,
-      ctx.db
-        .query("brawlPlayerDirectory")
-        .withIndex("by_name_lower", (q) => q.eq("nameLower", exactName))
-        .take(limit),
-      raw.length >= 2
-        ? ctx.db.query("brawlPlayerDirectory").withSearchIndex("search_name", (q) => q.search("name", raw)).take(limit)
-        : [],
-    ]);
+    const tagMatch = possibleTag
+      ? await ctx.db.query("brawlPlayerDirectory").withIndex("by_tag", (q) => q.eq("tag", possibleTag)).unique()
+      : null;
+
+    if (raw.startsWith("#") && tagMatch) {
+      const { tag, name, clubTag, clubName, trophies, iconId, sightings, updatedAt } = tagMatch;
+      return {
+        possibleTag,
+        players: [{ tag, name, clubTag, clubName, trophies, iconId, sightings, updatedAt }],
+      };
+    }
+
+    const exactMatches = await ctx.db
+      .query("brawlPlayerDirectory")
+      .withIndex("by_name_lower", (q) => q.eq("nameLower", exactName))
+      .take(limit);
+    const fuzzyMatches =
+      exactMatches.length < limit && raw.length >= 2
+        ? await ctx.db
+            .query("brawlPlayerDirectory")
+            .withSearchIndex("search_name", (q) => q.search("name", raw))
+            .take(limit)
+        : [];
 
     const unique = new Map<string, NonNullable<typeof tagMatch>>();
     if (tagMatch) unique.set(tagMatch.tag, tagMatch);
@@ -458,16 +494,35 @@ export const analytics = query({
     const limit = Math.min(Math.max(Math.floor(args.limit ?? 50), 1), 100);
     // Caller-supplied time keeps the query deterministic for caching.
     const cutoff = Math.min(args.now ?? Date.now(), Date.now()) - 90 * 86_400_000;
-    const [page, recentProbe] = await Promise.all([
-      ctx.db.query("playerBattles").withIndex("by_player_and_battle_time", (q) =>
+    const page = await ctx.db
+      .query("playerBattles")
+      .withIndex("by_player_and_battle_time", (q) =>
         args.before ? q.eq("playerTag", tag).lt("battleTimestamp", args.before) : q.eq("playerTag", tag),
-      ).order("desc").take(limit + 1),
-      ctx.db.query("playerBattles").withIndex("by_player_and_battle_time", (q) =>
-        q.eq("playerTag", tag).gte("battleTimestamp", cutoff),
-      ).order("desc").take(1_001),
-    ]);
+      )
+      .order("desc")
+      .take(limit + 1);
     const hasMore = page.length > limit;
     const battles = page.slice(0, limit).map(battleView);
+    if (args.before !== undefined) {
+      return {
+        battles,
+        nextCursor: hasMore ? battles.at(-1)?.battleTimestamp : undefined,
+        hasMore,
+        capped: false,
+        summaries: [],
+        streaks: { current: 0, currentResult: "unknown" as const, longestWin: 0 },
+        activity: [],
+        modes: [],
+        brawlers: [],
+      };
+    }
+    const recentProbe = await ctx.db
+      .query("playerBattles")
+      .withIndex("by_player_and_battle_time", (q) =>
+        q.eq("playerTag", tag).gte("battleTimestamp", cutoff),
+      )
+      .order("desc")
+      .take(1_001);
     const recent = recentProbe.slice(0, 1_000).map(battleView);
     const currentResult = recent[0]?.result ?? "unknown";
     let current = 0;
@@ -517,8 +572,36 @@ export const directorySize = query({
   args: {},
   returns: v.object({ count: v.number(), capped: v.boolean() }),
   handler: async (ctx) => {
-    const rows = await ctx.db.query("brawlPlayerDirectory").take(10_001);
-    return { count: Math.min(rows.length, 10_000), capped: rows.length > 10_000 };
+    const rows = await ctx.db.query("brawlPlayerDirectory").take(1_001);
+    return { count: Math.min(rows.length, 1_000), capped: rows.length > 1_000 };
+  },
+});
+
+export const getPlayerCache = internalQuery({
+  args: { tag: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      profileJson: v.optional(v.string()),
+      profileFetchedAt: v.optional(v.number()),
+      battleLogJson: v.optional(v.string()),
+      battleLogFetchedAt: v.optional(v.number()),
+      updatedAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("brawlPlayerCache")
+      .withIndex("by_tag", (q) => q.eq("tag", args.tag))
+      .unique();
+    if (!existing) return null;
+    return {
+      profileJson: existing.profileJson,
+      profileFetchedAt: existing.profileFetchedAt,
+      battleLogJson: existing.battleLogJson,
+      battleLogFetchedAt: existing.battleLogFetchedAt,
+      updatedAt: existing.updatedAt,
+    };
   },
 });
 
@@ -539,6 +622,7 @@ export const claimPlayerCache = internalMutation({
     leaseMs: v.number(),
     budgetLimit: v.number(),
     upstreamEnabled: v.boolean(),
+    skipBattleLog: v.optional(v.boolean()),
   },
   returns: cacheClaim,
   handler: async (ctx, args) => {
@@ -560,7 +644,7 @@ export const claimPlayerCache = internalMutation({
     const profileInFlight = (existing?.profileLeaseUntil ?? 0) > now;
     const battleLogInFlight = (existing?.battleLogLeaseUntil ?? 0) > now;
     const wantsProfile = args.upstreamEnabled && !profileFresh && !profileInFlight;
-    const wantsBattleLog = args.upstreamEnabled && !battleLogFresh && !battleLogInFlight;
+    const wantsBattleLog = !args.skipBattleLog && args.upstreamEnabled && !battleLogFresh && !battleLogInFlight;
     const requested = Number(wantsProfile) + Number(wantsBattleLog);
 
     const bucketStartedAt = hourBucket(now);

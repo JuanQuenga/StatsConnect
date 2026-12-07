@@ -1,17 +1,19 @@
-import { useQuery } from "convex/react";
+import { Suspense, lazy } from "react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ChevronRight } from "lucide-react";
 import Link from "@/components/Link";
 import type { CardReport } from "@/lib/analytics";
 import { topTowerTroopsQuery } from "@/lib/convex";
 import type { MetaState } from "@/lib/metaReport";
-import { MetaMap } from "./MetaMap";
 import { useMetaCopy } from "./metaCopy";
+
+const MetaMap = lazy(() => import("./MetaMap").then((module) => ({ default: module.MetaMap })));
 import { BlockSkeleton, CardRow, DataNote, EmptyBlock, MoverColumns, rateTone, Sheet, TierRows, type CardIndex } from "./shared";
 import styles from "./meta.module.css";
 
 export function MetaCardsView({ state, byId, cardReport }: { state: MetaState; byId: CardIndex; cardReport: CardReport | undefined }) {
   const { copy, count, pct } = useMetaCopy();
-  const towers = useQuery(topTowerTroopsQuery, { mode: state.mode, windowDays: state.windowDays, limit: 12 });
+  const towers = useConvexOneShot(topTowerTroopsQuery, { mode: state.mode, windowDays: state.windowDays, limit: 12 }, { staleTime: 15 * 60_000 });
   const tierNote = cardReport ? (
     <DataNote warning={cardReport.truncated ? copy.truncated : undefined}>
       <p>{copy.tierNote(count(cardReport.minTierUses))}</p>
@@ -27,7 +29,9 @@ export function MetaCardsView({ state, byId, cardReport }: { state: MetaState; b
         note={tierNote}
       >
         {!cardReport ? <BlockSkeleton count={1} height={420} /> : cardReport.tiers.length >= 4 ? (
-          <MetaMap tiers={cardReport.tiers} byId={byId} />
+          <Suspense fallback={<BlockSkeleton count={1} height={420} />}>
+            <MetaMap tiers={cardReport.tiers} byId={byId} />
+          </Suspense>
         ) : <EmptyBlock title={copy.emptyCards} hint={copy.emptyHint} />}
       </Sheet>
 

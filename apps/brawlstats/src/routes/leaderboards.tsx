@@ -1,11 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
-import { routePath } from "@/lib/paths";
 import { brawlerBorderUrl, clubBadgeUrl, profileIconUrl } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
 import { trophies } from "@/lib/format";
@@ -30,6 +29,7 @@ export const Route = createFileRoute("/leaderboards")({
 function LeaderboardsPage() {
   const { t } = useI18n();
   const [region, setRegion] = useState("global");
+  const [tab, setTab] = useState("players");
   const [selectedBrawlerId, setSelectedBrawlerId] = useState<number | null>(null);
 
   const catalogQuery = useQuery(brawlData.brawlers());
@@ -37,10 +37,13 @@ function LeaderboardsPage() {
   const brawlerId = selectedBrawlerId ?? catalogQuery.data?.[0]?.id ?? null;
 
   const playersQuery = useQuery(brawlData.rankingPlayers(region, 50));
-  const clubsQuery = useQuery(brawlData.rankingClubs(region, 50));
+  const clubsQuery = useQuery({
+    ...brawlData.rankingClubs(region, 50),
+    enabled: tab === "clubs",
+  });
   const brawlerRankingsQuery = useQuery({
     ...brawlData.rankingBrawlers(region, brawlerId, 50),
-    enabled: Boolean(brawlerId),
+    enabled: tab === "brawlers" && Boolean(brawlerId),
   });
 
   const selectedBrawler = useMemo(
@@ -76,7 +79,7 @@ function LeaderboardsPage() {
         <PageStatus tone="error">{error instanceof Error ? error.message : t("leaderboard.loadFailed")}</PageStatus>
       ) : null}
 
-      <Tabs defaultValue="players">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="players">{t("common.players")} ({playersQuery.data?.length || 0})</TabsTrigger>
           <TabsTrigger value="clubs">{t("common.clubs")} ({clubsQuery.data?.length || 0})</TabsTrigger>
@@ -92,7 +95,8 @@ function LeaderboardsPage() {
               icon: profileIconUrl(player.icon?.id),
               title: player.name,
               subtitle: player.club?.name || t("common.noClub"),
-              href: `/players?tag=${encodeURIComponent(player.tag)}`,
+              to: "/players",
+              tag: player.tag,
               score: trophies(player.trophies),
             }))}
           />
@@ -107,7 +111,8 @@ function LeaderboardsPage() {
               icon: clubBadgeUrl(club.badgeId),
               title: club.name,
               subtitle: `${club.tag} · ${club.memberCount || 0}/30`,
-              href: `/clubs?tag=${encodeURIComponent(club.tag)}`,
+              to: "/clubs",
+              tag: club.tag,
               score: trophies(club.trophies),
             }))}
           />
@@ -139,7 +144,8 @@ function LeaderboardsPage() {
               icon: profileIconUrl(player.icon?.id),
               title: player.name,
               subtitle: player.tag,
-              href: `/players?tag=${encodeURIComponent(player.tag)}`,
+              to: "/players",
+              tag: player.tag,
               score: trophies(player.trophies),
             }))}
           />
@@ -159,7 +165,7 @@ function LeaderboardsPage() {
 function RankingTable({
   rows,
 }: {
-  rows: Array<{ key: string; rank: number; icon: string; title: string; subtitle: string; href: string; score: string }>;
+  rows: Array<{ key: string; rank: number; icon: string; title: string; subtitle: string; to: "/players" | "/clubs"; tag: string; score: string }>;
 }) {
   const { t } = useI18n();
   if (!rows.length) return <EmptyState title={t("leaderboard.empty")} />;
@@ -174,9 +180,9 @@ function RankingTable({
                 <img src={row.icon} alt="" className="size-8 object-contain" />
               </TableCell>
               <TableCell className="max-w-40 overflow-hidden sm:max-w-none">
-                <a href={routePath(row.href)} className="game-label block truncate after:absolute after:inset-0 hover:text-primary">
+                <Link to={row.to} search={{ tag: row.tag }} className="game-label block truncate after:absolute after:inset-0 hover:text-primary">
                   {row.title}
-                </a>
+                </Link>
                 <p className="truncate text-xs text-muted-foreground">{row.subtitle}</p>
               </TableCell>
               <TableCell className="game-stat px-3 text-right text-primary">{row.score}</TableCell>

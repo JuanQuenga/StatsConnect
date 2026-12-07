@@ -1,7 +1,8 @@
-const CACHE_NAME = "brawlstats-shell-v2";
+const CACHE_NAME = "brawlstats-shell-v3";
 const ROOT_GAME_HOST = self.location.hostname === "bs.statsconnect.app";
 const ASSET_BASE = ROOT_GAME_HOST ? "/bs/" : "./";
 const SHELL_URL = new URL("./", self.registration.scope).href;
+const IMMUTABLE_ASSET_RE = /^\/(?:bs\/)?assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?)$/;
 const APP_SHELL = [
   SHELL_URL,
   new URL("./manifest.webmanifest", self.registration.scope).href,
@@ -29,18 +30,36 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.includes("/api/")) return;
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
+  if (
+    event.request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.includes("/api/") ||
+    url.pathname.startsWith("/seo/") ||
+    url.pathname === "/application-shell-manifest.json"
+  ) {
+    return;
+  }
+
+  if (IMMUTABLE_ASSET_RE.test(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
         if (response.ok && response.type === "basic") {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          void cache.put(event.request, response.clone());
         }
         return response;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || (event.request.mode === "navigate" ? caches.match(SHELL_URL) : undefined))),
-  );
+      }),
+    );
+    return;
+  }
+
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(SHELL_URL)),
+    );
+  }
 });
 
 self.addEventListener("notificationclick", (event) => {

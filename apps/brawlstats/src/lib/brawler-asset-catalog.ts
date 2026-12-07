@@ -1,4 +1,4 @@
-import { appPath } from "./paths.ts";
+import { app3dAssetPath, appPath } from "./paths.ts";
 import {
   isStrictLocalAssetUrl,
   localViewerAsset,
@@ -291,7 +291,8 @@ async function fetchCatalogJson(url: string): Promise<unknown> {
   // returned by brawlerAssetCatalogUrl(). Avoid applying BASE_URL twice in a
   // unified build while keeping the public loader convenient for raw paths.
   const baseUrl = import.meta.env?.BASE_URL ?? "/";
-  const resolvedUrl = baseUrl !== "/" && url.startsWith(baseUrl) ? url : appPath(url);
+  const sameOriginUrl = baseUrl !== "/" && url.startsWith(baseUrl) ? url : appPath(url);
+  const resolvedUrl = app3dAssetPath(sameOriginUrl);
   const response = await fetch(resolvedUrl);
   if (!response.ok) throw new Error(`brawler asset catalog request failed: ${response.status}`);
   return await response.json() as unknown;

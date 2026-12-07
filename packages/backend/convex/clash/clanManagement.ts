@@ -148,7 +148,7 @@ function roleLabel(role: string): string {
 }
 
 export const prepareObservation = internalMutation({
-  args: { tag: v.string(), requestedAt: v.number() },
+  args: { tag: v.string(), requestedAt: v.number(), refreshWatch: v.optional(v.boolean()) },
   returns: v.object({ shouldObserve: v.boolean(), lastObservedAt: v.union(v.number(), v.null()) }),
   handler: async (ctx, args) => {
     const existing = await ctx.db
@@ -161,8 +161,13 @@ export const prepareObservation = internalMutation({
     }
 
     const leaseUntil = args.requestedAt + 15 * 60 * 1_000;
+    const refreshWatch = args.refreshWatch !== false;
     if (existing) {
-      await ctx.db.patch("clashTrackedClans", existing._id, { nextObservationAt: leaseUntil, lastError: undefined });
+      await ctx.db.patch("clashTrackedClans", existing._id, {
+        nextObservationAt: leaseUntil,
+        lastError: undefined,
+        ...(refreshWatch ? { watchExpiresAt: args.requestedAt + SEVEN_DAYS } : {}),
+      });
       return { shouldObserve: true, lastObservedAt: existing.lastObservedAt ?? null };
     }
 
@@ -170,6 +175,7 @@ export const prepareObservation = internalMutation({
       tag: args.tag,
       trackingStartedAt: args.requestedAt,
       nextObservationAt: leaseUntil,
+      watchExpiresAt: args.requestedAt + SEVEN_DAYS,
       observationCount: 0,
       consecutiveFailures: 0
     });
@@ -185,8 +191,11 @@ export const dueTrackedClans = internalQuery({
     const rows = await ctx.db
       .query("clashTrackedClans")
       .withIndex("by_next_observation_at", (q) => q.lte("nextObservationAt", args.now))
-      .take(limit);
-    return rows.map((row) => ({ tag: row.tag }));
+      .take(Math.max(limit * 4, 12));
+    return rows
+      .filter((row) => (row.watchExpiresAt ?? row.trackingStartedAt + SEVEN_DAYS) > args.now)
+      .slice(0, limit)
+      .map((row) => ({ tag: row.tag }));
   }
 });
 
@@ -217,7 +226,8 @@ export const recordObservation = internalMutation({
       members: v.array(rosterMember)
     }),
     warWeeks: v.array(warWeek),
-    observedAt: v.number()
+    observedAt: v.number(),
+    refreshWatch: v.optional(v.boolean())
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -255,20 +265,6 @@ export const recordObservation = internalMutation({
       const inactiveSince = member.lastSeenAt !== undefined && args.observedAt - member.lastSeenAt >= SEVEN_DAYS
         ? member.lastSeenAt
         : undefined;
-
-      await ctx.db.insert("clashClanMemberSnapshots", {
-        clanTag,
-        observedAt: args.observedAt,
-        memberTag: member.tag,
-        name: member.name,
-        role: member.role,
-        trophies: member.trophies,
-        trophyChange: previous ? trophyChange : undefined,
-        donations: member.donations,
-        donationChange: previous ? donationChange : undefined,
-        donationsReceived: member.donationsReceived,
-        lastSeenAt: member.lastSeenAt
-      });
 
       if (!previous) {
         await ctx.db.insert("clashClanActiveMembers", {
@@ -358,6 +354,7 @@ export const recordObservation = internalMutation({
             q.eq("clanTag", clanTag).eq("weekKey", week.weekKey).eq("memberTag", member.tag)
           )
           .unique();
+        if (existing?.completed) continue;
         const missedDecks = week.completed ? Math.max(0, 16 - member.decksUsed) : undefined;
         const values = {
           memberName: member.name,
@@ -392,6 +389,7 @@ export const recordObservation = internalMutation({
         name: args.clan.name,
         lastObservedAt: args.observedAt,
         nextObservationAt: args.observedAt + SIX_HOURS,
+        ...(args.refreshWatch !== false ? { watchExpiresAt: args.observedAt + SEVEN_DAYS } : {}),
         observationCount: tracked.observationCount + 1,
         consecutiveFailures: 0,
         lastError: undefined
@@ -569,17 +567,41 @@ export const pruneSnapshots = internalMutation({
   returns: v.object({ deleted: v.number(), hasMore: v.boolean() }),
   handler: async (ctx, args) => {
     const cutoff = args.now - RETENTION_MS;
-    const batches = await Promise.all([
+    const [rosters, legacyMemberSnapshots, events, warWeeks, expiredClans] = await Promise.all([
       ctx.db.query("clashClanRosterSnapshots").withIndex("by_observed_at", (q) => q.lt("observedAt", cutoff)).take(100),
       ctx.db.query("clashClanMemberSnapshots").withIndex("by_observed_at", (q) => q.lt("observedAt", cutoff)).take(300),
       ctx.db.query("clashClanManagementEvents").withIndex("by_observed_at", (q) => q.lt("observedAt", cutoff)).take(100),
-      ctx.db.query("clashClanWarMemberWeeks").withIndex("by_last_observed_at", (q) => q.lt("lastObservedAt", cutoff)).take(300)
+      ctx.db.query("clashClanWarMemberWeeks").withIndex("by_last_observed_at", (q) => q.lt("lastObservedAt", cutoff)).take(300),
+      ctx.db
+        .query("clashTrackedClans")
+        .withIndex("by_watch_expires_at", (q) => q.gte("watchExpiresAt", 0).lt("watchExpiresAt", args.now))
+        .take(25),
     ]);
-    const rows = batches.flat();
-    for (const row of rows) await ctx.db.delete(row._id);
+    let deleted = 0;
+    for (const row of [...rosters, ...legacyMemberSnapshots, ...events, ...warWeeks]) {
+      await ctx.db.delete(row._id);
+      deleted += 1;
+    }
+    for (const clan of expiredClans) {
+      const members = await ctx.db
+        .query("clashClanActiveMembers")
+        .withIndex("by_clan_tag_and_member_tag", (q) => q.eq("clanTag", clan.tag))
+        .take(MAX_MEMBERS + 1);
+      for (const member of members) {
+        await ctx.db.delete("clashClanActiveMembers", member._id);
+        deleted += 1;
+      }
+      await ctx.db.delete("clashTrackedClans", clan._id);
+      deleted += 1;
+    }
     return {
-      deleted: rows.length,
-      hasMore: batches[0].length === 100 || batches[1].length === 300 || batches[2].length === 100 || batches[3].length === 300
+      deleted,
+      hasMore:
+        rosters.length === 100 ||
+        legacyMemberSnapshots.length === 300 ||
+        events.length === 100 ||
+        warWeeks.length === 300 ||
+        expiredClans.length === 25
     };
   }
 });

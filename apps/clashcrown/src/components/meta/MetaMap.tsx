@@ -31,7 +31,7 @@ function assetUrl(path: string) {
 export function MetaMap({ tiers, byId }: { tiers: readonly TierRow[]; byId: CardIndex }) {
   const { copy, pct, count } = useMetaCopy();
   const router = useRouter();
-  const [style, setStyle] = useState<"art" | "dots">("art");
+  const [style, setStyle] = useState<"art" | "dots">("dots");
   const map = useMemo(() => buildMetaMap(tiers.map((row) => ({ ...row, name: cardFor(row.cardId, byId).name }))), [tiers, byId]);
   const [xMax, [yMin, yMax]] = [map.usageMax, map.winDomain];
   const threshold = map.usageThreshold;
@@ -45,10 +45,11 @@ export function MetaMap({ tiers, byId }: { tiers: readonly TierRow[]; byId: Card
     }
     const width = 26;
     const height = 31;
+    const cardImageSrc = cardFor(point.cardId, byId).image || assetUrl(vendoredCardImage(point.name));
     return (
       <g className={styles.mapArt} onClick={onClick}>
         <circle cx={props.cx} cy={props.cy} r={4} className={styles.mapDot} />
-        <image href={assetUrl(vendoredCardImage(point.name))} x={props.cx - width / 2} y={props.cy - height / 2} width={width} height={height} />
+        <image href={cardImageSrc} x={props.cx - width / 2} y={props.cy - height / 2} width={width} height={height} />
       </g>
     );
   }

@@ -14,20 +14,32 @@ export type AdSenseUnitProps = Readonly<{
   serveAds: boolean;
 }>;
 
+function ensureAdSenseScript(clientId: string): void {
+  if (typeof document === "undefined") return;
+  if (document.querySelector('script[data-statsconnect-adsense="1"]')) return;
+  const script = document.createElement("script");
+  script.async = true;
+  script.crossOrigin = "anonymous";
+  script.dataset.statsconnectAdsense = "1";
+  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${clientId}`;
+  document.head.append(script);
+}
+
 /** One manually placed production unit. Missing configuration leaves no empty space. */
 export function AdSenseUnit({ clientId, slotId, className, serveAds }: AdSenseUnitProps) {
   const requested = useRef(false);
   const configured = /^ca-pub-\d{16}$/.test(clientId ?? "") && /^\d+$/.test(slotId ?? "");
 
   useEffect(() => {
-    if (!configured || !serveAds || requested.current) return;
+    if (!configured || !serveAds || requested.current || !clientId) return;
     requested.current = true;
     try {
+      ensureAdSenseScript(clientId);
       (window.adsbygoogle ??= []).push({});
     } catch {
       // A blocked ad request must not interrupt the page.
     }
-  }, [configured, serveAds]);
+  }, [clientId, configured, serveAds]);
 
   if (!configured || !serveAds) return null;
 

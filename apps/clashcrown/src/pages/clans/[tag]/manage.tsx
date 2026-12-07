@@ -1,5 +1,6 @@
-import { useQuery as useAsyncQuery } from "@tanstack/react-query";
-import { useAction, useQuery } from "convex/react";
+import { useQuery as useAsyncQuery, useQueryClient } from "@tanstack/react-query";
+import { useAction } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { useParams } from "@tanstack/react-router";
 import Head from "@/components/Head";
 import { ClanManagementDashboard } from "@/components/clans/ClanManagementDashboard";
@@ -22,14 +23,19 @@ export default function ClanManagePage() {
 }
 
 function LiveClanManagement({ tag }: { tag: string }) {
+  const queryClient = useQueryClient();
   const observe = useAction(observeClanManagementAction);
   const observation = useAsyncQuery({
     queryKey: ["clan-management-observation", tag],
-    queryFn: () => observe({ tag }),
+    queryFn: async () => {
+      const result = await observe({ tag });
+      await queryClient.invalidateQueries({ queryKey: ["convex-oneshot"] });
+      return result;
+    },
     retry: false,
     staleTime: 5 * 60 * 1_000
   });
-  const dashboard = useQuery(clanManagementDashboardQuery, { tag });
+  const dashboard = useConvexOneShot(clanManagementDashboardQuery, { tag }, { staleTime: 30_000 });
 
   if (dashboard === undefined && observation.isPending) {
     return <Layout><LoadingState label="clan management baseline" /></Layout>;

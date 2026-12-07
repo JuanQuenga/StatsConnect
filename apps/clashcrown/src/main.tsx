@@ -92,14 +92,6 @@ export function mountApplication(rootElement: HTMLElement): MountedStatsConnectA
         componentStack: errorInfo.componentStack,
       });
     },
-    onRecoverableError: (error, errorInfo) => {
-      reportClientError({
-        app: APP_NAME,
-        error,
-        source: "recoverable",
-        componentStack: errorInfo.componentStack,
-      });
-    },
   });
 
   root.render(

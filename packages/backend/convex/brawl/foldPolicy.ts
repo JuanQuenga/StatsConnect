@@ -133,7 +133,10 @@ export function foldBattle(maps: FoldMaps, input: FoldInput): void {
     foldDelta(
       maps.teamDeltas,
       `${mapId}|${team.bucket}|${teamHash(team.brawlerIds)}`,
-      newTeamDelta(team.won, team.brawlerIds),
+      {
+        ...newTeamDelta(team.won, team.brawlerIds),
+        ...(decided ? { lastBattleAt: observedAt! } : {}),
+      },
     );
   }
 
@@ -150,7 +153,7 @@ export function foldBattle(maps: FoldMaps, input: FoldInput): void {
           if (decided) {
             foldDelta(
               maps.dailyMatchupDeltas,
-              `${mapId}|${person.bucket}|${person.brawlerId}|${opponentBrawlerId}|${trendDay}`,
+              `${0}|${person.bucket}|${person.brawlerId}|${opponentBrawlerId}|${trendDay}`,
               newDelta(team.won, false, observedAt!),
             );
           }

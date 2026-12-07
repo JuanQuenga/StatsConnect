@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "../../_generated/server";
+import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
 import { gameIdValidator } from "../schema";
+import { touchTarget, watchTargetKey } from "../watchTargetModel";
 
 const resourceValidator = v.union(v.literal("summary"), v.literal("stats"));
 const writableResourceValidator = v.literal("summary");
@@ -100,6 +101,7 @@ export const put = internalMutation({
     fetchedAt: v.number(),
     expiresAt: v.number(),
     staleUntil: v.number(),
+    touchActivity: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -126,46 +128,61 @@ export const put = internalMutation({
       else await ctx.db.insert("profileCache", value);
       for (const duplicate of existing.slice(1)) await ctx.db.delete(duplicate._id);
     }
+    if (args.touchActivity) {
+      await touchTarget(ctx, watchTargetKey(args.game, "player", args.playerTag), {
+        now: args.fetchedAt,
+        notBefore: args.expiresAt,
+        preserveEarlier: false,
+      });
+    }
     return null;
   },
 });
+
+export async function pruneExpiredProfileCache(
+  ctx: MutationCtx,
+  now: number,
+  limit: number,
+): Promise<number> {
+  const clamped = Math.max(0, Math.min(Math.floor(limit), MAX_PRUNE_ROWS));
+  if (clamped === 0) return 0;
+
+  const expired = await ctx.db
+    .query("profileCache")
+    .withIndex("by_stale_until", (query) => query.lte("staleUntil", now))
+    .order("asc")
+    .take(MAX_PRUNE_SCAN);
+  let deleted = 0;
+
+  for (const row of expired) {
+    // Statistics were previously cached for Hub dashboards. They no longer
+    // have a reader, so expired legacy rows can be removed even when their
+    // profile remains connected.
+    if (row.resource === "stats") {
+      await ctx.db.delete(row._id);
+      deleted += 1;
+      if (deleted === clamped) break;
+      continue;
+    }
+    const connected = await ctx.db
+      .query("savedProfiles")
+      .withIndex("by_game_and_player_tag", (query) =>
+        query.eq("game", row.game).eq("playerTag", row.playerTag))
+      .take(1);
+    if (connected.length > 0) continue;
+
+    await ctx.db.delete(row._id);
+    deleted += 1;
+    if (deleted === clamped) break;
+  }
+
+  return deleted;
+}
 
 export const pruneExpired = internalMutation({
   args: { now: v.number(), limit: v.number() },
   returns: v.number(),
   handler: async (ctx, args) => {
-    const limit = Math.max(0, Math.min(Math.floor(args.limit), MAX_PRUNE_ROWS));
-    if (limit === 0) return 0;
-
-    const expired = await ctx.db
-      .query("profileCache")
-      .withIndex("by_stale_until", (query) => query.lte("staleUntil", args.now))
-      .order("asc")
-      .take(MAX_PRUNE_SCAN);
-    let deleted = 0;
-
-    for (const row of expired) {
-      // Statistics were previously cached for Hub dashboards. They no longer
-      // have a reader, so expired legacy rows can be removed even when their
-      // profile remains connected.
-      if (row.resource === "stats") {
-        await ctx.db.delete(row._id);
-        deleted += 1;
-        if (deleted === limit) break;
-        continue;
-      }
-      const connected = await ctx.db
-        .query("savedProfiles")
-        .withIndex("by_game_and_player_tag", (query) =>
-          query.eq("game", row.game).eq("playerTag", row.playerTag))
-        .take(1);
-      if (connected.length > 0) continue;
-
-      await ctx.db.delete(row._id);
-      deleted += 1;
-      if (deleted === limit) break;
-    }
-
-    return deleted;
+    return pruneExpiredProfileCache(ctx, args.now, args.limit);
   },
 });

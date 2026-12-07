@@ -114,8 +114,10 @@ export const brawlTables = {
     wins: v.number(),
     losses: v.number(),
     picks: v.number(),
+    lastSeenAt: v.optional(v.number()),
   })
     .index("by_map_bucket_hash", ["mapId", "trophyBucket", "teamHash"])
+    .index("by_map_bucket_picks", ["mapId", "trophyBucket", "picks"])
     .index("by_trophy_bucket", ["trophyBucket"]),
   mapBrawlerMatchups: defineTable({
     mapId: v.number(),
@@ -308,11 +310,7 @@ export const brawlTables = {
     trophies: v.number(),
     iconId: v.optional(v.number()),
     present: v.boolean(),
-  })
-    .index("by_dedupe_key", ["dedupeKey"])
-    .index("by_recorded_at", ["recordedAt"])
-    .index("by_club_tag_and_recorded_at", ["clubTag", "recordedAt"])
-    .index("by_player_tag_and_recorded_at", ["playerTag", "recordedAt"]),
+  }).index("by_recorded_at", ["recordedAt"]),
 
   brawlClubActivityEvents: defineTable({
     dedupeKey: v.string(),
@@ -327,11 +325,8 @@ export const brawlTables = {
     toTrophies: v.optional(v.number()),
     trophyDelta: v.optional(v.number()),
   })
-    .index("by_dedupe_key", ["dedupeKey"])
     .index("by_recorded_at", ["recordedAt"])
-    .index("by_club_tag_and_recorded_at", ["clubTag", "recordedAt"])
-    .index("by_player_tag_and_recorded_at", ["playerTag", "recordedAt"])
-    .index("by_type_and_recorded_at", ["type", "recordedAt"]),
+    .index("by_club_tag_and_recorded_at", ["clubTag", "recordedAt"]),
 
   /**
    * Single row: progress of the deferred battle fold. `cursor` is the creation
@@ -371,7 +366,6 @@ export const brawlTables = {
     leaseExpiresAt: v.optional(v.number()),
   })
     .index("by_tag", ["tag"])
-    .index("by_source", ["source"])
     .index("by_due", ["disabled", "nextDueAt"]),
 
   brawlPipelineRuns: defineTable({
@@ -450,4 +444,20 @@ export const brawlTables = {
     errorCode: v.optional(upstreamErrorCode),
     runId: v.optional(v.id("brawlPipelineRuns")),
   }).index("by_fetched_at", ["fetchedAt"]),
+
+  brawlPublicCache: defineTable({
+    key: v.string(),
+    payload: v.string(),
+    fetchedAt: v.number(),
+    expiresAt: v.number(),
+    staleUntil: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_stale_until", ["staleUntil"]),
+
+  brawlMetaSnapshots: defineTable({
+    key: v.string(),
+    payload: v.string(),
+    computedAt: v.number(),
+  }).index("by_key", ["key"]),
 };

@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { useRouter } from "@/lib/router";
 import { Clock, Search, X } from "lucide-react";
 import { FormEvent, KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import type { SiteSearchProps } from "@statsconnect/site-nav";
 import styles from "./ProfileSearch.module.css";
 import { normalizeTag } from "@/lib/clash/tag";
@@ -111,9 +111,10 @@ function DirectorySearch({ compact, onNavigate }: { compact: boolean; onNavigate
 
   // Clan names are searchable through the official API, so those queries go to
   // the clan search page rather than through the local directory.
-  const results = useQuery(
+  const results = useConvexOneShot(
     searchPlayersQuery,
-    kind === "players" && debounced.length >= MIN_QUERY_LENGTH ? { query: debounced, limit: 8 } : "skip"
+    kind === "players" && debounced.length >= MIN_QUERY_LENGTH ? { query: debounced, limit: 8 } : "skip",
+    { staleTime: 60_000 }
   );
 
   const rows = useMemo<Row[]>(() => {

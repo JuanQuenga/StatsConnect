@@ -1,6 +1,6 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { internalMutation, query, type MutationCtx } from "../_generated/server";
-import type { Id, TableNames } from "../_generated/dataModel";
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import {
   claimTarget,
   isRunActive,
@@ -11,9 +11,11 @@ import {
   settleTarget,
 } from "./pipelinePolicy";
 import {
+  adaptivePollDelayMs,
   boundedInteger,
   envEnabled,
   hourBucket,
+  telemetryBucket,
 } from "./controls";
 import {
   apiBudgetScope,
@@ -37,6 +39,7 @@ const leasedTarget = v.object({
   id: v.id("brawlCrawlTargets"),
   tag: v.string(),
   lastBattleTime: v.optional(v.string()),
+  lastProfileFetchedAt: v.optional(v.number()),
   leaseToken: v.string(),
   leaseExpiresAt: v.number(),
 });
@@ -47,12 +50,90 @@ const crawlOutcome = v.union(
     lastBattleTime: v.optional(v.string()),
     battles: v.number(),
     profileSnapshotCreated: v.boolean(),
+    profileFetched: v.optional(v.boolean()),
   }),
   v.object({
     type: v.literal("failure"),
     note: v.optional(v.string()),
   }),
 );
+
+const telemetryEventFields = {
+  operation: v.string(),
+  consumer: upstreamConsumer,
+  outcome: upstreamOutcome,
+  status: v.optional(v.number()),
+  fetchedAt: v.optional(v.number()),
+  runId: v.optional(v.id("brawlPipelineRuns")),
+  source: v.optional(upstreamSource),
+  durationMs: v.optional(v.number()),
+  errorCode: v.optional(upstreamErrorCode),
+};
+const telemetryEventObject = v.object(telemetryEventFields);
+
+async function applyTelemetryBuckets(
+  ctx: MutationCtx,
+  events: Array<Infer<typeof telemetryEventObject>>,
+  now: number,
+): Promise<void> {
+  if (events.length === 0) return;
+  const buckets = new Map<
+    string,
+    {
+      key: string;
+      scope: "crawl" | "public";
+      endpoint: string;
+      bucketStartedAt: number;
+      calls: number;
+      failures: number;
+      rateLimited: number;
+      serverErrors: number;
+    }
+  >();
+
+  for (const event of events) {
+    const bucketStartedAt = telemetryBucket(event.fetchedAt ?? now);
+    const scope = event.consumer === "crawler" ? "crawl" : "public";
+    const key = `${scope}:${event.operation}:${bucketStartedAt}`;
+    const bucket = buckets.get(key) ?? {
+      key,
+      scope,
+      endpoint: event.operation,
+      bucketStartedAt,
+      calls: 0,
+      failures: 0,
+      rateLimited: 0,
+      serverErrors: 0,
+    };
+    bucket.calls += 1;
+    if (event.outcome !== "success") bucket.failures += 1;
+    if (event.status === 429 || event.errorCode === "rate_limited") bucket.rateLimited += 1;
+    if ((event.status ?? 0) >= 500) bucket.serverErrors += 1;
+    buckets.set(key, bucket);
+  }
+
+  const aggregated = [...buckets.values()];
+  const existingRows = await Promise.all(
+    aggregated.map((entry) =>
+      ctx.db.query("brawlApiTelemetryBuckets").withIndex("by_key", (q) => q.eq("key", entry.key)).unique(),
+    ),
+  );
+  await Promise.all(
+    aggregated.map((entry, idx) => {
+      const existing = existingRows[idx];
+      if (existing) {
+        return ctx.db.patch(existing._id, {
+          calls: existing.calls + entry.calls,
+          failures: existing.failures + entry.failures,
+          rateLimited: existing.rateLimited + entry.rateLimited,
+          serverErrors: existing.serverErrors + entry.serverErrors,
+          updatedAt: now,
+        });
+      }
+      return ctx.db.insert("brawlApiTelemetryBuckets", { ...entry, updatedAt: now });
+    }),
+  );
+}
 
 const targetOutcomeResult = v.union(
   v.object({
@@ -150,34 +231,19 @@ export const releaseApiBudget = internalMutation({
 });
 
 export const recordUpstreamFetch = internalMutation({
-  args: {
-    operation: v.string(),
-    consumer: upstreamConsumer,
-    outcome: upstreamOutcome,
-    status: v.optional(v.number()),
-    runId: v.optional(v.id("brawlPipelineRuns")),
-    source: v.optional(upstreamSource),
-    durationMs: v.optional(v.number()),
-    errorCode: v.optional(upstreamErrorCode),
-  },
+  args: telemetryEventFields,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const now = Date.now();
-    const ok = args.outcome === "success";
-    await ctx.db.insert("brawlApiFetchLogs", {
-      endpoint: args.operation,
-      operation: args.operation,
-      consumer: args.consumer,
-      outcome: args.outcome,
-      status: args.status ?? 0,
-      ok,
-      fetchedAt: now,
-      runId: args.runId,
-      source: args.source,
-      durationMs: args.durationMs,
-      errorCode: args.errorCode,
-    });
-    await incrementCounter(ctx, ok ? "upstream_fetches_succeeded" : "upstream_fetches_failed", 1, now);
+    await applyTelemetryBuckets(ctx, [args], Date.now());
+    return null;
+  },
+});
+
+export const recordTelemetryBatch = internalMutation({
+  args: { events: v.array(telemetryEventObject) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await applyTelemetryBuckets(ctx, args.events, Date.now());
     return null;
   },
 });
@@ -325,6 +391,7 @@ export const claimCrawlBatch = internalMutation({
         id: row._id,
         tag: row.tag,
         lastBattleTime: row.lastBattleTime,
+        lastProfileFetchedAt: row.lastProfileFetchedAt,
         leaseToken,
         leaseExpiresAt,
       });
@@ -338,6 +405,78 @@ export const claimCrawlBatch = internalMutation({
     return { status: "claimed" as const, targets };
   },
 });
+
+async function applyTargetSettlement(
+  ctx: MutationCtx,
+  params: {
+    runId: Id<"brawlPipelineRuns">;
+    target: Doc<"brawlCrawlTargets">;
+    leaseToken: string;
+    revisitMs: number;
+    outcome: Infer<typeof crawlOutcome>;
+    now: number;
+  },
+) {
+  const { runId, target, leaseToken, revisitMs, outcome, now } = params;
+  const settlement = settleTarget(
+    {
+      nextDueAt: target.nextDueAt,
+      lastFetchedAt: target.lastFetchedAt,
+      lastBattleTime: target.lastBattleTime,
+      consecutiveFailures: target.consecutiveFailures,
+      lease: {
+        runId: target.leaseRunId,
+        token: target.leaseToken,
+        claimedAt: target.leaseClaimedAt,
+        expiresAt: target.leaseExpiresAt,
+      },
+    },
+    {
+      runId,
+      token: leaseToken,
+      now,
+      revisitMs,
+      outcome,
+    },
+  );
+
+  if (settlement.status === "stale_lease") {
+    return { status: "stale_lease" as const };
+  }
+
+  const emptyPolls =
+    outcome.type === "success"
+      ? outcome.battles === 0
+        ? (target.consecutiveEmptyPolls ?? 0) + 1
+        : 0
+      : (target.consecutiveEmptyPolls ?? 0);
+  const nextDueAt =
+    outcome.type === "success"
+      ? now + adaptivePollDelayMs(revisitMs, emptyPolls, target.priority)
+      : settlement.target.nextDueAt;
+
+  await ctx.db.patch(target._id, {
+    nextDueAt,
+    lastFetchedAt: settlement.target.lastFetchedAt,
+    lastBattleTime: settlement.target.lastBattleTime,
+    consecutiveFailures: settlement.target.consecutiveFailures,
+    consecutiveEmptyPolls: emptyPolls,
+    ...(outcome.type === "success" && outcome.profileFetched
+      ? { lastProfileFetchedAt: now }
+      : {}),
+    leaseRunId: undefined,
+    leaseToken: undefined,
+    leaseClaimedAt: undefined,
+    leaseExpiresAt: undefined,
+  });
+
+  return {
+    status: "accepted" as const,
+    nextDueAt,
+    consecutiveFailures: settlement.target.consecutiveFailures,
+    backoffMs: settlement.backoffMs,
+  };
+}
 
 export const recordCrawlOutcome = internalMutation({
   args: {
@@ -354,29 +493,16 @@ export const recordCrawlOutcome = internalMutation({
     if (!target) return { status: "stale_lease" as const };
 
     const now = Date.now();
-    const settlement = settleTarget(
-      {
-        nextDueAt: target.nextDueAt,
-        lastFetchedAt: target.lastFetchedAt,
-        lastBattleTime: target.lastBattleTime,
-        consecutiveFailures: target.consecutiveFailures,
-        lease: {
-          runId: target.leaseRunId,
-          token: target.leaseToken,
-          claimedAt: target.leaseClaimedAt,
-          expiresAt: target.leaseExpiresAt,
-        },
-      },
-      {
-        runId: args.runId,
-        token: args.leaseToken,
-        now,
-        revisitMs: args.revisitMs,
-        outcome: args.outcome,
-      },
-    );
+    const settled = await applyTargetSettlement(ctx, {
+      runId: args.runId,
+      target,
+      leaseToken: args.leaseToken,
+      revisitMs: args.revisitMs,
+      outcome: args.outcome,
+      now,
+    });
 
-    if (settlement.status === "stale_lease") {
+    if (settled.status === "stale_lease") {
       await ctx.db.patch(args.runId, {
         staleCompletions: (run?.staleCompletions ?? 0) + 1,
         updatedAt: now,
@@ -384,17 +510,6 @@ export const recordCrawlOutcome = internalMutation({
       await incrementCounter(ctx, "stale_lease_completions", 1, now);
       return { status: "stale_lease" as const };
     }
-
-    await ctx.db.patch(args.targetId, {
-      nextDueAt: settlement.target.nextDueAt,
-      lastFetchedAt: settlement.target.lastFetchedAt,
-      lastBattleTime: settlement.target.lastBattleTime,
-      consecutiveFailures: settlement.target.consecutiveFailures,
-      leaseRunId: undefined,
-      leaseToken: undefined,
-      leaseClaimedAt: undefined,
-      leaseExpiresAt: undefined,
-    });
 
     if (args.outcome.type === "success") {
       await ctx.db.patch(args.runId, {
@@ -419,12 +534,86 @@ export const recordCrawlOutcome = internalMutation({
       await incrementCounter(ctx, "api_failures", 1, now);
     }
 
-    return {
-      status: "accepted" as const,
-      nextDueAt: settlement.target.nextDueAt,
-      consecutiveFailures: settlement.target.consecutiveFailures,
-      backoffMs: settlement.backoffMs,
-    };
+    return settled;
+  },
+});
+
+export const settleCrawlBatch = internalMutation({
+  args: {
+    runId: v.id("brawlPipelineRuns"),
+    outcomes: v.array(
+      v.object({
+        targetId: v.id("brawlCrawlTargets"),
+        leaseToken: v.string(),
+        revisitMs: v.number(),
+        outcome: crawlOutcome,
+      }),
+    ),
+  },
+  returns: v.object({
+    status: v.union(v.literal("settled"), v.literal("run_inactive")),
+    accepted: v.number(),
+    stale: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId);
+    if (!isRunActive(run)) return { status: "run_inactive" as const, accepted: 0, stale: 0 };
+
+    const now = Date.now();
+    const targets = await Promise.all(args.outcomes.map((item) => ctx.db.get(item.targetId)));
+    let accepted = 0;
+    let stale = 0;
+    let fetched = 0;
+    let battles = 0;
+    let snapshots = 0;
+    let failures = 0;
+    let lastNote: string | undefined;
+
+    for (let idx = 0; idx < args.outcomes.length; idx += 1) {
+      const item = args.outcomes[idx];
+      const target = targets[idx];
+      if (!target) {
+        stale += 1;
+        continue;
+      }
+      const settled = await applyTargetSettlement(ctx, {
+        runId: args.runId,
+        target,
+        leaseToken: item.leaseToken,
+        revisitMs: item.revisitMs,
+        outcome: item.outcome,
+        now,
+      });
+      if (settled.status === "stale_lease") {
+        stale += 1;
+        continue;
+      }
+      accepted += 1;
+      if (item.outcome.type === "success") {
+        fetched += 1;
+        battles += item.outcome.battles;
+        if (item.outcome.profileSnapshotCreated) snapshots += 1;
+      } else {
+        failures += 1;
+        if (item.outcome.note) lastNote = item.outcome.note;
+      }
+    }
+
+    await ctx.db.patch(args.runId, {
+      fetched: (run?.fetched ?? 0) + fetched,
+      battles: (run?.battles ?? 0) + battles,
+      failures: (run?.failures ?? 0) + failures,
+      staleCompletions: (run?.staleCompletions ?? 0) + stale,
+      note: lastNote ?? run?.note,
+      updatedAt: now,
+    });
+    await incrementCounter(ctx, "player_logs_fetched", fetched, now);
+    await incrementCounter(ctx, "battles_ingested", battles, now);
+    await incrementCounter(ctx, "profile_snapshots", snapshots, now);
+    await incrementCounter(ctx, "api_failures", failures, now);
+    await incrementCounter(ctx, "stale_lease_completions", stale, now);
+
+    return { status: "settled" as const, accepted, stale };
   },
 });
 
@@ -478,6 +667,7 @@ const retentionCategory = v.union(
   v.literal("clubActivityEvents"),
   v.literal("playerCache"),
   v.literal("playerDirectory"),
+  v.literal("publicCache"),
   v.literal("apiBudgets"),
   v.literal("apiTelemetry"),
 );
@@ -559,6 +749,11 @@ async function expiredRows(
       return ctx.db
         .query("brawlPlayerDirectory")
         .withIndex("by_updated_at", (q) => q.lt("updatedAt", cutoffs.playerDirectoryCutoff))
+        .take(limit);
+    case "publicCache":
+      return ctx.db
+        .query("brawlPublicCache")
+        .withIndex("by_stale_until", (q) => q.lt("staleUntil", now))
         .take(limit);
     case "apiBudgets":
       return ctx.db
@@ -651,49 +846,49 @@ export const pipelineStatus = query({
     const windowStartedAt = hourBucket(now);
     const crawlBudgetKey = `crawl:${windowStartedAt}`;
     const publicBudgetKey = `public:${windowStartedAt}`;
-    const [counters, targetProbe, dueProbe, battleProbe, fetchProbe, crawlBudget, publicBudget, recentRuns] = await Promise.all([
+    const [counters, targetProbe, dueProbe, battleProbe, telemetryProbe, crawlBudget, publicBudget, recentRuns] = await Promise.all([
       ctx.db.query("brawlPipelineCounters").take(50),
-      ctx.db.query("brawlCrawlTargets").take(1_001),
+      ctx.db.query("brawlCrawlTargets").take(251),
       ctx.db
         .query("brawlCrawlTargets")
         .withIndex("by_due", (q) => q.eq("disabled", false).lte("nextDueAt", now))
-        .take(1_001),
+        .take(251),
       ctx.db
         .query("brawlSeenBattles")
         .withIndex("by_creation_time", (q) => q.gte("_creationTime", now - 24 * 60 * 60 * 1_000))
-        .take(1_001),
+        .take(251),
       ctx.db
-        .query("brawlApiFetchLogs")
-        .withIndex("by_fetched_at", (q) => q.gte("fetchedAt", now - 60 * 60 * 1_000))
-        .take(1_001),
+        .query("brawlApiTelemetryBuckets")
+        .withIndex("by_bucket_started_at", (q) => q.gte("bucketStartedAt", now - 60 * 60 * 1_000))
+        .take(201),
       ctx.db.query("brawlApiBudgets").withIndex("by_key", (q) => q.eq("key", crawlBudgetKey)).unique(),
       ctx.db.query("brawlApiBudgets").withIndex("by_key", (q) => q.eq("key", publicBudgetKey)).unique(),
       ctx.db.query("brawlPipelineRuns").withIndex("by_started_at").order("desc").take(20),
     ]);
 
-    const recentFetches = fetchProbe.slice(0, 1_000);
+    const recentTelemetry = telemetryProbe.slice(0, 200);
 
     return {
       now,
       counters: counters.map(({ name, value, updatedAt }) => ({ name, value, updatedAt })),
       targets: {
-        total: Math.min(targetProbe.length, 1_000),
-        due: Math.min(dueProbe.length, 1_000),
-        expiring: targetProbe.slice(0, 1_000).filter((row) =>
+        total: Math.min(targetProbe.length, 250),
+        due: Math.min(dueProbe.length, 250),
+        expiring: targetProbe.slice(0, 250).filter((row) =>
           !row.disabled && row.expiresAt !== undefined && row.expiresAt <= now + 24 * 60 * 60 * 1_000
         ).length,
-        capped: targetProbe.length > 1_000 || dueProbe.length > 1_000,
+        capped: targetProbe.length > 250 || dueProbe.length > 250,
       },
       battlesLast24Hours: {
-        count: Math.min(battleProbe.length, 1_000),
-        capped: battleProbe.length > 1_000,
+        count: Math.min(battleProbe.length, 250),
+        capped: battleProbe.length > 250,
       },
       apiCallsLastHour: {
-        total: Math.min(fetchProbe.length, 1_000),
-        failures: recentFetches.filter((row) => !row.ok).length,
-        rateLimited: recentFetches.filter((row) => row.status === 429 || row.errorCode === "rate_limited").length,
-        serverErrors: recentFetches.filter((row) => row.status >= 500).length,
-        capped: fetchProbe.length > 1_000,
+        total: recentTelemetry.reduce((sum, row) => sum + row.calls, 0),
+        failures: recentTelemetry.reduce((sum, row) => sum + row.failures, 0),
+        rateLimited: recentTelemetry.reduce((sum, row) => sum + row.rateLimited, 0),
+        serverErrors: recentTelemetry.reduce((sum, row) => sum + row.serverErrors, 0),
+        capped: telemetryProbe.length > 200,
         windowStartedAt,
       },
       controls: {

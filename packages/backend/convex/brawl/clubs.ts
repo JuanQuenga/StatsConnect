@@ -122,20 +122,24 @@ export const recordClub = internalMutation({
     if (snapshot) await ctx.db.patch(snapshot._id, snapshotValue);
     else await ctx.db.insert("brawlClubSnapshots", snapshotValue);
 
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
     const activeStates = await ctx.db
       .query("brawlClubMemberStates")
       .withIndex("by_club_tag_and_active", (q) => q.eq("clubTag", clubTag).eq("active", true))
       .take(31);
+    const activeByTag = new Map(activeStates.map((state) => [state.playerTag, state]));
     const observedTags = new Set(members.map((member) => member.tag));
     let eventCount = 0;
 
     for (const member of members) {
-      const state = await ctx.db
-        .query("brawlClubMemberStates")
-        .withIndex("by_club_tag_and_player_tag", (q) =>
-          q.eq("clubTag", clubTag).eq("playerTag", member.tag),
-        )
-        .unique();
+      const state =
+        activeByTag.get(member.tag) ??
+        (await ctx.db
+          .query("brawlClubMemberStates")
+          .withIndex("by_club_tag_and_player_tag", (q) =>
+            q.eq("clubTag", clubTag).eq("playerTag", member.tag),
+          )
+          .unique());
       const rejoined = state !== null && !state.active;
       const joined = state === null || rejoined;
       const roleChanged = state !== null && state.active && state.role !== member.role;
@@ -143,16 +147,22 @@ export const recordClub = internalMutation({
       const changed = joined || roleChanged || trophyDelta !== 0 || state?.name !== member.name;
 
       if (state) {
-        await ctx.db.patch(state._id, {
-          name: member.name,
-          role: member.role,
-          trophies: member.trophies,
-          iconId: member.iconId,
-          active: true,
-          lastSeenAt: observedAt,
-          joinedAt: rejoined ? observedAt : state.joinedAt,
-          leftAt: undefined,
-        });
+        const unchangedRecent =
+          !changed &&
+          state.iconId === member.iconId &&
+          observedAt - state.lastSeenAt < ONE_DAY_MS;
+        if (!unchangedRecent) {
+          await ctx.db.patch(state._id, {
+            name: member.name,
+            role: member.role,
+            trophies: member.trophies,
+            iconId: member.iconId,
+            active: true,
+            lastSeenAt: observedAt,
+            joinedAt: rejoined ? observedAt : state.joinedAt,
+            leftAt: undefined,
+          });
+        }
       } else {
         await ctx.db.insert("brawlClubMemberStates", {
           clubTag,
@@ -170,18 +180,6 @@ export const recordClub = internalMutation({
 
       if (changed) {
         const transitionKey = `${clubTag}:${member.tag}:${state?.lastSeenAt ?? "initial"}:${observedAt}`;
-        await ctx.db.insert("brawlClubMemberSnapshots", {
-          dedupeKey: transitionKey,
-          clubTag,
-          playerTag: member.tag,
-          recordedAt: observedAt,
-          name: member.name,
-          role: member.role,
-          trophies: member.trophies,
-          iconId: member.iconId,
-          present: true,
-        });
-
         if (joined && !isBaseline) {
           await ctx.db.insert("brawlClubActivityEvents", {
             dedupeKey: `${transitionKey}:join`,
@@ -229,17 +227,6 @@ export const recordClub = internalMutation({
       if (observedTags.has(state.playerTag)) continue;
       const transitionKey = `${clubTag}:${state.playerTag}:${state.lastSeenAt}:${observedAt}`;
       await ctx.db.patch(state._id, { active: false, leftAt: observedAt });
-      await ctx.db.insert("brawlClubMemberSnapshots", {
-        dedupeKey: transitionKey,
-        clubTag,
-        playerTag: state.playerTag,
-        recordedAt: observedAt,
-        name: state.name,
-        role: state.role,
-        trophies: state.trophies,
-        iconId: state.iconId,
-        present: false,
-      });
       if (!isBaseline) {
         await ctx.db.insert("brawlClubActivityEvents", {
           dedupeKey: `${transitionKey}:leave`,

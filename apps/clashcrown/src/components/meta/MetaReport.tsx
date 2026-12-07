@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdSenseUnit } from "@statsconnect/monetization";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { ArenaRouteHero } from "@/components/portfolio/ArenaRouteHero";
 import { cardReportQuery } from "@/lib/analytics";
 import { discoverDecksQuery } from "@/lib/deckDiscovery";
@@ -37,8 +37,8 @@ export function MetaReport() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const cardReport = useQuery(cardReportQuery, { mode: state.mode, windowDays: state.windowDays });
-  const board = useQuery(discoverDecksQuery, { mode: state.mode, windowDays: state.windowDays, sort: "rating", limit: 100 });
+  const cardReport = useConvexOneShot(cardReportQuery, { mode: state.mode, windowDays: state.windowDays }, { staleTime: 15 * 60_000 });
+  const board = useConvexOneShot(discoverDecksQuery, { mode: state.mode, windowDays: state.windowDays, sort: "rating", limit: 100 }, { staleTime: 15 * 60_000 });
 
   const change = useCallback((patch: Partial<MetaState>, options?: { toContent?: boolean }) => {
     const next = nextMetaState(state, patch);

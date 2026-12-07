@@ -160,8 +160,7 @@ export const clashTables = {
     clanTag: v.optional(v.string()),
     clanName: v.optional(v.string())
   })
-    .index("by_snapshot_id_and_rank", ["snapshotId", "rank"])
-    .index("by_tag_and_observed_at", ["tag", "observedAt"]),
+    .index("by_snapshot_id_and_rank", ["snapshotId", "rank"]),
 
   clashApiFetchLogs: defineTable({
     endpoint: v.string(),
@@ -184,8 +183,7 @@ export const clashTables = {
     reserved: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_day_and_job", ["day", "job"])
-    .index("by_day", ["day"]),
+    .index("by_day_and_job", ["day", "job"]),
 
   // --- Battle-log collection pipeline -------------------------------------
   // The official API only exposes battles per player, so deck statistics have
@@ -214,7 +212,8 @@ export const clashTables = {
    */
   clashSeenBattles: defineTable({
     fingerprint: v.string(),
-    battleTime: v.number()
+    battleTime: v.number(),
+    fold: v.optional(v.string())
   })
     .index("by_fingerprint", ["fingerprint"])
     .index("by_battle_time", ["battleTime"]),
@@ -228,13 +227,11 @@ export const clashTables = {
     fingerprint: v.string(),
     battleTime: v.number(),
     result: v.union(v.literal("win"), v.literal("loss"), v.literal("draw")),
-    retentionAt: v.number()
+    retentionAt: v.optional(v.number())
   })
-    .index("by_tag_and_fingerprint", ["tag", "fingerprint"])
-    .index("by_tag_and_battle_time", ["tag", "battleTime"])
-    .index("by_retention_at", ["retentionAt"]),
+    .index("by_tag_and_battle_time", ["tag", "battleTime"]),
 
-  /** Per-day deck aggregates, incremented at ingest so nothing has to be rescanned. */
+  /** Per-day deck aggregates, incremented at ingest or deferred fold. */
   deckStats: defineTable({
     day: v.number(),
     mode: metaMode,
@@ -251,8 +248,7 @@ export const clashTables = {
     arenaNames: v.optional(v.array(v.string()))
   })
     .index("by_day_and_mode_and_deck", ["day", "mode", "deckHash"])
-    .index("by_day_and_mode", ["day", "mode"])
-    /** Lets the 1-day ranking read only decks with enough uses to rank. */
+    /** Lets the 1-day ranking and daily meta reads pull decks by uses descending. */
     .index("by_day_and_mode_and_uses", ["day", "mode", "uses"])
     .index("by_day", ["day"]),
 
@@ -269,10 +265,9 @@ export const clashTables = {
     wins: v.number()
   })
     // Every index stores a full copy of this table, the largest in Clash.
-    // Retention ranges over `day` through by_day_and_mode.
+    // Retention ranges over `day` through by_day_and_deck_hash.
     .index("by_day_and_deck_hash", ["day", "deckHash"])
-    .index("by_day_and_mode_and_deck_hash_and_opp_deck_hash", ["day", "mode", "deckHash", "oppDeckHash"])
-    .index("by_day_and_mode", ["day", "mode"]),
+    .index("by_day_and_mode_and_deck_hash_and_opp_deck_hash", ["day", "mode", "deckHash", "oppDeckHash"]),
 
   /** Per-day card aggregates. Small enough to sum directly in a query. */
   cardStats: defineTable({
@@ -370,8 +365,7 @@ export const clashTables = {
     note: v.optional(v.string()),
     counters: v.optional(v.record(v.string(), v.number()))
   })
-    .index("by_started_at", ["startedAt"])
-    .index("by_job_and_started_at", ["job", "startedAt"]),
+    .index("by_started_at", ["startedAt"]),
 
   /** Denormalised counters; Convex has no count operator. */
   clashPipelineCounters: defineTable({
@@ -434,7 +428,8 @@ export const clashTables = {
     expiresAt: v.number()
   })
     .index("by_code_hash", ["codeHash"])
-    .index("by_account_id", ["accountId"]),
+    .index("by_account_id", ["accountId"])
+    .index("by_expires_at", ["expiresAt"]),
 
   clashPersonalProfiles: defineTable({
     accountId: v.id("clashPersonalAccounts"),
@@ -481,12 +476,14 @@ export const clashTables = {
     trackingStartedAt: v.number(),
     lastObservedAt: v.optional(v.number()),
     nextObservationAt: v.number(),
+    watchExpiresAt: v.optional(v.number()),
     observationCount: v.number(),
     consecutiveFailures: v.number(),
     lastError: v.optional(v.string())
   })
     .index("by_tag", ["tag"])
-    .index("by_next_observation_at", ["nextObservationAt"]),
+    .index("by_next_observation_at", ["nextObservationAt"])
+    .index("by_watch_expires_at", ["watchExpiresAt"]),
 
   /** One bounded-retention clan-level observation. Member rows live separately. */
   clashClanRosterSnapshots: defineTable({
@@ -516,7 +513,6 @@ export const clashTables = {
     donationsReceived: v.number(),
     lastSeenAt: v.optional(v.number())
   })
-    .index("by_clan_tag_and_observed_at", ["clanTag", "observedAt"])
     .index("by_observed_at", ["observedAt"]),
 
   /** Current roster projection, capped naturally by Clash Royale's 50-member limit. */
@@ -569,5 +565,18 @@ export const clashTables = {
   })
     .index("by_clan_tag_and_week_key_and_member_tag", ["clanTag", "weekKey", "memberTag"])
     .index("by_clan_tag_and_member_tag", ["clanTag", "memberTag"])
-    .index("by_last_observed_at", ["lastObservedAt"])
+    .index("by_last_observed_at", ["lastObservedAt"]),
+
+  clashFoldState: defineTable({
+    cursor: v.number(),
+    rangeEnd: v.optional(v.number()),
+    nextChunk: v.optional(v.number()),
+    updatedAt: v.number(),
+  }),
+
+  clashMetaSnapshots: defineTable({
+    key: v.string(),
+    payload: v.string(),
+    computedAt: v.number(),
+  }).index("by_key", ["key"]),
 };

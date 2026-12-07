@@ -1,7 +1,7 @@
 import Image from "@/components/Image";
 import Link from "@/components/Link";
-import type { ReactNode } from "react";
-import { useQuery } from "convex/react";
+import { Suspense, lazy, type ReactNode } from "react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { RefreshCcw, Shield } from "lucide-react";
 import { isUnreportedCard, leagueImage, NO_CLAN_BADGE_IMAGE } from "@/lib/clash/assets";
 import { analyzePlayerBattles, battleModeLabel } from "@/lib/clash/battles";
@@ -14,7 +14,7 @@ import { DeckActions, deckLinkForCards } from "@/components/portfolio/DeckAction
 import { DeckCardGrid } from "@/components/portfolio/DeckCardGrid";
 import { PlayerCardCollection } from "@/components/portfolio/PlayerCardCollection";
 import { PlayerShareActions } from "@/components/portfolio/PlayerShareActions";
-import { TrophyActivityChart } from "@/components/portfolio/TrophyActivityChart";
+const TrophyActivityChart = lazy(() => import("@/components/portfolio/TrophyActivityChart").then((module) => ({ default: module.TrophyActivityChart })));
 import { Badge } from "@/components/ui/badge";
 import { Card as UiCard, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Battle, Card, Chest, PathOfLegendsResult, Player } from "@/lib/clash/domain";
@@ -576,7 +576,7 @@ export function ProgressionChart({ player }: { player: Player }) {
 }
 
 function ProgressionChartWithHistory({ player }: { player: Player }) {
-  const history = useQuery(profileHistoryQuery, { kind: "player", tag: player.tag });
+  const history = useConvexOneShot(profileHistoryQuery, { kind: "player", tag: player.tag }, { staleTime: 5 * 60_000 });
   if (history && history.length >= MIN_OBSERVED_POINTS) return <ObservedProgressionChart history={history} />;
   return <InferredProgressionChart player={player} />;
 }
@@ -618,7 +618,9 @@ function ObservedProgressionChart({ history }: { history: ProfileHistoryPoint[] 
           {history.length} {locale === "es" ? "instantáneas" : "snapshots"} · {formatObservationWindow(mostRecent - earliest, locale)}
         </p>
       </header>
-      <TrophyActivityChart data={data} label="Observed trophy snapshots trend" formatNumber={formatNumber} />
+      <Suspense fallback={<p className="empty-results">Loading trophy chart…</p>}>
+        <TrophyActivityChart data={data} label="Observed trophy snapshots trend" formatNumber={formatNumber} />
+      </Suspense>
       <p className="table-note">
         Trophy Road standing is recorded when this profile is viewed and its trophy count has changed. Gaps between
         points are not a complete battle-by-battle history.
@@ -659,7 +661,9 @@ function InferredProgressionChart({ player }: { player: Player }) {
         <div><h2>Trophy activity</h2></div>
         <p className="chart-range">Last {recentBattles.length} battles</p>
       </header>
-      <TrophyActivityChart data={data} label="Recent trophy activity line chart" formatNumber={formatNumber} />
+      <Suspense fallback={<p className="empty-results">Loading trophy chart…</p>}>
+        <TrophyActivityChart data={data} label="Recent trophy activity line chart" formatNumber={formatNumber} />
+      </Suspense>
       <p className="table-note">
         Recent trophy changes reconstruct this {recentBattles.length}-battle run. It may not include battles outside the current log.
       </p>

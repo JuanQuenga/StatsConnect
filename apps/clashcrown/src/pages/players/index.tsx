@@ -2,7 +2,7 @@ import Head from "@/components/Head";
 import Link from "@/components/Link";
 import { useRouter } from "@/lib/router";
 import { Star } from "lucide-react";
-import { useQuery } from "convex/react";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { usePersonalization } from "@/components/personalization/PersonalizationProvider";
 import { ArenaRouteHero } from "@/components/portfolio/ArenaRouteHero";
 import { Layout } from "@/components/portfolio/Layout";
@@ -105,8 +105,8 @@ function Results({
   favorites: FavoriteProfile[];
   onToggle: (profile: Omit<FavoriteProfile, "kind">) => void;
 }) {
-  const results = useQuery(searchPlayersQuery, term ? { query: term, limit: 25 } : "skip");
-  const directorySize = useQuery(directorySizeQuery, {});
+  const results = useConvexOneShot(searchPlayersQuery, term ? { query: term, limit: 25 } : "skip", { staleTime: 60_000 });
+  const directorySize = useConvexOneShot(directorySizeQuery, {}, { staleTime: 5 * 60_000 });
 
   const known = directorySize ? `${directorySize.toLocaleString()} players` : "the directory";
 

@@ -42,6 +42,17 @@ const pipelineStatusQuery = makeFunctionReference<
   PipelineStatus
 >("brawl/pipeline:pipelineStatus");
 
+const clients = new Map<string, ConvexHttpClient>();
+
+function clientFor(deploymentUrl: string): ConvexHttpClient {
+  let client = clients.get(deploymentUrl);
+  if (!client) {
+    client = new ConvexHttpClient(deploymentUrl);
+    clients.set(deploymentUrl, client);
+  }
+  return client;
+}
+
 export async function fetchPipelineStatus(): Promise<PipelineStatus> {
   const configured = import.meta.env.VITE_CONVEX_URL || import.meta.env.VITE_CONVEX_SITE_URL || "";
   const deploymentUrl = configured.replace(".convex.site", ".convex.cloud").replace(/\/$/, "");
@@ -49,5 +60,5 @@ export async function fetchPipelineStatus(): Promise<PipelineStatus> {
     throw new Error("Set VITE_CONVEX_URL to view crawler health.");
   }
 
-  return await new ConvexHttpClient(deploymentUrl).query(pipelineStatusQuery, { now: Date.now() });
+  return await clientFor(deploymentUrl).query(pipelineStatusQuery, { now: Date.now() });
 }

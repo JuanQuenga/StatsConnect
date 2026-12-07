@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Ban, Check, FlaskConical, RefreshCw, Share2, ShieldCheck, Sparkles, Swords, UserRound } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
@@ -13,7 +13,7 @@ import { brawlerBorderUrl, gameModeImageUrl, eventModeId } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
 import { normalizeTag, readableMode, trophies } from "@/lib/format";
 import { shareContent } from "@/lib/share";
-import type { BrawlerCatalogItem, EventItem, MapDetailResponse, MapListItem, PlayerProfile } from "@/lib/types";
+import type { BrawlerCatalogItem, EventItem, MapBrawlerStat, MapDetailResponse, MapListItem, PlayerProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -21,6 +21,7 @@ type AssistantSearch = { tag?: string; map?: string; bucket?: string };
 type DraftSide = "ally" | "enemy" | "ban";
 type MatchupStat = { brawlerId: number; opponentBrawlerId: number; wins: number; losses: number; picks: number; winRate: number };
 type DraftMapDetail = MapDetailResponse & { matchups?: MatchupStat[] };
+type PlayNowDetail = { stats: MapBrawlerStat[]; minPicks: number };
 
 export const Route = createFileRoute("/assistant")({
   validateSearch: (search: Record<string, unknown>): AssistantSearch => ({
@@ -40,18 +41,45 @@ function AssistantPage() {
   const tag = normalizeTag(search.tag || "");
   const bucket = ["all", "0-499", "500-999", "1000+"].includes(search.bucket || "") ? search.bucket! : "all";
 
+  const [tab, setTab] = useState("now");
   const catalogQuery = useQuery(brawlData.brawlers());
   const mapsQuery = useQuery(brawlData.maps());
   const eventsQuery = useQuery(brawlData.events());
+  const metaQuery = useQuery(brawlData.meta(bucket));
   const playerQuery = useQuery({
     ...brawlData.player(tag),
     enabled: Boolean(tag),
   });
 
   const liveEvents = (eventsQuery.data || []).filter((item) => item.event?.id).slice(0, 8);
-  const liveDetailQueries = useQueries({
-    queries: liveEvents.map((event) => brawlData.map(event.event?.id || 0, bucket)),
-  });
+  const liveDetails = useMemo(() => {
+    const grouped = new Map<number, typeof metaQuery.data extends infer T ? T extends { stats: infer S } ? S : never : never>();
+    for (const row of metaQuery.data?.stats ?? []) {
+      const list = grouped.get(row.mapId);
+      if (list) list.push(row);
+      else grouped.set(row.mapId, [row]);
+    }
+    const minPicks = metaQuery.data?.minPicks ?? 25;
+    return liveEvents.map((event): PlayNowDetail | undefined => {
+      const mapId = event.event?.id;
+      if (!mapId) return undefined;
+      const rows = grouped.get(mapId) ?? [];
+      const totalPicks = rows.reduce((sum, r) => sum + r.picks, 0);
+      return {
+        minPicks,
+        stats: rows.map((r) => ({
+          brawlerId: r.brawlerId,
+          wins: r.wins,
+          losses: r.losses,
+          picks: r.picks,
+          starPlayer: r.starPlayer,
+          winRate: r.winRate,
+          useRate: totalPicks > 0 ? (r.picks / totalPicks) * 100 : 0,
+          trophyBucket: r.trophyBucket,
+        })),
+      };
+    });
+  }, [liveEvents, metaQuery.data]);
 
   function loadPlayer(event: FormEvent) {
     event.preventDefault();
@@ -108,7 +136,7 @@ function AssistantPage() {
         {playerQuery.error ? <p className="mt-3 text-sm text-destructive">{playerQuery.error instanceof Error ? playerQuery.error.message : t("assistant.lookupFailed")}</p> : null}
       </Card>
 
-      <Tabs defaultValue="now">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="now"><Sparkles /> {t("assistant.playNow")}</TabsTrigger>
           <TabsTrigger value="draft"><Swords /> {t("assistant.liveDraft")}</TabsTrigger>
@@ -116,21 +144,23 @@ function AssistantPage() {
         <TabsContent value="now" className="mt-5">
           <PlayNow
             events={liveEvents}
-            details={liveDetailQueries.map((query) => query.data)}
+            details={liveDetails}
             catalog={catalogQuery.data || []}
             player={playerQuery.data?.player}
-            loading={eventsQuery.isLoading || liveDetailQueries.some((query) => query.isLoading)}
+            loading={eventsQuery.isLoading || metaQuery.isLoading}
           />
         </TabsContent>
         <TabsContent value="draft" className="mt-5">
-          <DraftAssistant
-            maps={mapsQuery.data || []}
-            selectedMap={selectedMap}
-            bucket={bucket}
-            catalog={catalogQuery.data || []}
-            player={playerQuery.data?.player}
-            onMapChange={(map) => navigate({ search: (current) => ({ ...current, map }) })}
-          />
+          {tab === "draft" ? (
+            <DraftAssistant
+              maps={mapsQuery.data || []}
+              selectedMap={selectedMap}
+              bucket={bucket}
+              catalog={catalogQuery.data || []}
+              player={playerQuery.data?.player}
+              onMapChange={(map) => navigate({ search: (current) => ({ ...current, map }) })}
+            />
+          ) : null}
         </TabsContent>
       </Tabs>
     </div>
@@ -145,7 +175,7 @@ function PlayNow({
   loading,
 }: {
   events: EventItem[];
-  details: Array<DraftMapDetail | undefined>;
+  details: Array<PlayNowDetail | undefined>;
   catalog: BrawlerCatalogItem[];
   player?: PlayerProfile;
   loading: boolean;

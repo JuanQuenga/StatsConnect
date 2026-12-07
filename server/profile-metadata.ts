@@ -1,19 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { escapeHtml, injectDocumentHead } from "../shared/site-page-html.ts";
 import { profileImageUrl, profileUrl, type LoadedProfile, type ProfileIdentity } from "./profile-data.ts";
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character] ?? character));
-}
+export { escapeHtml, injectDocumentHead };
 
-/** Replace the shell's title, description, canonical, and social tags with route-specific ones. */
-export function injectDocumentHead(shell: string, tags: readonly string[]): string {
-  return shell
-    .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, "")
-    .replace(/<meta\b[^>]*(?:property\s*=\s*["']og:|name\s*=\s*["'](?:twitter:|description["']))[^>]*>/gi, "")
-    .replace(/<link\b[^>]*rel\s*=\s*["']canonical["'][^>]*>/gi, "")
-    .replace(/<\/head>/i, () => `${tags.join("\n    ")}\n  </head>`);
-}
+const shellCache = new Map<string, Promise<string>>();
 
 export function profileMetadata(shell: string, identity: ProfileIdentity, profile?: LoadedProfile): string {
   const game = identity.game === "cr" ? "Clash Royale" : "Brawl Stars";
@@ -51,5 +43,21 @@ export function profileMetadata(shell: string, identity: ProfileIdentity, profil
 }
 
 export async function applicationShell(): Promise<string> {
-  return readFile(path.join(process.cwd(), "dist/index.html"), "utf8");
+  const cwd = process.cwd();
+  let pending = shellCache.get(cwd);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        return await readFile(path.join(cwd, "dist/pages/hub/index.html"), "utf8");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
+        return await readFile(path.join(cwd, "dist/index.html"), "utf8");
+      }
+    })();
+    pending.catch(() => {
+      if (shellCache.get(cwd) === pending) shellCache.delete(cwd);
+    });
+    shellCache.set(cwd, pending);
+  }
+  return pending;
 }

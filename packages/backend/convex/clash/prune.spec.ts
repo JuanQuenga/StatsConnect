@@ -17,8 +17,20 @@ afterEach(() => {
 describe("pruneBatch", () => {
   test("large cached payloads cannot stop the other tables from pruning", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(NOW);
     const t = convexTest(schema, modules);
+    for (const [fingerprint, ageDays] of [["battle-93d", 93], ["battle-91d", 91]] as const) {
+      vi.setSystemTime(NOW - ageDays * DAY);
+      await t.run(async (ctx) => {
+        await ctx.db.insert("clashPlayerBattles", {
+          tag: "P",
+          fingerprint,
+          battleTime: NOW - ageDays * DAY,
+          result: "win",
+          retentionAt: NOW - ageDays * DAY + 120 * DAY,
+        });
+      });
+    }
+    vi.setSystemTime(NOW);
     const oldDay = dayKey(NOW - 60 * DAY);
     const today = dayKey(NOW);
     // ~85 KB per row, as in production: 256 of them in the same transaction
@@ -71,15 +83,6 @@ describe("pruneBatch", () => {
           nameLower: tag.toLowerCase(),
           sightings: 1,
           updatedAt: NOW - ageDays * DAY,
-        });
-      }
-      for (const [fingerprint, ageDays] of [["battle-93d", 93], ["battle-91d", 91]] as const) {
-        await ctx.db.insert("clashPlayerBattles", {
-          tag: "P",
-          fingerprint,
-          battleTime: NOW - ageDays * DAY,
-          result: "win",
-          retentionAt: NOW - ageDays * DAY + 120 * DAY,
         });
       }
       for (const [day, count] of [[oldDay, 1_100], [today, 3]] as const) {

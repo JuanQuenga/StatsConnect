@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FormEvent, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,6 @@ import { brawlData } from "@/lib/game-data";
 import { formatPercent, normalizeTag, trophies } from "@/lib/format";
 import { useI18n, type Translator } from "@/lib/i18n";
 import { aggregateMeta, buildProgression } from "@/lib/meta";
-import { routePath } from "@/lib/paths";
 
 type ProgressionSearch = { tag?: string };
 
@@ -29,9 +28,9 @@ function ProgressionPage() {
   const [draft, setDraft] = useState(search.tag || "");
   const [showLocked, setShowLocked] = useState(false);
   const catalogQuery = useQuery(brawlData.brawlers());
-  const mapsQuery = useQuery(brawlData.maps());
-  const eventsQuery = useQuery(brawlData.events());
-  const metaQuery = useQuery(brawlData.meta("all"));
+  const mapsQuery = useQuery({ ...brawlData.maps(), enabled: Boolean(tag) });
+  const eventsQuery = useQuery({ ...brawlData.events(), enabled: Boolean(tag) });
+  const metaQuery = useQuery({ ...brawlData.meta("all"), enabled: Boolean(tag) });
   const playerQuery = useQuery({
     ...brawlData.player(tag),
     enabled: Boolean(tag),
@@ -94,7 +93,7 @@ function ProgressionPage() {
           <section>
             <div className="mb-4"><h2 className="section-title">{t("progression.recommended")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("progression.recommendedDetail")}</p></div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {priorities.map((row, index) => <a key={row.id} href={routePath(`/brawlers/${row.id}`)} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary/60"><span className="game-rank text-xl text-muted-foreground">{index + 1}</span><img src={brawlerBorderUrl(row.id)} alt="" className="size-14 rounded-xl" /><span className="min-w-0 flex-1"><strong className="game-label block">{row.name}</strong><span className="block text-xs text-muted-foreground">{t("progression.powerRecommendation", { power: row.power, recommendation: recommendationLabel(row.recommendation, t) })}</span><span className="game-stat mt-1 block text-xs text-primary">{t("progression.resources", { points: trophies(row.pointsRemaining), coins: trophies(row.powerCoinsRemaining + row.loadoutCoinsRemaining) })}</span></span></a>)}
+              {priorities.map((row, index) => <Link key={row.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary/60"><span className="game-rank text-xl text-muted-foreground">{index + 1}</span><img src={brawlerBorderUrl(row.id)} alt="" className="size-14 rounded-xl" /><span className="min-w-0 flex-1"><strong className="game-label block">{row.name}</strong><span className="block text-xs text-muted-foreground">{t("progression.powerRecommendation", { power: row.power, recommendation: recommendationLabel(row.recommendation, t) })}</span><span className="game-stat mt-1 block text-xs text-primary">{t("progression.resources", { points: trophies(row.pointsRemaining), coins: trophies(row.powerCoinsRemaining + row.loadoutCoinsRemaining) })}</span></span></Link>)}
             </div>
             {!priorities.length ? <EmptyState title={t("progression.complete")} detail={t("progression.completeDetail")} /> : null}
           </section>
@@ -102,7 +101,7 @@ function ProgressionPage() {
           <section>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="section-title">{t("progression.costs")}</h2></div><Button size="sm" variant={showLocked ? "default" : "outline"} onClick={() => setShowLocked((value) => !value)}>{showLocked ? t("progression.includingLocked") : t("progression.ownedOnly")}</Button></div>
             <div className="data-surface overflow-hidden">
-              <Table><TableHeader><TableRow><TableHead>{t("common.brawlers")}</TableHead><TableHead>{t("progression.power")}</TableHead><TableHead className="text-right">{t("progression.completion")}</TableHead><TableHead className="text-right">{t("progression.powerPoints")}</TableHead><TableHead className="text-right">{t("progression.powerCoins")}</TableHead><TableHead className="text-right">{t("progression.loadoutCoins")}</TableHead></TableRow></TableHeader><TableBody>{tableRows.map((row) => <TableRow key={row.id}><TableCell><a href={routePath(`/brawlers/${row.id}`)} className="flex items-center gap-3 hover:text-primary"><img src={brawlerBorderUrl(row.id)} alt="" className="size-10 rounded-lg" /><span><strong className="game-label block">{row.name}</strong><span className="text-xs text-muted-foreground">{row.unlocked ? t("progression.trophies", { count: trophies(row.trophies) }) : t("progression.notUnlocked")}</span></span></a></TableCell><TableCell><Badge className="game-stat" variant={row.power === 11 ? "default" : "secondary"}>{row.power}</Badge></TableCell><TableCell className="game-stat text-right">{formatPercent(row.coreCompletion)}</TableCell><TableCell className="game-stat text-right">{trophies(row.pointsRemaining)}</TableCell><TableCell className="game-stat text-right">{trophies(row.powerCoinsRemaining)}</TableCell><TableCell className="game-stat text-right">{trophies(row.loadoutCoinsRemaining)}</TableCell></TableRow>)}</TableBody></Table>
+              <Table><TableHeader><TableRow><TableHead>{t("common.brawlers")}</TableHead><TableHead>{t("progression.power")}</TableHead><TableHead className="text-right">{t("progression.completion")}</TableHead><TableHead className="text-right">{t("progression.powerPoints")}</TableHead><TableHead className="text-right">{t("progression.powerCoins")}</TableHead><TableHead className="text-right">{t("progression.loadoutCoins")}</TableHead></TableRow></TableHeader><TableBody>{tableRows.map((row) => <TableRow key={row.id}><TableCell><Link to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className="flex items-center gap-3 hover:text-primary"><img src={brawlerBorderUrl(row.id)} alt="" className="size-10 rounded-lg" /><span><strong className="game-label block">{row.name}</strong><span className="text-xs text-muted-foreground">{row.unlocked ? t("progression.trophies", { count: trophies(row.trophies) }) : t("progression.notUnlocked")}</span></span></Link></TableCell><TableCell><Badge className="game-stat" variant={row.power === 11 ? "default" : "secondary"}>{row.power}</Badge></TableCell><TableCell className="game-stat text-right">{formatPercent(row.coreCompletion)}</TableCell><TableCell className="game-stat text-right">{trophies(row.pointsRemaining)}</TableCell><TableCell className="game-stat text-right">{trophies(row.powerCoinsRemaining)}</TableCell><TableCell className="game-stat text-right">{trophies(row.loadoutCoinsRemaining)}</TableCell></TableRow>)}</TableBody></Table>
             </div>
           </section>
         </>

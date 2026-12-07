@@ -85,11 +85,6 @@ type ProfileInput = ConnectedProfile;
 const accountStateRef = makeFunctionReference<"query", Record<string, never>, AccountState>(
   "hub/savedProfiles:accountState",
 );
-const accessRef = makeFunctionReference<
-  "query",
-  { now: number },
-  { offer: StatsConnectPlusOffer }
->("hub/access:getAccess");
 const mergeProfilesRef = makeFunctionReference<"mutation", { profiles: ProfileInput[] }, null>(
   "hub/savedProfiles:mergeBrowserProfiles",
 );
@@ -272,8 +267,6 @@ function ConfiguredAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
   const clerk = useClerk();
   const { user: clerkUser } = useUser();
-  const [accessNow] = useState(() => Date.now());
-  const access = useQuery(accessRef, isAuthenticated ? { now: accessNow } : "skip");
   const accountState = useQuery(accountStateRef, isAuthenticated ? {} : "skip");
   const mergeProfiles = useMutation(mergeProfilesRef);
   const saveProfile = useMutation(saveProfileRef);
@@ -345,7 +338,7 @@ function ConfiguredAuth({ children }: { children: ReactNode }) {
     }),
     trackProfile,
     untrackProfile,
-    plusOffer: access?.offer ?? null,
+    plusOffer: null,
     saveProfile: profiles.module.save,
     removeProfile: profiles.module.remove,
     // Clerk's own modal, not a headless Google redirect: it shows the
@@ -361,7 +354,6 @@ function ConfiguredAuth({ children }: { children: ReactNode }) {
     },
     manageAccount: () => clerk.openUserProfile(),
   }), [
-    access,
     accountState,
     clerk,
     clerkUser,

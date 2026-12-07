@@ -59,7 +59,7 @@ function MetaBoardPage() {
 
   const catalogQuery = useQuery(brawlData.brawlers());
   const mapsQuery = useQuery(brawlData.maps());
-  const eventsQuery = useQuery({ ...brawlData.events(), refetchInterval: 60_000 });
+  const eventsQuery = useQuery(brawlData.events());
   const trendsQuery = useQuery({ ...brawlData.metaTrends(trophy, trendWindow), placeholderData: keepPreviousData });
   // Matchups are only returned for a single brawler, so the detail panel asks separately.
   const brawlerQuery = useQuery({ ...brawlData.metaTrends(trophy, trendWindow, search.brawler), enabled: search.brawler !== undefined });

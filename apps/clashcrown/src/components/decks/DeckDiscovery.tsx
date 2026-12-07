@@ -1,6 +1,7 @@
 import { AlertCircle, Check, Copy, Info, LoaderCircle, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useQuery as useConvexQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useConvexOneShot } from "@/lib/useConvexOneShot";
 import { DeckCardGrid } from "@/components/portfolio/DeckCardGrid";
 import { copyDeckLink, UNKNOWN_CARD_IMAGE } from "@/lib/clash/assets";
 import { META_MODES, modeLabel, type MetaMode } from "@/lib/clash/battles";
@@ -77,24 +78,36 @@ export function DeckDiscovery({ cards, view, catalogMessage, onUseDeck }: DeckDi
     cards.filter((card): card is Card & { id: number } => typeof card.id === "number").map((card) => [card.id, card])
   ), [cards]);
   const trophy = trophyRange(trophyBand);
-  const discovery = useConvexQuery(discoverDecksQuery, {
-    mode,
-    windowDays,
-    includeCardIds,
-    excludeCardIds,
-    minEvolutions: numeric(minEvolutions, 0),
-    maxEvolutions: numeric(maxEvolutions, 8),
-    ...trophy,
-    ...(arenaName.trim() ? { arenaName: arenaName.trim() } : {}),
-    sort,
-    limit: 100
-  });
-  const warDiscovery = useConvexQuery(discoverDecksQuery, {
-    mode: "clanWar",
-    windowDays: 7,
-    sort: "rating",
-    limit: 100
-  });
+  const discovery = useConvexOneShot(
+    discoverDecksQuery,
+    view === "discover"
+      ? {
+          mode,
+          windowDays,
+          includeCardIds,
+          excludeCardIds,
+          minEvolutions: numeric(minEvolutions, 0),
+          maxEvolutions: numeric(maxEvolutions, 8),
+          ...trophy,
+          ...(arenaName.trim() ? { arenaName: arenaName.trim() } : {}),
+          sort,
+          limit: 100
+        }
+      : "skip",
+    { staleTime: 15 * 60_000 }
+  );
+  const warDiscovery = useConvexOneShot(
+    discoverDecksQuery,
+    view === "war"
+      ? {
+          mode: "clanWar",
+          windowDays: 7,
+          sort: "rating",
+          limit: 100
+        }
+      : "skip",
+    { staleTime: 15 * 60_000 }
+  );
 
   const playerQuery = usePlayerAcquisition(playerTag, { enabled: Boolean(playerTag) });
   const player = playerQuery.data;
@@ -353,7 +366,7 @@ function CardRule({ label, cards, selected, blocked, onChange }: { label: string
   return <div className="card-rule"><label><span>{label}</span><select value={choice} onChange={(event) => setChoice(event.target.value)}><option value="">Choose a card</option>{cards.filter((card) => typeof card.id === "number" && !selected.includes(card.id) && !blocked.includes(card.id)).sort((left, right) => left.name.localeCompare(right.name)).map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}</select></label><button type="button" onClick={add} disabled={!choice}>Add</button><div className="filter-chips">{selected.map((cardId) => <button type="button" key={cardId} onClick={() => onChange(selected.filter((id) => id !== cardId))} aria-label={`Remove ${indexed.get(cardId)?.name ?? cardId} filter`}>{indexed.get(cardId)?.name ?? `Card ${cardId}`}<X size={12} /></button>)}</div></div>;
 }
 
-function CoverageNotes({ discovery, trophyBand, arenaName, player }: { discovery: NonNullable<ReturnType<typeof useConvexQuery<typeof discoverDecksQuery>>>; trophyBand: TrophyBand; arenaName: string; player?: Player }) {
+function CoverageNotes({ discovery, trophyBand, arenaName, player }: { discovery: NonNullable<FunctionReturnType<typeof discoverDecksQuery>>; trophyBand: TrophyBand; arenaName: string; player?: Player }) {
   return (
     <div className="coverage-notes">
       {player ? <p><Sparkles size={15} /><strong>Personal score:</strong> 50 points observed rating + 30 ownership + 20 level readiness. Level readiness uses each card’s reported level as a share of its max level.</p> : <p><Info size={15} /><strong>Rating:</strong> 80% conservative win-rate estimate + 20% relative popularity. Small samples are intentionally penalized.</p>}

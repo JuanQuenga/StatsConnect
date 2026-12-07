@@ -142,7 +142,7 @@ function SynchronizedProvider({ children }: { children: ReactNode }) {
       redeemPairingCode: redeemCode,
       clearAccount,
     };
-    return new SynchronizedPersonalizationAdapter({ transport, sharedProfiles });
+    return new SynchronizedPersonalizationAdapter({ transport, sharedProfiles, lazyConnect: true });
   });
   const snapshot = useAdapterSnapshot(adapter);
   const remote = useQuery(
@@ -151,8 +151,10 @@ function SynchronizedProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    void adapter.connect(deviceLabel());
-  }, [adapter, snapshot.state.deviceSecret]);
+    if (snapshot.state.migratedToSync) {
+      void adapter.connect(deviceLabel());
+    }
+  }, [adapter, snapshot.state.deviceSecret, snapshot.state.migratedToSync]);
 
   useEffect(() => {
     if (remote) adapter.receiveRemote(remote);
@@ -195,7 +197,7 @@ function AdapterProvider({
     observe: async (observation) => {
       showNotifications(await adapter.observe(observation));
     },
-    createPairCode: adapter.createPairCode.bind(adapter),
+    createPairCode: () => adapter.createPairCode(deviceLabel()),
     pairWithCode: (code) => adapter.pairWithCode(code, deviceLabel()),
     exportData: () => downloadJson({
       exportedAt: new Date().toISOString(),

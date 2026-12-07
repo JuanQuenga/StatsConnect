@@ -4,9 +4,50 @@ import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import type { ProfileImageRuntime } from "../shared/profile-image-runtime.ts";
 
 type Game = "cr" | "bs";
-const remoteArtworkHosts = new Set(["api-assets.clashroyale.com", "cdn.brawlify.com", "brawlstars.inbox.supercell.com"]);
+const remoteArtworkHosts = new Set([
+  "api-assets.clashroyale.com",
+  "cdn.brawlify.com",
+  "brawlstars.inbox.supercell.com",
+  "statsconnect.app",
+  "cr.statsconnect.app",
+  "bs.statsconnect.app",
+]);
 const fontLoads = new Map<string, Promise<void>>();
 const maximumArtworkBytes = 8 * 1024 * 1024;
+
+const ARTWORK_LRU_MAX_ENTRIES = 128;
+const ARTWORK_LRU_MAX_BYTES = 16 * 1024 * 1024;
+const artworkCache = new Map<string, Buffer>();
+let artworkCacheBytes = 0;
+
+function readCachedArtwork(key: string): Buffer | undefined {
+  const hit = artworkCache.get(key);
+  if (!hit) return undefined;
+  artworkCache.delete(key);
+  artworkCache.set(key, hit);
+  return hit;
+}
+
+function writeCachedArtwork(key: string, bytes: Buffer): void {
+  if (bytes.length > ARTWORK_LRU_MAX_BYTES / 4) return;
+  const previous = artworkCache.get(key);
+  if (previous) {
+    artworkCacheBytes -= previous.length;
+    artworkCache.delete(key);
+  }
+  while (
+    artworkCache.size >= ARTWORK_LRU_MAX_ENTRIES ||
+    (artworkCache.size > 0 && artworkCacheBytes + bytes.length > ARTWORK_LRU_MAX_BYTES)
+  ) {
+    const oldest = artworkCache.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = artworkCache.get(oldest);
+    if (evicted) artworkCacheBytes -= evicted.length;
+    artworkCache.delete(oldest);
+  }
+  artworkCache.set(key, bytes);
+  artworkCacheBytes += bytes.length;
+}
 
 function publicFile(game: Game, source: string): string | undefined {
   if (!source.startsWith("/") || source.startsWith("//") || source.includes("\\")) return undefined;
@@ -15,9 +56,7 @@ function publicFile(game: Game, source: string): string | undefined {
   return filename.startsWith(`${root}${path.sep}`) ? filename : undefined;
 }
 
-async function artworkBytes(game: Game, source: string): Promise<Buffer | undefined> {
-  const filename = publicFile(game, source);
-  if (filename) return readFile(filename);
+async function fetchRemoteArtwork(source: string): Promise<Buffer | undefined> {
   let url: URL;
   try { url = new URL(source); } catch { return undefined; }
   if (url.protocol !== "https:" || url.port || url.username || url.password || !remoteArtworkHosts.has(url.hostname)) return undefined;
@@ -26,6 +65,30 @@ async function artworkBytes(game: Game, source: string): Promise<Buffer | undefi
   if (Number(response.headers.get("content-length")) > maximumArtworkBytes) return undefined;
   const bytes = Buffer.from(await response.arrayBuffer());
   return bytes.length <= maximumArtworkBytes ? bytes : undefined;
+}
+
+async function artworkBytes(game: Game, source: string): Promise<Buffer | undefined> {
+  const cacheKey = `${game}:${source}`;
+  const cached = readCachedArtwork(cacheKey);
+  if (cached) return cached;
+
+  let resolvedUrl = source;
+  const filename = publicFile(game, source);
+  if (filename) {
+    try {
+      const localBytes = await readFile(filename);
+      writeCachedArtwork(cacheKey, localBytes);
+      return localBytes;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
+      const relative = source.replace(/^\/(?:cr|bs)\//, "/");
+      resolvedUrl = `https://statsconnect.app/${game}${relative}`;
+    }
+  }
+
+  const remoteBytes = await fetchRemoteArtwork(resolvedUrl);
+  if (remoteBytes) writeCachedArtwork(cacheKey, remoteBytes);
+  return remoteBytes;
 }
 
 /**

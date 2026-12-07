@@ -17,16 +17,19 @@ import {
   viteOutputDirectory,
   writeProfilePreviewConfiguration,
 } from "./production-delivery.ts";
+import { staticPageDestination, writeStaticSitePages } from "./static-site-pages.ts";
 import { profilePreviewConfigPath } from "../shared/profile-preview-config.ts";
 import { siteOrigin, siteShellRoutes } from "../shared/site-routes.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
+const botUserAgentPattern = "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*";
 
 type VercelConfiguration = {
   buildCommand: string;
   cleanUrls: boolean;
   functions: Record<string, { includeFiles: string }>;
   headers: Array<{ headers: Array<{ key: string; value: string }>; source: string }>;
+  ignoreCommand?: string;
   outputDirectory: string;
   redirects: Array<{ destination: string; permanent: boolean; source: string }>;
   rewrites: Array<{ destination: string; source: string; has?: Array<{ type: string; key?: string; value?: string }> }>;
@@ -104,13 +107,18 @@ test("public game origins use subdomains independently of build asset prefixes",
   });
 });
 
-test("the Vercel release plan deploys the Platform Backend only in production", () => {
+test("the Vercel release plan deploys the Platform Backend only in production when backend changed", () => {
   assert.deepEqual(planVercelRelease("production"), {
     command: {
       command: "pnpm",
       args: ["--filter", "@statsconnect/backend", "deploy:with-frontend"],
     },
     mode: "production-release",
+  });
+
+  assert.deepEqual(planVercelRelease("production", false), {
+    command: { command: "pnpm", args: ["build:unified"] },
+    mode: "frontend-preview",
   });
 
   for (const environment of [undefined, "preview", "development"]) {
@@ -124,10 +132,17 @@ test("the Vercel release plan deploys the Platform Backend only in production", 
 test("the root Vercel Adapter matches the executable delivery topology", async () => {
   const vercel = await readJson<VercelConfiguration>("vercel.json");
   assert.equal(vercel.buildCommand, "pnpm build:vercel");
+  assert.equal(Boolean(vercel.ignoreCommand), true);
   assert.equal(vercel.outputDirectory, deliveryApps[0]?.outputDirectory);
   assert.equal(vercel.cleanUrls, true);
-  assert.equal(vercel.functions["api/site-shell.ts"]?.includeFiles, "dist/{index.html,profile-preview-config.json}");
+  assert.equal(vercel.functions["api/site-shell.ts"]?.includeFiles, "dist/{pages/hub/index.html,profile-preview-config.json}");
+  assert.equal(vercel.functions["api/profile-preview.ts"]?.includeFiles, "dist/{pages/hub/index.html,profile-preview-config.json}");
+  assert.equal(vercel.functions["api/club-preview.ts"]?.includeFiles, "dist/{pages/hub/index.html,profile-preview-config.json}");
   assert.equal(vercel.functions["api/brawler-sitemap.ts"]?.includeFiles, "dist/profile-preview-config.json");
+  assert.equal(
+    vercel.functions["api/profile-image.ts"]?.includeFiles,
+    "{dist/profile-preview-config.json,apps/{clashcrown/public/fonts/*.ttf,brawlstats/public/fonts/TotalBlack-900.otf}}",
+  );
 
   assert.deepEqual(vercel.redirects, [
     ...["cr", "bs"].flatMap((game) => [
@@ -144,12 +159,20 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
         permanent: true,
       },
     ]),
-    ...["stats.juanquenga.com", "www.statsconnect.app"].map((host) => ({
-      source: "/:path*",
-      has: [{ type: "host", value: host }],
-      destination: "https://statsconnect.app/:path*",
-      permanent: true,
-    })),
+    ...["stats.juanquenga.com", "www.statsconnect.app"].flatMap((host) => [
+      {
+        source: "/",
+        has: [{ type: "host", value: host }],
+        destination: "https://statsconnect.app/",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: host }],
+        destination: "https://statsconnect.app/:path*",
+        permanent: true,
+      },
+    ]),
     ...["/bs/assets/brawlers/3d", "/assets/brawlers/3d", "/api/brawlers-3d"].map((prefix) => ({
       source: `${prefix}/:path*`,
       destination: "https://statsconnect-brawl-assets.juanquenga.workers.dev/:path*",
@@ -159,7 +182,6 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     { source: "/brawlstars/:path*", destination: "/bs/:path*", permanent: true },
     { source: "/clashroyale", destination: "/cr", permanent: true },
     { source: "/clashroyale/:path*", destination: "/cr/:path*", permanent: true },
-    // Retired Clash guides go to News at the edge instead of serving an indexable shell.
     ...["/guides", "/guides/:slug"].map((source) => ({
       source,
       has: [{ type: "host", value: "cr.statsconnect.app" }],
@@ -175,10 +197,7 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     }
   }
 
-  const expectedGameRewrites = deliveryApps.slice(1).flatMap((app) => [
-    { source: app.routePrefix, destination: "/" },
-    { source: `${app.routePrefix}/:path*`, destination: "/" },
-  ]);
+  const botHas = { type: "header", key: "user-agent", value: botUserAgentPattern };
   const seoFileRewrites = [
     { source: "/robots.txt", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/seo/robots-cr.txt" },
     { source: "/robots.txt", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/seo/robots-bs.txt" },
@@ -188,42 +207,81 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     { source: "/sitemap.xml", destination: "/seo/sitemap-hub.xml" },
     { source: "/sitemap-brawlers.xml", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/api/brawler-sitemap" },
   ];
-  // Derived from the shared route inventory; per-route coverage is audited in
-  // seo-files.test.ts, this pins the exact position in the rewrite order.
-  const siteShellRewrites = (["cr", "bs", "hub"] as const).flatMap((site) =>
-    siteShellRoutes(site).map((route) => ({
+  const staticPageRewrites = [
+    ...(["cr", "bs"] as const).flatMap((site) =>
+      siteShellRoutes(site).map((route) => ({
+        source: route.path,
+        has: [{ type: "host", value: new URL(siteOrigin(site)).host }],
+        destination: staticPageDestination(site, route.path),
+      })),
+    ),
+    { source: "/", has: [{ type: "host", value: "statsconnect.app" }], destination: staticPageDestination("hub", "/") },
+    ...siteShellRoutes("hub").map((route) => ({
       source: route.path,
-      has: [{ type: "host", value: new URL(siteOrigin(site)).host }],
-      destination: `/api/site-shell?game=${site}&route=${encodeURIComponent(route.path)}`,
+      has: [{ type: "host", value: new URL(siteOrigin("hub")).host }],
+      destination: staticPageDestination("hub", route.path),
     })),
-  );
+  ];
+  const fallbackRewrites = [
+    { source: "/bs", destination: "/pages/bs/index.html" },
+    { source: "/bs/:path*", destination: "/pages/bs/index.html" },
+    { source: "/cr", destination: "/pages/cr/index.html" },
+    { source: "/cr/:path*", destination: "/pages/cr/index.html" },
+    { source: "/:path*", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/pages/cr/index.html" },
+    { source: "/:path*", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/pages/bs/index.html" },
+    { source: "/", destination: "/pages/hub/index.html" },
+    { source: "/:path*", destination: "/pages/hub/index.html" },
+  ];
   assert.deepEqual(vercel.rewrites, [
     { source: "/api/profile-image", destination: "/api/profile-image" },
     { source: "/api/profile-preview", destination: "/api/profile-preview" },
     { source: "/api/club-preview", destination: "/api/club-preview" },
-    // Only the tag alphabet matches, so /clans/search keeps its site-shell rewrite.
-    { source: "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/api/club-preview?game=cr&tag=:tag" },
-    { source: "/clubs", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})" }], destination: "/api/club-preview?game=bs&tag=:clubTag" },
-    { source: "/players/:tag", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/api/profile-preview?game=cr&tag=:tag" },
-    { source: "/players", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
-    { source: "/cr/players/:tag", destination: "/api/profile-preview?game=cr&tag=:tag" },
-    { source: "/bs/players", has: [{ type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
+    { source: "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})", has: [{ type: "host", value: "cr.statsconnect.app" }, botHas], destination: "/api/club-preview?game=cr&tag=:tag" },
+    { source: "/clubs", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/club-preview?game=bs&tag=:clubTag" },
+    { source: "/players/:tag", has: [{ type: "host", value: "cr.statsconnect.app" }, botHas], destination: "/api/profile-preview?game=cr&tag=:tag" },
+    { source: "/players", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
+    { source: "/cr/players/:tag", has: [botHas], destination: "/api/profile-preview?game=cr&tag=:tag" },
+    { source: "/bs/players", has: [{ type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
     ...seoFileRewrites,
-    ...siteShellRewrites,
+    ...staticPageRewrites,
     { source: "/brawlers/:brawlerId(\\d+)", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/api/site-shell?game=bs&route=/brawlers/:brawlerId" },
     { source: "/service-worker.js", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/bs/service-worker.js" },
     { source: "/manifest.webmanifest", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/bs/subdomain.webmanifest" },
-    ...expectedGameRewrites,
-    // With cleanUrls on, "/index.html" is no longer a servable path; "/" is.
-    { source: "/:path*", destination: "/" },
+    ...fallbackRewrites,
   ]);
   assert.deepEqual(vercel.headers.map((header) => header.source), [
     "/beta",
     "/beta",
-    "/index.html",
+    "/pages/:path*",
     "/application-shell-manifest.json",
     ...deliveryApps.slice(1).map((app) => `${app.routePrefix}/beta`),
+    "/players/:tag",
+    "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
+    "/cr/players/:tag",
   ]);
+});
+
+test("static site pages pre-render every static site-shell route under dist/pages", async (context) => {
+  const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "statsconnect-static-pages-"));
+  context.after(() => rm(fixtureRoot, { force: true, recursive: true }));
+  await mkdir(path.join(fixtureRoot, "dist"), { recursive: true });
+  await writeFile(
+    path.join(fixtureRoot, "dist/index.html"),
+    await readFile(path.join(repositoryRoot, "apps/statsconnect/index.html"), "utf8"),
+    "utf8",
+  );
+
+  writeStaticSitePages(fixtureRoot);
+
+  const hubHome = await readFile(path.join(fixtureRoot, "dist/pages/hub/index.html"), "utf8");
+  assert.match(hubHome, /<link rel="canonical" href="https:\/\/statsconnect\.app\/"/);
+  for (const site of ["cr", "bs", "hub"] as const) {
+    for (const route of siteShellRoutes(site)) {
+      const targetPath = path.join(fixtureRoot, "dist", staticPageDestination(site, route.path).slice(1));
+      const html = await readFile(targetPath, "utf8");
+      assert.ok(html.includes(`<link rel="canonical" href="${siteOrigin(site)}${route.path}" />`), `${site}${route.path}`);
+    }
+  }
 });
 
 test("profile preview runtime receives the public backend URL injected only during the frontend build", async (context) => {
@@ -239,11 +297,11 @@ test("profile preview runtime receives the public backend URL injected only duri
   assert.equal(content.includes("must-never"), false);
 });
 
-test("the root Vercel Adapter never caches the shell document or application manifest", async () => {
+test("the root Vercel Adapter never caches pre-rendered shell documents or the application manifest", async () => {
   const vercel = await readJson<VercelConfiguration>("vercel.json");
   assert.equal(vercel.trailingSlash, false);
 
-  const noCacheSources = ["/index.html", "/application-shell-manifest.json"];
+  const noCacheSources = ["/pages/:path*", "/application-shell-manifest.json"];
   for (const source of noCacheSources) {
     assert.deepEqual(vercel.headers.find((header) => header.source === source), {
       headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
@@ -256,7 +314,7 @@ test("the unified build owns a generated application-shell manifest", () => {
   assert.equal(applicationShellManifestPath, "dist/application-shell-manifest.json");
 });
 
-test("the unified build leaves the root shell as the only application document", async (context) => {
+test("the unified build removes all standalone index.html documents after pre-rendering pages", async (context) => {
   const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "statsconnect-delivery-"));
   context.after(async () => {
     await rm(fixtureRoot, { force: true, recursive: true });
@@ -271,6 +329,7 @@ test("the unified build leaves the root shell as the only application document",
 
   removeStandaloneApplicationDocuments(fixtureRoot);
 
+  assert.equal(standaloneApplicationDocumentPaths.length, 3);
   for (const relativePath of standaloneApplicationDocumentPaths) {
     await assert.rejects(access(path.join(fixtureRoot, relativePath)));
   }

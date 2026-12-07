@@ -6,6 +6,8 @@ import { internalMutation, query } from "../_generated/server";
 
 const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000;
 const TWO_YEARS_MS = 2 * 365 * 24 * 60 * 60 * 1000;
+const ONE_HUNDRED_EIGHTY_DAYS_MS = 180 * 24 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const KEEP_FOREVER = Number.MAX_SAFE_INTEGER;
 const MAX_LEADERBOARD_ENTRIES = 200;
 
@@ -74,8 +76,11 @@ const leaderboardEntryInput = v.object({
   clanName: v.optional(v.string())
 });
 
-function stableFingerprint(value: unknown): string {
-  return JSON.stringify(value);
+async function fingerprintPair(value: unknown): Promise<{ hash: string; legacyJson: string }> {
+  const legacyJson = JSON.stringify(value);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(legacyJson));
+  const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { hash: `sha256:${hash}`, legacyJson };
 }
 
 function withoutUndefined<T extends Record<string, unknown>>(value: T): T {
@@ -92,17 +97,23 @@ export const recordPlayerSnapshot = internalMutation({
   returns: v.object({ inserted: v.boolean() }),
   handler: async (ctx, args) => {
     const player = args.player;
-    const fingerprint = stableFingerprint(player);
+    const { hash, legacyJson } = await fingerprintPair(player);
+    const retentionMs = args.source === "battle_log" ? ONE_HUNDRED_EIGHTY_DAYS_MS : THREE_YEARS_MS;
+    const retentionAt = args.observedAt + retentionMs;
     const latest = await ctx.db
       .query("clashPlayerSnapshots")
       .withIndex("by_tag_and_source_and_observed_at", (q) => q.eq("tag", player.tag).eq("source", args.source))
       .order("desc")
       .first();
 
-    if (latest?.fingerprint === fingerprint) {
+    if (latest && (latest.fingerprint === hash || latest.fingerprint === legacyJson)) {
+      if (args.observedAt - latest.lastObservedAt < ONE_DAY_MS && latest.fingerprint === hash) {
+        return { inserted: false };
+      }
       await ctx.db.patch(latest._id, {
+        fingerprint: hash,
         lastObservedAt: args.observedAt,
-        retentionAt: args.observedAt + THREE_YEARS_MS
+        retentionAt
       });
       return { inserted: false };
     }
@@ -110,10 +121,10 @@ export const recordPlayerSnapshot = internalMutation({
     await ctx.db.insert("clashPlayerSnapshots", {
       ...player,
       source: args.source,
-      fingerprint,
+      fingerprint: hash,
       observedAt: args.observedAt,
       lastObservedAt: args.observedAt,
-      retentionAt: args.observedAt + THREE_YEARS_MS
+      retentionAt
     });
     return { inserted: true };
   }
@@ -140,7 +151,7 @@ export const recordLeaderboardSnapshot = internalMutation({
     const entries = args.entries
       .slice(0, MAX_LEADERBOARD_ENTRIES)
       .map((entry) => withoutUndefined(entry));
-    const fingerprint = stableFingerprint(entries);
+    const { hash, legacyJson } = await fingerprintPair(entries);
     const board = await ctx.db
       .query("clashLeaderboardBoards")
       .withIndex("by_key", (q) => q.eq("key", args.board.key))
@@ -151,8 +162,8 @@ export const recordLeaderboardSnapshot = internalMutation({
       .order("desc")
       .first();
 
-    if (latest?.fingerprint === fingerprint) {
-      await ctx.db.patch(latest._id, { lastObservedAt: args.observedAt });
+    if (latest && (latest.fingerprint === hash || latest.fingerprint === legacyJson)) {
+      await ctx.db.patch(latest._id, { fingerprint: hash, lastObservedAt: args.observedAt });
       if (board) await ctx.db.patch(board._id, { ...args.board, lastObservedAt: args.observedAt });
       return { inserted: false, entryCount: entries.length };
     }
@@ -160,7 +171,7 @@ export const recordLeaderboardSnapshot = internalMutation({
     const baseline = !latest;
     const snapshotId = await ctx.db.insert("clashLeaderboardSnapshots", {
       boardKey: args.board.key,
-      fingerprint,
+      fingerprint: hash,
       observedAt: args.observedAt,
       lastObservedAt: args.observedAt,
       entryCount: entries.length,

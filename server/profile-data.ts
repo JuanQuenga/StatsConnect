@@ -1,16 +1,32 @@
 import { ConvexHttpClient } from "convex/browser";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { profilePreviewConfigPath, profilePreviewConfiguration, type ProfilePreviewConfiguration } from "../shared/profile-preview-config.ts";
 import { api } from "../packages/backend/convex/_generated/api.js";
 import { mapPlayerBundle } from "../apps/clashcrown/src/lib/clash/mappers.ts";
 import type { Player } from "../apps/clashcrown/src/lib/clash/domain.ts";
 import type { PlayerProfile } from "../apps/brawlstats/src/lib/types.ts";
 import type { ProfileCardAnalytics } from "../apps/brawlstats/src/lib/profile-card.ts";
+import { configuredBackend } from "./backend-config.ts";
+
+export { configuredBackend };
 
 export type ProfileIdentity = { game: "cr" | "bs"; tag: string };
 export type LoadedProfile = { game: "cr"; player: Player } | { game: "bs"; player: PlayerProfile; analytics?: ProfileCardAnalytics };
+export type LoadProfileOptions = { includeAnalytics?: boolean; includeBattles?: boolean };
+
 export const profileCacheControl = "public, max-age=60, s-maxage=300, stale-while-revalidate=300";
+export const profileImageCacheControl = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+
+const convexClients = new Map<string, ConvexHttpClient>();
+
+export function convexHttpClient(convexUrl: string): ConvexHttpClient {
+  let client = convexClients.get(convexUrl);
+  if (!client) {
+    client = new ConvexHttpClient(convexUrl, {
+      fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(12000) }),
+    });
+    convexClients.set(convexUrl, client);
+  }
+  return client;
+}
 
 export function profileIdentity(url: URL): ProfileIdentity | undefined {
   const game = url.searchParams.get("game");
@@ -30,17 +46,6 @@ export function profileImageUrl(identity: ProfileIdentity): string {
   url.searchParams.set("game", identity.game);
   url.searchParams.set("tag", identity.tag);
   return url.toString();
-}
-
-export async function configuredBackend(): Promise<ProfilePreviewConfiguration> {
-  const environment = profilePreviewConfiguration(process.env);
-  if (environment) return environment;
-  try {
-    const source = record(JSON.parse(await readFile(path.join(process.cwd(), profilePreviewConfigPath), "utf8")));
-    const built = profilePreviewConfiguration({ CONVEX_URL: string(source.convexUrl), CONVEX_SITE_URL: string(source.convexSiteUrl) });
-    if (built) return built;
-  } catch { /* Missing build configuration gets the same honest fallback as missing runtime configuration. */ }
-  throw new Error("Profile preview backend is not configured");
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -80,20 +85,26 @@ function brawlPlayer(value: unknown): PlayerProfile {
   };
 }
 
-export async function loadProfile(identity: ProfileIdentity): Promise<LoadedProfile> {
+export async function loadProfile(
+  identity: ProfileIdentity,
+  options: LoadProfileOptions = {},
+): Promise<LoadedProfile> {
+  const includeAnalytics = options.includeAnalytics ?? true;
+  const includeBattles = options.includeBattles ?? true;
   const { convexUrl, convexSiteUrl } = await configuredBackend();
   if (identity.game === "cr") {
-    const client = new ConvexHttpClient(convexUrl, { fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(12000) }) });
+    const client = convexHttpClient(convexUrl);
     const payload = await client.action(api.clash.clashApi.getPlayerBundle, { tag: identity.tag });
     return { game: "cr", player: mapPlayerBundle(payload) };
   }
   const url = new URL("/api/player", convexSiteUrl);
   url.searchParams.set("tag", `#${identity.tag}`);
+  if (!includeBattles) url.searchParams.set("includeBattles", "0");
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`Player lookup failed with ${response.status}`);
   const payload = record(await response.json());
   const player = brawlPlayer(payload.player);
-  const analytics = await brawlAnalytics(convexSiteUrl, identity.tag);
+  const analytics = includeAnalytics ? await brawlAnalytics(convexSiteUrl, identity.tag) : undefined;
   return { game: "bs", player, analytics };
 }
 
