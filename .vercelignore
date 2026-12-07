@@ -4,8 +4,6 @@
 .wrangler/**
 .pnpm-store
 .pnpm-store/**
-.git
-.git/**
 node_modules
 **/node_modules/**
 dist
