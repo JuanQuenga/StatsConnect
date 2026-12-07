@@ -8,9 +8,15 @@ const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
 export const staticPagesDirectory = "pages";
 
-/** Maps a site + canonical route path to its pre-rendered static HTML path under dist/. */
-export function staticPageDestination(site: SiteId, routePath: string): string {
+/** Maps a site + canonical route path to its on-disk HTML file path relative to dist/. */
+export function staticPageFilePath(site: SiteId, routePath: string): string {
   const suffix = routePath === "/" ? "/index.html" : `${routePath}.html`;
+  return `${staticPagesDirectory}/${site}${suffix}`;
+}
+
+/** Maps a site + canonical route path to its Vercel cleanUrls route destination. */
+export function staticPageDestination(site: SiteId, routePath: string): string {
+  const suffix = routePath === "/" ? "" : routePath;
   return `/${staticPagesDirectory}/${site}${suffix}`;
 }
 
@@ -22,13 +28,13 @@ export function staticPageDestination(site: SiteId, routePath: string): string {
 export function writeStaticSitePages(rootDirectory = repositoryRoot): void {
   const shell = readFileSync(path.join(rootDirectory, "dist/index.html"), "utf8");
 
-  const writePage = (destination: string, html: string) => {
-    const filePath = path.join(rootDirectory, "dist", destination.replace(/^\/+/, ""));
+  const writePage = (filePathRelativeToDist: string, html: string) => {
+    const filePath = path.join(rootDirectory, "dist", filePathRelativeToDist.replace(/^\/+/, ""));
     mkdirSync(path.dirname(filePath), { recursive: true });
     writeFileSync(filePath, html, "utf8");
   };
 
-  writePage(staticPageDestination("hub", "/"), shell);
+  writePage(staticPageFilePath("hub", "/"), shell);
 
   for (const site of ["cr", "bs", "hub"] as const) {
     for (const route of siteShellRoutes(site)) {
@@ -36,7 +42,7 @@ export function writeStaticSitePages(rootDirectory = repositoryRoot): void {
       if (!parts) throw new Error(`Missing static site page parts for ${site}:${route.path}`);
       const withHead = injectDocumentHead(shell, parts.tags);
       const html = parts.body ? injectStaticBody(withHead, parts.body) : withHead;
-      writePage(staticPageDestination(site, route.path), html);
+      writePage(staticPageFilePath(site, route.path), html);
     }
   }
 }

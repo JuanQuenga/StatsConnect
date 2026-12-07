@@ -17,7 +17,7 @@ import {
   viteOutputDirectory,
   writeProfilePreviewConfiguration,
 } from "./production-delivery.ts";
-import { staticPageDestination, writeStaticSitePages } from "./static-site-pages.ts";
+import { staticPageDestination, staticPageFilePath, writeStaticSitePages } from "./static-site-pages.ts";
 import { profilePreviewConfigPath } from "../shared/profile-preview-config.ts";
 import { siteOrigin, siteShellRoutes } from "../shared/site-routes.ts";
 
@@ -223,14 +223,14 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     })),
   ];
   const fallbackRewrites = [
-    { source: "/bs", destination: "/pages/bs/index.html" },
-    { source: "/bs/:path*", destination: "/pages/bs/index.html" },
-    { source: "/cr", destination: "/pages/cr/index.html" },
-    { source: "/cr/:path*", destination: "/pages/cr/index.html" },
-    { source: "/:path*", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/pages/cr/index.html" },
-    { source: "/:path*", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/pages/bs/index.html" },
-    { source: "/", destination: "/pages/hub/index.html" },
-    { source: "/:path*", destination: "/pages/hub/index.html" },
+    { source: "/bs", destination: "/pages/bs" },
+    { source: "/bs/:path*", destination: "/pages/bs" },
+    { source: "/cr", destination: "/pages/cr" },
+    { source: "/cr/:path*", destination: "/pages/cr" },
+    { source: "/:path*", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/pages/cr" },
+    { source: "/:path*", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/pages/bs" },
+    { source: "/", destination: "/pages/hub" },
+    { source: "/:path*", destination: "/pages/hub" },
   ];
   assert.deepEqual(vercel.rewrites, [
     { source: "/api/profile-image", destination: "/api/profile-image" },
@@ -277,7 +277,7 @@ test("static site pages pre-render every static site-shell route under dist/page
   assert.match(hubHome, /<link rel="canonical" href="https:\/\/statsconnect\.app\/"/);
   for (const site of ["cr", "bs", "hub"] as const) {
     for (const route of siteShellRoutes(site)) {
-      const targetPath = path.join(fixtureRoot, "dist", staticPageDestination(site, route.path).slice(1));
+      const targetPath = path.join(fixtureRoot, "dist", staticPageFilePath(site, route.path));
       const html = await readFile(targetPath, "utf8");
       assert.ok(html.includes(`<link rel="canonical" href="${siteOrigin(site)}${route.path}" />`), `${site}${route.path}`);
     }
