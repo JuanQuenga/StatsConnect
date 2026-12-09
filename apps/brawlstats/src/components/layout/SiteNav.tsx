@@ -60,7 +60,6 @@ export function SiteNav() {
   ];
   return (
     <SiteNavigation
-      accentColor="#ffd21f"
       currentSite="brawl-stars"
       account={auth.account ? {
         avatarUrl: auth.account.image ?? undefined,

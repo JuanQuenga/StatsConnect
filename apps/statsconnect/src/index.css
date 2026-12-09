@@ -48,32 +48,25 @@
   --secondary-foreground: #f3f1ee;
   --muted: #1a191c;
   --muted-foreground: #9f9ba5;
-  --accent: #a99af0;
-  --accent-foreground: #0b0a0c;
+  --accent: var(--game-accent);
+  --accent-foreground: var(--game-on-accent);
   --destructive: #fb7185;
   --border: rgba(243, 241, 238, 0.11);
   --input: rgba(243, 241, 238, 0.18);
-  --ring: #a99af0;
-  --ambient: #a99af0;
-  --ambient-2: #7cc6df;
-  --game-accent: #a99af0;
-  --game-accent-2: #7cc6df;
+  --ring: var(--game-accent);
 }
 
-[data-game="clash-royale"],
-[data-ambient="clash-royale"] {
-  --game-accent: #c77dff;
-  --game-accent-2: #efd67d;
-  --ambient: #a855f7;
-  --ambient-2: #6f86ff;
+/* --game-* come from virtual:statsconnect-skins.css. `data-game` is on <html>,
+   on the Stage (follows the lit game tile) and on per-game tiles and panels;
+   re-declaring here makes the ambient tokens resolve per element. */
+:root,
+[data-game] {
+  --ambient: var(--game-accent);
+  --ambient-2: var(--game-glow);
 }
 
-[data-game="brawl-stars"],
-[data-ambient="brawl-stars"] {
-  --game-accent: #ff4f9a;
-  --game-accent-2: #ffd23f;
-  --ambient: #ff4f9a;
-  --ambient-2: #53d3ff;
+[data-game="clash-royale"] {
+  --ambient: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 85%, black) 38%, var(--game-accent));
 }
 
 @layer base {
@@ -339,23 +332,23 @@
 .hub-game-grid { display: grid; grid-template-columns: 1.07fr .93fr; gap: clamp(2rem, 5vw, 5rem); align-items: start; }
 .game-channel { --hub-gold: #efd67d; display: block; position: relative; min-width: 0; color: #f4f1e7; text-decoration: none; }
 .hub-game-grid > .game-channel:nth-child(2) { margin-top: 7.5rem; }
-.game-channel__scene { position: relative; isolation: isolate; aspect-ratio: 1.1; overflow: hidden; background: #1a1330; }
+.game-channel__scene { position: relative; isolation: isolate; aspect-ratio: 1.1; overflow: hidden; background: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 38%, var(--game-ground)) 24%, color-mix(in oklab, black 92%, white)); }
 .game-channel:nth-child(1) .game-channel__scene { clip-path: polygon(0 0, 100% 0, 100% 88%, 84% 100%, 0 100%); }
-.game-channel:nth-child(2) .game-channel__scene { clip-path: polygon(0 0, 84% 0, 100% 12%, 100% 100%, 0 100%); background: #2b1228; }
+.game-channel:nth-child(2) .game-channel__scene { clip-path: polygon(0 0, 84% 0, 100% 12%, 100% 100%, 0 100%); }
+.game-channel[data-game="brawl-stars"] .game-channel__scene { background: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 60%, var(--game-ground)) 32%, color-mix(in oklab, black 96%, white)); }
 .game-channel__art, .game-channel__scrim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .game-channel__art { object-fit: cover; object-position: center; transition: transform 800ms cubic-bezier(.2, .65, .2, 1), filter 500ms ease; }
 .game-channel__scrim { background: linear-gradient(0deg, #090b14aa, transparent 35%), linear-gradient(180deg, #131c3433, transparent 40%); }
 .game-channel:hover .game-channel__art, .game-channel:focus-visible .game-channel__art { transform: scale(1.05); filter: saturate(1.12); }
 .game-channel__wordmark { position: absolute; z-index: 1; left: 1.25rem; top: 1rem; font: 700 clamp(4rem, 7vw, 6.5rem)/1 "Barlow Condensed", Impact, sans-serif; letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1px #fff9; opacity: .85; pointer-events: none; }
-.game-channel__entry { position: absolute; z-index: 2; bottom: 1.75rem; left: 1.5rem; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 50%; background: #c77dff; color: #120a24; transition: transform 250ms ease; }
-.game-channel:nth-child(2) .game-channel__entry { background: #ff4f9a; color: #fff; }
+.game-channel__entry { position: absolute; z-index: 2; bottom: 1.75rem; left: 1.5rem; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--game-accent); color: var(--game-on-accent); transition: transform 250ms ease; }
 .game-channel__entry svg { width: 1.5rem; transform: rotate(-35deg); }
 .game-channel:hover .game-channel__entry { transform: rotate(35deg); }
 .game-channel__copy { position: relative; padding: 1.65rem 0 0; }
 .game-channel__copy h3 { font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(2.75rem, 4.7vw, 4.3rem); line-height: .9; text-transform: uppercase; }
 .game-channel__copy p { max-width: 26rem; margin-top: .9rem; color: #a5a19a; font-size: .9rem; line-height: 1.65; }
-.game-channel__action { display: flex; align-items: center; gap: .65rem; margin-top: 1rem; color: #d69eff; font-size: .8rem; font-weight: 650; }
-.game-channel:nth-child(2) .game-channel__action { color: #ff78b4; }
+.game-channel__action { display: flex; align-items: center; gap: .65rem; margin-top: 1rem; color: color-mix(in oklab, var(--game-accent) 76%, white); font-size: .8rem; font-weight: 650; }
+.game-channel[data-game="brawl-stars"] .game-channel__action { color: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 23%, white) 26%, var(--game-accent)); }
 .game-channel__action svg { width: 1rem; height: 1rem; transition: transform 180ms ease; }
 .game-channel:hover .game-channel__action svg { transform: translateX(4px); }
 .profile-tile .profile-game-art { opacity: .36; mask-image: linear-gradient(90deg, transparent, #000); }
@@ -386,7 +379,7 @@
 .connect-stage__wordmark { position: absolute; left: 1.5rem; top: 1rem; font: 700 clamp(4rem, 8vw, 7rem)/1 "Barlow Condensed", Impact, sans-serif; letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1px #fff9; pointer-events: none; }
 .connect-stage__steps { display: grid; gap: .8rem; max-width: 22rem; }
 .connect-stage__steps li { display: flex; align-items: center; gap: .85rem; color: #e9e6df; font-size: .875rem; line-height: 1.4; }
-.connect-stage__steps span { display: grid; flex: none; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; color: #0b0a0c; background: var(--game-accent); font: 700 .95rem/1 "Barlow Condensed", Impact, sans-serif; }
+.connect-stage__steps span { display: grid; flex: none; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; color: var(--game-on-accent); background: var(--game-accent); font: 700 .95rem/1 "Barlow Condensed", Impact, sans-serif; }
 .connect-stage__panel { display: flex; flex-direction: column; padding: clamp(1.75rem, 4vw, 3.25rem); }
 .connect-stage__back { display: inline-flex; align-self: start; align-items: center; gap: .4rem; min-height: 2.5rem; margin-top: -.5rem; color: var(--muted-foreground); font-size: .8rem; font-weight: 600; transition: color 150ms ease; }
 .connect-stage__back:hover { color: var(--foreground); }

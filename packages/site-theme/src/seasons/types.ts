@@ -11,6 +11,10 @@ export type SeasonGameEntry = Readonly<{
   accent?: HexColor;
   /** Overrides the skin accent2 for this season. */
   accent2?: HexColor;
+  /** Overrides the skin glow (cool counter-light) for this season. */
+  glow?: HexColor;
+  /** Overrides the skin ground (hue the legacy game chrome is tinted from) for this season. */
+  ground?: HexColor;
   /** Focus of the `hero` (or hub `hero-wide`) slot. */
   heroFocus: FocusPoint;
   /** Focus of the hub `hero-mobile` slot. */

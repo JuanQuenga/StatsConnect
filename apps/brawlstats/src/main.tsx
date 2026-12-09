@@ -16,6 +16,7 @@ import {
   BrawlStatsRouteError,
 } from "./components/AppErrorPage";
 import "@fontsource/lilita-one/latin-400.css";
+import "virtual:statsconnect-skins.css";
 import "./index.css";
 import { initializePwa } from "./lib/pwa";
 import { routeTree } from "./routeTree.gen";
@@ -77,6 +78,10 @@ function localHref(href: string): string {
 }
 
 export function mountApplication(rootElement: HTMLElement): MountedStatsConnectApplication {
+  // Selects this site's Game Skin from virtual:statsconnect-skins.css. Set on <html>
+  // so `:root` tokens derived from --game-* resolve against this game, both
+  // standalone and when the hub's application shell mounts this app.
+  document.documentElement.dataset.game = "brawl-stars";
   const removeGlobalErrorHandlers = installGlobalErrorHandlers(APP_NAME);
   const queryClient = new QueryClient({
     defaultOptions: {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { statsConnectTheme } from "@statsconnect/site-theme/vite-plugin";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 import { adsensePlugin } from "../../scripts/adsense-vite.ts";
@@ -32,6 +33,7 @@ function requiredMobileDevValue(name: string): string {
 export default defineConfig({
   base: unifiedBuild ? viteBasePath(delivery.id) : "/",
   plugins: [
+    statsConnectTheme(),
     TanStackRouterVite({
       target: "react",
       autoCodeSplitting: true,

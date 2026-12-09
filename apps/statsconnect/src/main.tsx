@@ -1,4 +1,5 @@
 import "./instrumentation";
+import "virtual:statsconnect-skins.css";
 import "./index.css";
 import { mountApplication } from "./application";
 import { startApplicationShell } from "./application-shell";

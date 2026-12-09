@@ -1,6 +1,7 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { statsConnectTheme } from "@statsconnect/site-theme/vite-plugin";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { defineConfig, loadEnv } from "vite";
 import { brawler3dAssetsPlugin } from "./brawl-3d-assets-plugin";
@@ -29,6 +30,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: unifiedBuild ? viteBasePath(delivery.id) : "/",
     plugins: [
+      statsConnectTheme(),
       TanStackRouterVite({
         target: "react",
         autoCodeSplitting: true,

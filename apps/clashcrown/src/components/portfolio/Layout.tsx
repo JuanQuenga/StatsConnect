@@ -77,7 +77,6 @@ export function Layout({ children, variant = "profile" }: { children: React.Reac
         Skip to content
       </a>
       <SiteNavigation
-        accentColor="#4fc8ff"
         currentSite="clash-royale"
         account={auth.account ? {
           avatarUrl: auth.account.image ?? undefined,

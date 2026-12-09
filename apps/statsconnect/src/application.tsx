@@ -53,6 +53,10 @@ function localHref(href: string): string {
 }
 
 export function mountApplication(rootElement: HTMLElement): MountedStatsConnectApplication {
+  // Selects this site's Game Skin from virtual:statsconnect-skins.css. Set on <html>
+  // so `:root` tokens derived from --game-* resolve against this game, both
+  // standalone and when the hub's application shell mounts this app.
+  document.documentElement.dataset.game = "hub";
   const removeGlobalErrorHandlers = installGlobalErrorHandlers(APP_NAME);
   const queryClient = new QueryClient({
     defaultOptions: {

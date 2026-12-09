@@ -18,14 +18,22 @@ export const season = {
       label: "Season 90",
       accent: "#c77dff", // hub [data-game="clash-royale"] --game-accent
       accent2: "#efd67d",
+      glow: "#6f86ff", // hub [data-game="clash-royale"] --ambient-2
+      // Twilight indigo-violet chrome: every Season 90 surface, border and bar in
+      // globals.css, arena.css and site-navigation.css is this mixed with black/white.
+      ground: "#6a3cff",
       // .royale-hero .arena-hero-frame-art: background-position center 35%
       heroFocus: "50% 35%",
-      art: ["hero", "scene", "bust"],
+      // scene-wide: the 2172×724 crop used by the mobile nav bar and the profile hero
+      art: ["hero", "scene", "bust", "scene-wide"],
     },
     "brawl-stars": {
       label: "Toyland",
       accent: "#ff4f9a", // hub [data-game="brawl-stars"] --game-accent
       accent2: "#ffd23f",
+      glow: "#53d3ff", // hub --ambient-2 and Brawl --chart-3
+      // Toyland royal indigo-plum chrome: Brawl index.css and the nav are this mixed with black/white.
+      ground: "#584bd0",
       // .brawl-hero::before: background center top
       heroFocus: "50% 0%",
       // hero-subject: the transparent Rey & Ruby cutout layered over the hero

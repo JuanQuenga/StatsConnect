@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ConnectTagForm } from "@/components/connect-tag-form";
 import { handleGameDestinationClick } from "@/lib/application-navigation";
 import { gameName, isGameId, type GameId } from "@/lib/contracts";
+import { seasonArt } from "virtual:statsconnect-season-art";
 
 export const Route = createFileRoute("/connect/$game")({
   beforeLoad: ({ params }) => {
@@ -33,7 +34,7 @@ function ConnectGamePage() {
   return (
     <section data-game={game} className="connect-stage boot-in">
       <div className="connect-stage__art">
-        <img src={`/games/generated/${game}-2026-feature.webp`} alt="" aria-hidden />
+        <img src={seasonArt[game].scene} alt="" aria-hidden />
         <span className="connect-stage__wordmark" aria-hidden>
           {game === "clash-royale" ? "ROYALE" : "BRAWL"}
         </span>

@@ -5,24 +5,9 @@
   --sc-nav-sticky-height: calc(var(--sc-nav-network-height) + var(--sc-nav-site-height));
 }
 
-@font-face {
-  font-family: "SC Nav TotalBlack";
-  src: url("/brand/nav/TotalBlackVF.otf") format("opentype");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "SC Nav Supercell";
-  src: url("/brand/nav/supercell-webfont.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 .sc-nav {
-  --sc-nav-accent: #f5c85b;
+  /* --game-* come from virtual:statsconnect-skins.css, selected by data-game on <html>. */
+  --sc-nav-accent: var(--game-accent);
   --sc-nav-width: 1280px;
   --sc-nav-bg: rgba(12, 11, 18, .94);
   --sc-nav-network-bg: #07070b;
@@ -41,62 +26,65 @@
   font-family: ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Clash Royale's Season 90 visual language: twilight indigo and Evolution
-   amethyst violet accents harmonizing with Evolved Archer Queen. */
+/* Game chrome is derived from the live Season's --game-ground and --game-accent;
+   no Season colour is written here. Clash Royale: twilight indigo-violet. */
 .sc-nav[data-site="clash-royale"] {
-  --sc-nav-accent: #c986ff;
-  --sc-nav-bg: rgba(18, 13, 44, .96);
-  --sc-nav-network-bg: #0f0b26;
-  --sc-nav-border: rgba(196, 142, 255, .24);
-  --sc-nav-text: #f7f3ff;
-  --sc-nav-muted: #b6acd9;
-  --sc-nav-panel: #19133a;
-  background: #0f0b26;
+  --sc-nav-bg-solid: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 78%, white) 29%, black);
+  --sc-nav-bg: color-mix(in oklab, var(--sc-nav-bg-solid) 96%, transparent);
+  --sc-nav-network-bg: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 75%, white) 27%, black);
+  --sc-nav-border-solid: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 86%, var(--game-ground)) 84%, white);
+  --sc-nav-border: color-mix(in oklab, var(--sc-nav-border-solid) 24%, transparent);
+  --sc-nav-text: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 69%, var(--game-ground)) 9%, white);
+  --sc-nav-muted: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 51%, var(--game-ground)) 28%, color-mix(in oklab, black 18%, white));
+  --sc-nav-panel: color-mix(in oklab, color-mix(in oklab, black 90%, white) 73%, var(--game-ground));
+  --sc-nav-hover: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 94%, white) 15%, transparent);
+  background: var(--sc-nav-network-bg);
 }
 
 .sc-nav[data-site="clash-royale"] .sc-nav__network {
-  background: linear-gradient(180deg, #17113b 0%, #0f0b26 100%);
-  border-bottom-color: rgba(196, 142, 255, .18);
+  background: linear-gradient(180deg, color-mix(in oklab, color-mix(in oklab, var(--game-ground) 84%, white) 35%, black) 0%, var(--sc-nav-network-bg) 100%);
+  border-bottom-color: color-mix(in oklab, var(--sc-nav-border-solid) 18%, transparent);
 }
 
 .sc-nav[data-site="clash-royale"] .sc-nav__site {
-  background: linear-gradient(180deg, rgba(28, 20, 68, .97) 0%, rgba(18, 13, 44, .97) 100%);
+  background: linear-gradient(180deg, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, black 92%, white) 67%, var(--game-ground)) 97%, transparent) 0%, color-mix(in oklab, var(--sc-nav-bg-solid) 97%, transparent) 100%);
 }
 
 .sc-nav[data-site="clash-royale"] .sc-nav__network-sites a:hover,
 .sc-nav[data-site="clash-royale"] .sc-nav__network-sites a[aria-current="page"],
 .sc-nav[data-site="clash-royale"] .sc-nav__link:hover,
 .sc-nav[data-site="clash-royale"] .sc-nav__link[aria-current="page"] {
-  background: rgba(201, 134, 255, .15);
+  background: var(--sc-nav-hover);
 }
 
-/* Brawl Stars' Brawlidays Toyland visual language: royal indigo-plum chrome
-   with Ruby hot-pink accents harmonizing with Rey & Ruby. */
+/* Brawl Stars: royal indigo-plum chrome with accent-tinted borders. */
 .sc-nav[data-site="brawl-stars"] {
-  --sc-nav-accent: #ff5ca8;
-  --sc-nav-bg: rgba(20, 14, 42, .96);
-  --sc-nav-network-bg: #120d29;
-  --sc-nav-border: rgba(255, 115, 180, .24);
-  --sc-nav-text: #fff5fa;
-  --sc-nav-muted: #c2b4dd;
-  --sc-nav-panel: #1e153f;
-  background: #120d29;
+  --sc-nav-bg-solid: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 14%, var(--game-ground)) 33%, black);
+  --sc-nav-bg: color-mix(in oklab, var(--sc-nav-bg-solid) 96%, transparent);
+  --sc-nav-network-bg: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 12%, var(--game-ground)) 33%, black);
+  --sc-nav-border-solid: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 27%, white) 23%, var(--game-accent));
+  --sc-nav-border: color-mix(in oklab, var(--sc-nav-border-solid) 24%, transparent);
+  --sc-nav-text: color-mix(in oklab, var(--game-accent) 6%, white);
+  --sc-nav-muted: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 26%, var(--game-ground)) 35%, color-mix(in oklab, black 7%, white));
+  --sc-nav-panel: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 8%, black) 61%, var(--game-ground));
+  --sc-nav-hover: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-ground) 37%, white) 11%, var(--game-accent)) 15%, transparent);
+  background: var(--sc-nav-network-bg);
 }
 
 .sc-nav[data-site="brawl-stars"] .sc-nav__network {
-  background: linear-gradient(180deg, #1c133c 0%, #120d29 100%);
-  border-bottom-color: rgba(255, 115, 180, .18);
+  background: linear-gradient(180deg, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 9%, black) 63%, var(--game-ground)) 0%, var(--sc-nav-network-bg) 100%);
+  border-bottom-color: color-mix(in oklab, var(--sc-nav-border-solid) 18%, transparent);
 }
 
 .sc-nav[data-site="brawl-stars"] .sc-nav__site {
-  background: linear-gradient(180deg, rgba(31, 21, 66, .97) 0%, rgba(20, 14, 42, .97) 100%);
+  background: linear-gradient(180deg, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 11%, var(--game-ground)) 45%, black) 97%, transparent) 0%, color-mix(in oklab, var(--sc-nav-bg-solid) 97%, transparent) 100%);
 }
 
 .sc-nav[data-site="brawl-stars"] .sc-nav__network-sites a:hover,
 .sc-nav[data-site="brawl-stars"] .sc-nav__network-sites a[aria-current="page"],
 .sc-nav[data-site="brawl-stars"] .sc-nav__link:hover,
 .sc-nav[data-site="brawl-stars"] .sc-nav__link[aria-current="page"] {
-  background: rgba(255, 92, 168, .15);
+  background: var(--sc-nav-hover);
 }
 
 .sc-nav a:focus-visible,
@@ -494,7 +482,7 @@
   flex: none;
   border-radius: 50%;
   object-fit: cover;
-  color: #08070b;
+  color: var(--game-on-accent);
   background: var(--sc-nav-accent);
   font-size: 10px;
   font-weight: 850;
@@ -548,7 +536,7 @@
   gap: 7px;
   border: 0;
   padding: 0 15px;
-  color: #0b1220;
+  color: var(--game-on-accent);
   background: var(--sc-nav-accent, #d96bf3);
   font: 750 12px/1 inherit;
   cursor: pointer;
@@ -680,7 +668,7 @@
   }
 
   .sc-nav[data-site="statsconnect"] .sc-nav__mobile-bar::before {
-    background-image: linear-gradient(90deg, rgba(8, 11, 26, .90), rgba(9, 14, 30, .67) 55%, rgba(8, 11, 26, .87)), url("/brand/nav/hub-nav-scene.webp");
+    background-image: linear-gradient(90deg, rgba(8, 11, 26, .90), rgba(9, 14, 30, .67) 55%, rgba(8, 11, 26, .87)), var(--game-art-scene-wide);
     background-position: center, center 42%;
   }
 
@@ -688,13 +676,13 @@
   .sc-nav[data-site="brawl-stars"] { --sc-nav-network-bg: #11132b; }
 
   .sc-nav[data-site="brawl-stars"] .sc-nav__mobile-bar::before {
-    background-image: linear-gradient(90deg, rgba(10, 10, 27, .91), rgba(13, 14, 32, .72) 55%, rgba(8, 11, 27, .89)), url("/brand/nav/brawl-nav-scene.webp");
+    background-image: linear-gradient(90deg, rgba(10, 10, 27, .91), rgba(13, 14, 32, .72) 55%, rgba(8, 11, 27, .89)), var(--game-art-scene-wide);
     background-size: cover, 145% auto;
     background-position: center, left 28%;
   }
 
   .sc-nav[data-site="clash-royale"] .sc-nav__mobile-bar::before {
-    background-image: linear-gradient(90deg, rgba(6, 16, 32, .90), rgba(8, 20, 39, .69) 55%, rgba(6, 15, 31, .88)), url("/brand/nav/clash-nav-scene.webp");
+    background-image: linear-gradient(90deg, rgba(6, 16, 32, .90), rgba(8, 20, 39, .69) 55%, rgba(6, 15, 31, .88)), var(--game-art-scene-wide);
     background-position: center, center 32%;
   }
 
@@ -807,13 +795,13 @@
 
   .sc-nav__mobile-identity-label[data-site="brawl-stars"] {
     color: #f8d875;
-    font: 400 12px/1.2 "SC Nav TotalBlack", "TotalBlack VF", ui-sans-serif, system-ui, sans-serif;
+    font: 400 12px/1.2 var(--game-wordmark-font), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: .01em;
   }
 
   .sc-nav__mobile-identity-label[data-site="clash-royale"] {
     color: #f8d875;
-    font: 400 10px/1.35 "SC Nav Supercell", "Supercell Magic", ui-sans-serif, system-ui, sans-serif;
+    font: 400 10px/1.35 var(--game-wordmark-font), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -.015em;
   }
 

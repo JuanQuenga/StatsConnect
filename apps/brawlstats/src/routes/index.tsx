@@ -20,6 +20,7 @@ import {
 import { brawlData } from "@/lib/game-data";
 import { readableMode, relativeEnd, trophies } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { seasonArt } from "virtual:statsconnect-season-art";
 import { queryListState } from "@/lib/query-list-state";
 import type { EventItem } from "@/lib/types";
 
@@ -68,8 +69,8 @@ function HomePage() {
               Clash site; the brawler lineup peeks out from behind it. */}
           <div className="relative flex min-h-[280px] items-center justify-end self-stretch sm:min-h-[380px] lg:min-h-[560px]">
             <img
-              src={`${import.meta.env.BASE_URL}assets/generated/brawlstats-hero-official.webp`}
-              alt={t("home.heroAlt")}
+              src={seasonArt["brawl-stars"]["hero-subject"]}
+              alt=""
               width={900}
               height={1125}
               fetchPriority="high"

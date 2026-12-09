@@ -20,11 +20,12 @@ function Stage() {
   return (
     <div
       data-ambient={ambient ?? undefined}
+      data-game={ambient ?? "hub"}
       className="relative flex min-h-screen flex-col"
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-6 focus:top-6 focus:z-[70] focus:bg-[var(--ambient)] focus:px-5 focus:py-3 focus:font-display focus:text-sm focus:font-bold focus:uppercase focus:tracking-widest focus:text-[#04121b]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-6 focus:top-6 focus:z-[70] focus:bg-[var(--ambient)] focus:px-5 focus:py-3 focus:font-display focus:text-sm focus:font-bold focus:uppercase focus:tracking-widest focus:text-[var(--game-on-accent)]"
       >
         Skip to content
       </a>

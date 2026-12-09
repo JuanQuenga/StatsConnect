@@ -43,24 +43,25 @@
    * tokens are the light report palette; the wall and heroes carry the art. */
   color-scheme: light;
   --radius: 0.7rem;
-  --background: #0d0a22;
-  --foreground: #1b1742;
+  /* Season chrome is derived from --game-ground / --game-accent (virtual:statsconnect-skins.css). */
+  --background: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 74%, white) 25%, black);
+  --foreground: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 32%, black) 92%, white);
   --card: #fff;
-  --card-foreground: #1b1742;
+  --card-foreground: var(--foreground);
   --popover: #fff;
-  --popover-foreground: #1b1742;
-  --primary: #5b38d6;
+  --popover-foreground: var(--foreground);
+  --primary: color-mix(in oklab, color-mix(in oklab, black 83%, white) 15%, var(--game-ground));
   --primary-foreground: #fff;
-  --secondary: #efedf8;
-  --secondary-foreground: #1b1742;
-  --muted-surface: #efedf8;
-  --muted-foreground: #5e5980;
+  --secondary: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 36%, var(--game-ground)) 6%, color-mix(in oklab, black 3%, white));
+  --secondary-foreground: var(--foreground);
+  --muted-surface: var(--secondary);
+  --muted-foreground: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 25%, var(--game-ground)) 26%, color-mix(in oklab, black 55%, white));
   --accent: #ffd45c;
   --accent-foreground: #342300;
   --destructive: #b03a4a;
-  --border: #e1deef;
-  --input: #cbc4e0;
-  --ring: #a875ff;
+  --border: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 43%, var(--game-ground)) 10%, color-mix(in oklab, black 6%, white));
+  --input: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 57%, var(--game-ground)) 18%, color-mix(in oklab, black 12%, white));
+  --ring: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 63%, var(--game-ground)) 93%, white);
   --page-width: 1280px;
   --font-ui: ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-display: "Supercell Magic", var(--font-ui);
@@ -71,11 +72,11 @@
   --line-soft: color-mix(in srgb, var(--border) 48%, transparent);
   --text: var(--foreground);
   --muted: var(--muted-foreground);
-  --blue: #5234bd;
-  --bright-blue: #9666ff;
+  --blue: color-mix(in oklab, color-mix(in oklab, black 85%, white) 24%, var(--game-ground));
+  --bright-blue: color-mix(in oklab, var(--game-accent) 52%, var(--game-ground));
   --gold: #ffd45c;
-  --ink: #16143a;
-  --copy: #474166;
+  --ink: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 29%, black) 93%, white);
+  --copy: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 35%, var(--game-ground)) 27%, color-mix(in oklab, black 68%, white));
   --wall: #b7acbd;
 }
 
@@ -3235,7 +3236,7 @@ a:hover .entity-cell strong { color: #07569f; }
   background-image:
     linear-gradient(90deg, rgba(4, 16, 32, .72) 0%, rgba(4, 16, 32, .5) 36%, rgba(4, 16, 32, .16) 72%, rgba(4, 16, 32, .06) 100%),
     linear-gradient(180deg, rgba(4, 16, 32, .08) 0%, transparent 54%, rgba(4, 16, 32, .46) 100%),
-    url("/images/theme/subreddit/home-hero-v2.webp");
+    var(--game-art-hero);
   background-position: center 44%;
   background-size: cover;
   background-repeat: no-repeat;
@@ -3769,7 +3770,7 @@ a:hover .entity-cell strong { color: #07569f; }
   border-radius: 30px;
   background:
     linear-gradient(90deg, rgba(5, 17, 33, .98) 0%, rgba(7, 21, 40, .94) 48%, rgba(11, 25, 47, .55) 100%),
-    url("/images/backgrounds/hero-home-2026.webp") 78% center / cover no-repeat;
+    var(--game-art-scene-wide) 78% center / cover no-repeat;
   box-shadow: 0 38px 100px rgba(0, 0, 0, .42), inset 0 1px rgba(255, 255, 255, .07);
 }
 
@@ -6570,7 +6571,7 @@ a:hover .entity-cell strong { color: #07569f; }
   background-image:
     linear-gradient(90deg, rgba(4, 16, 32, .78) 0%, rgba(4, 16, 32, .56) 34%, rgba(4, 16, 32, .2) 66%, rgba(4, 16, 32, .08) 100%),
     linear-gradient(180deg, rgba(4, 16, 32, .14) 0%, transparent 42%, rgba(6, 18, 34, .52) 100%),
-    url("/images/theme/subreddit/home-hero-v2.webp");
+    var(--game-art-hero);
 }
 
 .site-frame-home .page-band { margin-top: 34px; padding: 30px 32px 34px; }

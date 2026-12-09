@@ -6,6 +6,7 @@ import { GameChannelTile } from "@/components/lobby/GameChannelTile";
 import { TileNav } from "@/components/lobby/TileNav";
 import { LoadingState } from "@/components/ui-helpers";
 import { games, type StatsConnectPlusOffer } from "@/lib/contracts";
+import { seasonArt } from "virtual:statsconnect-season-art";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -48,8 +49,8 @@ function LandingPage({
     <div className="hub-landing">
       <section className="hub-hero" aria-labelledby="hub-title">
         <picture className="hub-hero__worlds" aria-hidden>
-          <source media="(max-width: 640px)" srcSet="/games/generated/hub-worlds-2026-mobile.webp" />
-          <img src="/games/generated/hub-worlds-2026-wide.webp" alt="" fetchPriority="high" />
+          <source media="(max-width: 640px)" srcSet={seasonArt.hub["hero-mobile"]} />
+          <img src={seasonArt.hub["hero-wide"]} alt="" fetchPriority="high" />
         </picture>
         <div className="hub-hero__light" aria-hidden />
         <div className="hub-hero__intro boot-in">

@@ -18,7 +18,7 @@ import {
   type GameId,
   type GameShortId,
 } from "./games.ts";
-import { resolveTheme } from "./seasons/index.ts";
+import { resolveTheme, type SeasonGameEntry } from "./seasons/index.ts";
 import { currentSeason } from "./seasons/current.ts";
 import { skins } from "./skins/index.ts";
 import { shellColors } from "./tokens.ts";
@@ -89,9 +89,10 @@ test("season folders contain only declared Art Slots and no year in file names",
 });
 
 test("resolveTheme applies season overrides on top of the skin", () => {
-  assert.equal(resolveTheme("hub").accent, skins.hub.accent);
+  const hubEntry: SeasonGameEntry = currentSeason.games.hub;
+  assert.equal(resolveTheme("hub").accent, hubEntry.accent ?? skins.hub.accent);
   assert.equal(resolveTheme("clash-royale").accent, currentSeason.games["clash-royale"].accent ?? skins["clash-royale"].accent);
-  assert.equal(resolveTheme("brawl-stars").label, "Toyland");
+  assert.equal(resolveTheme("brawl-stars").label, currentSeason.games["brawl-stars"].label);
 });
 
 test("tokens.css declares exactly the values in tokens.ts and no game colour", () => {

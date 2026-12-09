@@ -9,7 +9,7 @@
  */
 
 /** Fixed-name image positions a Season fills. Files live at `seasons/<id>/<game>/<slot>.webp`. */
-export const artSlots = ["hero", "scene", "bust", "hero-wide", "hero-mobile", "hero-subject"] as const;
+export const artSlots = ["hero", "scene", "bust", "hero-wide", "hero-mobile", "hero-subject", "scene-wide"] as const;
 export type ArtSlot = (typeof artSlots)[number];
 
 export const games = [

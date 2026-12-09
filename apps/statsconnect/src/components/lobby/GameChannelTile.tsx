@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useStageLight } from "@/components/lobby/ambient";
 import type { GameId } from "@/lib/contracts";
+import { seasonArt } from "virtual:statsconnect-season-art";
 
 /** Opens the connection flow for one game. */
 export function GameChannelTile({
@@ -26,7 +27,7 @@ export function GameChannelTile({
       <div className="game-channel__scene">
         <span className="game-channel__wordmark" aria-hidden>{id === "clash-royale" ? "ROYALE" : "BRAWL"}</span>
         <img
-          src={`/games/generated/${id}-2026-feature.webp`}
+          src={seasonArt[id].scene}
           alt=""
           aria-hidden
           loading="lazy"

@@ -44,32 +44,33 @@
 }
 
 :root {
-  /* Brawl Stars Toyland palette: royal indigo-plum panels with crown gold and
-     Ruby hot-pink accents, outlined in deep ink the way the in-game UI is. */
+  /* Brawl Stars palette, derived from the live Season's --game-* tokens
+     (virtual:statsconnect-skins.css): chrome is --game-ground mixed with black
+     or white, outlined in deep ink the way the in-game UI is. No season hex here. */
   --radius: 0.75rem;
-  --background: #120f2b;
+  --background: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 84%, white) 33%, black);
   --foreground: #ffffff;
-  --card: #1f1a47;
+  --card: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 90%, white) 46%, black);
   --card-foreground: #ffffff;
-  --popover: #1f1a47;
+  --popover: var(--card);
   --popover-foreground: #ffffff;
-  --primary: #ffd23f;
-  --primary-foreground: #1c1400;
-  --secondary: #2d2466;
+  --primary: var(--game-accent-2);
+  --primary-foreground: var(--game-on-accent);
+  --secondary: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 6%, var(--game-ground)) 60%, black);
   --secondary-foreground: #ffffff;
-  --muted: #19153a;
-  --muted-foreground: #c8bfe8;
-  --accent: #ff4f9a;
-  --accent-foreground: #ffffff;
+  --muted: color-mix(in oklab, color-mix(in oklab, black 93%, white) 65%, var(--game-ground));
+  --muted-foreground: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 20%, var(--game-ground)) 34%, color-mix(in oklab, black 3%, white));
+  --accent: var(--game-accent);
+  --accent-foreground: var(--game-on-accent);
   --destructive: #ff4f6d;
-  --border: #433585;
-  --input: #50409c;
-  --ring: #ffd23f;
-  --ink: #080517;
-  --panel-top: #2c2360;
-  --chart-1: #ffd23f;
-  --chart-2: #ff4f9a;
-  --chart-3: #53d3ff;
+  --border: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 8%, var(--game-ground)) 69%, color-mix(in oklab, black 90%, white));
+  --input: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 9%, var(--game-ground)) 78%, color-mix(in oklab, black 86%, white));
+  --ring: var(--game-accent-2);
+  --ink: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 11%, var(--game-ground)) 24%, black);
+  --panel-top: color-mix(in oklab, color-mix(in oklab, var(--game-ground) 56%, black) 96%, var(--game-accent));
+  --chart-1: var(--game-accent-2);
+  --chart-2: var(--game-accent);
+  --chart-3: var(--game-glow);
   --chart-4: #b26bff;
   --chart-5: #7dff6b;
 }
@@ -125,8 +126,9 @@
 
 @layer components {
   .brawl-site-frame {
+    --brawl-arena-image: var(--game-art-hero);
     background:
-      linear-gradient(180deg, rgba(18, 15, 43, 0.24) 0, rgba(18, 15, 43, 0.6) 16rem, rgba(18, 15, 43, 0.92) 34rem, var(--background) 48rem),
+      linear-gradient(180deg, color-mix(in oklab, var(--background) 24%, transparent) 0, color-mix(in oklab, var(--background) 60%, transparent) 16rem, color-mix(in oklab, var(--background) 92%, transparent) 34rem, var(--background) 48rem),
       var(--brawl-arena-image) top center / 1920px auto no-repeat,
       var(--background);
   }
@@ -146,7 +148,7 @@
     z-index: -2;
     inset: 0;
     content: "";
-    background: var(--brawl-arena-image) center top / cover no-repeat;
+    background: var(--brawl-arena-image) var(--game-art-hero-focus) / cover no-repeat;
   }
 
   .brawl-hero::after {
@@ -155,8 +157,8 @@
     inset: 0;
     content: "";
     background:
-      linear-gradient(90deg, rgba(16, 12, 38, 0.94) 0%, rgba(18, 14, 42, 0.8) 32%, rgba(22, 16, 48, 0.28) 62%, rgba(18, 14, 42, 0.08) 100%),
-      linear-gradient(180deg, transparent 55%, rgba(18, 15, 43, 0.88) 100%);
+      linear-gradient(90deg, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 10%, var(--game-ground)) 31%, black) 94%, transparent) 0%, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 11%, var(--game-ground)) 33%, black) 80%, transparent) 32%, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 14%, var(--game-ground)) 36%, black) 28%, transparent) 62%, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 11%, var(--game-ground)) 33%, black) 8%, transparent) 100%),
+      linear-gradient(180deg, transparent 55%, color-mix(in oklab, var(--background) 88%, transparent) 100%);
   }
 
   .brawl-hero-art {
@@ -207,7 +209,7 @@
   }
 
   .brawl-chip:hover {
-    background: #3d3085;
+    background: color-mix(in oklab, color-mix(in oklab, var(--game-accent) 14%, black) 32%, var(--game-ground));
   }
 
   .brawl-chip:active {
@@ -301,7 +303,7 @@
     overflow: hidden;
     border-bottom: 3px solid var(--ink);
     background:
-      linear-gradient(90deg, rgba(16, 12, 38, 0.95) 0%, rgba(20, 15, 46, 0.84) 52%, rgba(20, 15, 46, 0.48) 100%),
+      linear-gradient(90deg, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 10%, var(--game-ground)) 31%, black) 95%, transparent) 0%, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 13%, var(--game-ground)) 35%, black) 84%, transparent) 52%, color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--game-accent) 13%, var(--game-ground)) 35%, black) 48%, transparent) 100%),
       var(--brawl-arena-image) center 38% / cover no-repeat;
   }
 
