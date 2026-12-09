@@ -1,0 +1,223 @@
+/*
+ * Network Shell tokens: one dark, dense, neutral look for every site.
+ *
+ * No game or season colour lives here. `--game-accent`, `--game-accent-2` and
+ * `--game-on-accent` come from `virtual:statsconnect-skins.css`, selected by
+ * `data-game` on the shell root. Import after Tailwind (`@import "tailwindcss"`)
+ * so the `@theme inline` block below registers utilities.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces and lines */
+  --sc-bg-0: #0b0d12; /* page canvas */
+  --sc-bg-1: #12151c; /* cards, table body, nav */
+  --sc-bg-2: #191d26; /* inputs, row hover, table header, nested panels */
+  --sc-bg-3: #212632; /* popovers, menus, dialogs */
+  --sc-line-1: #232937; /* hairline dividers and card borders */
+  --sc-line-2: #323a4b; /* control borders, emphasised dividers */
+
+  /* Text (ratios against bg-0 / bg-1 / bg-2) */
+  --sc-fg-1: #f2f4f8; /* primary text and stat values: 17.7 / 16.6 / 15.3 */
+  --sc-fg-2: #a9b1c1; /* secondary text and labels: 9.0 / 8.5 / 7.8 */
+  --sc-fg-3: #7f889b; /* captions, placeholders, column headers: 5.5 / 5.1 / 4.7 */
+  --sc-ink: #0b0d12; /* text on any accent fill, never white */
+
+  /* Semantic */
+  --sc-positive: #3ecf8e;
+  --sc-negative: #f0556a;
+  --sc-warning: #f5b83d;
+  --sc-info: #5aa9ff;
+  --sc-rank-1: #f2c14e;
+  --sc-rank-2: #c3cbd6;
+  --sc-rank-3: #c98a5b;
+
+  /* Ambient tint: derived from the accent, never hand-written per season */
+  --sc-ambient: color-mix(in oklab, var(--game-accent) 10%, var(--sc-bg-0));
+
+  /* Typography: Barlow Condensed for display, Inter for everything else */
+  --sc-font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --sc-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sc-font-wordmark: var(--game-wordmark-font, var(--sc-font-display));
+
+  --sc-text-display-xl: clamp(2.25rem, 1.25rem + 3.2vw, 3.5rem); /* 56/56, 36 on mobile */
+  --sc-text-display-xl-line: 1;
+  --sc-text-display-lg: 2.5rem; /* 40/44 */
+  --sc-text-display-lg-line: 2.75rem;
+  --sc-text-title-lg: 1.5rem; /* 24/30 */
+  --sc-text-title-lg-line: 1.875rem;
+  --sc-text-title: 1.125rem; /* 18/24 */
+  --sc-text-title-line: 1.5rem;
+  --sc-text-body: 0.875rem; /* 14/20 */
+  --sc-text-body-line: 1.25rem;
+  --sc-text-body-lg: 1rem; /* 16/24 */
+  --sc-text-body-lg-line: 1.5rem;
+  --sc-text-label: 0.75rem; /* 12/16, uppercase, +0.06em */
+  --sc-text-label-line: 1rem;
+  --sc-text-label-tracking: 0.06em;
+  --sc-text-caption: 0.6875rem; /* 11/14 */
+  --sc-text-caption-line: 0.875rem;
+  --sc-text-stat-xl: 2.25rem; /* 36/36, tabular */
+  --sc-text-stat-xl-line: 2.25rem;
+  --sc-text-stat: 1.25rem; /* 20/24, tabular */
+  --sc-text-stat-line: 1.5rem;
+
+  /* Spacing (4px base) */
+  --sc-space-1: 4px;
+  --sc-space-2: 8px;
+  --sc-space-3: 12px;
+  --sc-space-4: 16px;
+  --sc-space-5: 24px;
+  --sc-space-6: 32px;
+  --sc-space-7: 48px;
+  --sc-space-8: 64px;
+
+  /* Radius */
+  --sc-radius-badge: 4px;
+  --sc-radius-control: 6px;
+  --sc-radius-card: 8px;
+  --sc-radius-hero: 12px;
+  --sc-radius-pill: 999px;
+
+  /* Layout */
+  --sc-page-width: 1280px;
+  --sc-gutter-mobile: 16px;
+  --sc-gutter-tablet: 24px;
+  --sc-gutter-desktop: 32px;
+  --sc-row-table: 40px;
+  --sc-row-control: 36px;
+  --sc-row-control-compact: 28px;
+  --sc-topbar-network: 36px;
+  --sc-topbar-site: 52px;
+
+  /* Elevation: surface + border; shadow only on floating layers */
+  --sc-elevation-0-bg: var(--sc-bg-0);
+  --sc-elevation-0-border: transparent;
+  --sc-elevation-1-bg: var(--sc-bg-1);
+  --sc-elevation-1-border: var(--sc-line-1);
+  --sc-elevation-2-bg: var(--sc-bg-2);
+  --sc-elevation-2-border: var(--sc-line-2);
+  --sc-elevation-3-bg: var(--sc-bg-3);
+  --sc-elevation-3-border: var(--sc-line-2);
+  --sc-elevation-3-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+
+  /* shadcn names, so existing classes (bg-card, text-muted-foreground, …) keep working */
+  --background: var(--sc-bg-0);
+  --foreground: var(--sc-fg-1);
+  --card: var(--sc-bg-1);
+  --card-foreground: var(--sc-fg-1);
+  --popover: var(--sc-bg-3);
+  --popover-foreground: var(--sc-fg-1);
+  --primary: var(--game-accent);
+  --primary-foreground: var(--sc-ink);
+  --secondary: var(--sc-bg-2);
+  --secondary-foreground: var(--sc-fg-1);
+  --muted: var(--sc-bg-2);
+  --muted-foreground: var(--sc-fg-2);
+  --accent: var(--sc-bg-2);
+  --accent-foreground: var(--sc-fg-1);
+  --destructive: var(--sc-negative);
+  --destructive-foreground: var(--sc-ink);
+  --border: var(--sc-line-1);
+  --input: var(--sc-line-2);
+  --ring: var(--game-accent);
+  --chart-1: var(--game-accent);
+  --chart-2: var(--game-accent-2);
+  --chart-3: var(--sc-info);
+  --chart-4: var(--sc-positive);
+  --chart-5: var(--sc-warning);
+  --radius: var(--sc-radius-card);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sc-bg-0: var(--sc-bg-0);
+  --color-sc-bg-1: var(--sc-bg-1);
+  --color-sc-bg-2: var(--sc-bg-2);
+  --color-sc-bg-3: var(--sc-bg-3);
+  --color-sc-line-1: var(--sc-line-1);
+  --color-sc-line-2: var(--sc-line-2);
+  --color-sc-fg-1: var(--sc-fg-1);
+  --color-sc-fg-2: var(--sc-fg-2);
+  --color-sc-fg-3: var(--sc-fg-3);
+  --color-sc-ink: var(--sc-ink);
+  --color-positive: var(--sc-positive);
+  --color-negative: var(--sc-negative);
+  --color-warning: var(--sc-warning);
+  --color-info: var(--sc-info);
+  --color-rank-1: var(--sc-rank-1);
+  --color-rank-2: var(--sc-rank-2);
+  --color-rank-3: var(--sc-rank-3);
+  --color-game-accent: var(--game-accent);
+  --color-game-accent-2: var(--game-accent-2);
+  --color-game-on-accent: var(--game-on-accent);
+  --color-ambient: var(--sc-ambient);
+
+  --font-sans: var(--sc-font-sans);
+  --font-display: var(--sc-font-display);
+  --font-wordmark: var(--sc-font-wordmark);
+
+  --text-display-xl: var(--sc-text-display-xl);
+  --text-display-xl--line-height: var(--sc-text-display-xl-line);
+  --text-display-xl--font-weight: 700;
+  --text-display-lg: var(--sc-text-display-lg);
+  --text-display-lg--line-height: var(--sc-text-display-lg-line);
+  --text-display-lg--font-weight: 700;
+  --text-title-lg: var(--sc-text-title-lg);
+  --text-title-lg--line-height: var(--sc-text-title-lg-line);
+  --text-title-lg--font-weight: 650;
+  --text-title: var(--sc-text-title);
+  --text-title--line-height: var(--sc-text-title-line);
+  --text-title--font-weight: 600;
+  --text-body: var(--sc-text-body);
+  --text-body--line-height: var(--sc-text-body-line);
+  --text-body-lg: var(--sc-text-body-lg);
+  --text-body-lg--line-height: var(--sc-text-body-lg-line);
+  --text-label: var(--sc-text-label);
+  --text-label--line-height: var(--sc-text-label-line);
+  --text-label--letter-spacing: var(--sc-text-label-tracking);
+  --text-label--font-weight: 600;
+  --text-caption: var(--sc-text-caption);
+  --text-caption--line-height: var(--sc-text-caption-line);
+  --text-caption--font-weight: 500;
+  --text-stat-xl: var(--sc-text-stat-xl);
+  --text-stat-xl--line-height: var(--sc-text-stat-xl-line);
+  --text-stat-xl--font-weight: 700;
+  --text-stat: var(--sc-text-stat);
+  --text-stat--line-height: var(--sc-text-stat-line);
+  --text-stat--font-weight: 650;
+
+  --radius-badge: var(--sc-radius-badge);
+  --radius-control: var(--sc-radius-control);
+  --radius-card: var(--sc-radius-card);
+  --radius-hero: var(--sc-radius-hero);
+  --radius-pill: var(--sc-radius-pill);
+
+  --shadow-floating: var(--sc-elevation-3-shadow);
+  --container-page: var(--sc-page-width);
+}

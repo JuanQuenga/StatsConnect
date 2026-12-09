@@ -1,0 +1,40 @@
+{
+  "name": "@statsconnect/site-theme",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./games": "./src/games.ts",
+    "./skins": "./src/skins/index.ts",
+    "./seasons": "./src/seasons/index.ts",
+    "./contrast": "./src/contrast.ts",
+    "./vite-plugin": "./src/vite-plugin.ts",
+    "./virtual": {
+      "types": "./src/virtual.d.ts"
+    },
+    "./tokens.css": "./src/tokens.css",
+    "./brand/*": "./src/brand/*",
+    "./seasons/*": "./src/seasons/*"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "vite": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}
