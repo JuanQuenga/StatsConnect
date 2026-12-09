@@ -44,33 +44,33 @@
 }
 
 :root {
-  /* Brawl Stars menu blues: saturated cobalt panels on a night-sky ground,
-     outlined in near-black ink the way the in-game UI is. */
+  /* Brawl Stars Toyland palette: royal indigo-plum panels with crown gold and
+     Ruby hot-pink accents, outlined in deep ink the way the in-game UI is. */
   --radius: 0.75rem;
-  --background: #0b1838;
+  --background: #120f2b;
   --foreground: #ffffff;
-  --card: #15306b;
+  --card: #1f1a47;
   --card-foreground: #ffffff;
-  --popover: #15306b;
+  --popover: #1f1a47;
   --popover-foreground: #ffffff;
-  --primary: #ffd21f;
+  --primary: #ffd23f;
   --primary-foreground: #1c1400;
-  --secondary: #1d3f86;
+  --secondary: #2d2466;
   --secondary-foreground: #ffffff;
-  --muted: #112654;
-  --muted-foreground: #b4c6ee;
-  --accent: #3ad6ff;
-  --accent-foreground: #03263a;
+  --muted: #19153a;
+  --muted-foreground: #c8bfe8;
+  --accent: #ff4f9a;
+  --accent-foreground: #ffffff;
   --destructive: #ff4f6d;
-  --border: #29498f;
-  --input: #2f57a8;
-  --ring: #ffd21f;
-  --ink: #050c22;
-  --panel-top: #1a3a80;
-  --chart-1: #ffd21f;
-  --chart-2: #3ad6ff;
-  --chart-3: #b26bff;
-  --chart-4: #ff7a3d;
+  --border: #433585;
+  --input: #50409c;
+  --ring: #ffd23f;
+  --ink: #080517;
+  --panel-top: #2c2360;
+  --chart-1: #ffd23f;
+  --chart-2: #ff4f9a;
+  --chart-3: #53d3ff;
+  --chart-4: #b26bff;
   --chart-5: #7dff6b;
 }
 
@@ -126,13 +126,13 @@
 @layer components {
   .brawl-site-frame {
     background:
-      linear-gradient(180deg, rgba(11, 24, 56, 0.2) 0, rgba(11, 24, 56, 0.55) 16rem, rgba(11, 24, 56, 0.92) 34rem, var(--background) 48rem),
+      linear-gradient(180deg, rgba(18, 15, 43, 0.24) 0, rgba(18, 15, 43, 0.6) 16rem, rgba(18, 15, 43, 0.92) 34rem, var(--background) 48rem),
       var(--brawl-arena-image) top center / 1920px auto no-repeat,
       var(--background);
   }
 
-  /* Hero: the night arena behind the brawler lineup, graded to cobalt so it
-     hands off to the page instead of to a grey slab. */
+  /* Hero: the twilight Toyland arena behind Rey & Ruby, graded to royal indigo
+     so it hands off cleanly to the page. */
   .brawl-hero {
     position: relative;
     isolation: isolate;
@@ -155,8 +155,8 @@
     inset: 0;
     content: "";
     background:
-      linear-gradient(90deg, rgba(8, 20, 50, 0.94) 0%, rgba(8, 20, 50, 0.8) 32%, rgba(8, 20, 50, 0.3) 62%, rgba(8, 20, 50, 0.08) 100%),
-      linear-gradient(180deg, transparent 55%, rgba(11, 24, 56, 0.85) 100%);
+      linear-gradient(90deg, rgba(16, 12, 38, 0.94) 0%, rgba(18, 14, 42, 0.8) 32%, rgba(22, 16, 48, 0.28) 62%, rgba(18, 14, 42, 0.08) 100%),
+      linear-gradient(180deg, transparent 55%, rgba(18, 15, 43, 0.88) 100%);
   }
 
   .brawl-hero-art {
@@ -207,7 +207,7 @@
   }
 
   .brawl-chip:hover {
-    background: #2650a6;
+    background: #3d3085;
   }
 
   .brawl-chip:active {
@@ -301,7 +301,7 @@
     overflow: hidden;
     border-bottom: 3px solid var(--ink);
     background:
-      linear-gradient(90deg, rgba(8, 20, 50, 0.95) 0%, rgba(10, 24, 58, 0.84) 52%, rgba(10, 24, 58, 0.5) 100%),
+      linear-gradient(90deg, rgba(16, 12, 38, 0.95) 0%, rgba(20, 15, 46, 0.84) 52%, rgba(20, 15, 46, 0.48) 100%),
       var(--brawl-arena-image) center 38% / cover no-repeat;
   }
 
