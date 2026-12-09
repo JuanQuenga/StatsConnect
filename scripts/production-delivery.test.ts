@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -7,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   applicationShellManifestPath,
   deliveryApps,
+  hasBackendChanges,
   planVercelRelease,
   publicAppOrigin,
   publicOrigin,
@@ -36,8 +38,12 @@ type VercelConfiguration = {
   trailingSlash: boolean;
 };
 
-test("function asset patterns fit Vercel's configuration limit", async () => {
+test("Vercel command and function asset patterns fit Vercel's 256-character schema limit", async () => {
   const vercel = await readJson<VercelConfiguration>("vercel.json");
+  assert.ok(vercel.buildCommand.length <= 256, "buildCommand");
+  assert.ok(vercel.ignoreCommand && vercel.ignoreCommand.length <= 256, "ignoreCommand");
+  assert.equal(vercel.ignoreCommand, "sh scripts/vercel-ignore.sh");
+  await access(path.join(repositoryRoot, "scripts/vercel-ignore.sh"));
   for (const [handler, configuration] of Object.entries(vercel.functions)) {
     assert.ok(configuration.includeFiles.length <= 256, handler);
   }
@@ -127,6 +133,46 @@ test("the Vercel release plan deploys the Platform Backend only in production wh
       mode: "frontend-preview",
     });
   }
+});
+
+test("hasBackendChanges detects backend diffs and fails safe when git history is missing", async (context) => {
+  const repo = await mkdtemp(path.join(os.tmpdir(), "statsconnect-backend-diff-"));
+  context.after(() => rm(repo, { force: true, recursive: true }));
+
+  const git = (...args: string[]): string => {
+    const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+
+  git("init", "-q");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+
+  await mkdir(path.join(repo, "packages/backend"), { recursive: true });
+  await mkdir(path.join(repo, "apps/statsconnect"), { recursive: true });
+  await writeFile(path.join(repo, "packages/backend/schema.ts"), "export const v = 1;\n");
+  await writeFile(path.join(repo, "apps/statsconnect/index.ts"), "export const ui = 1;\n");
+  git("add", ".");
+  git("commit", "-qm", "initial");
+  const initialSha = git("rev-parse", "HEAD");
+
+  await writeFile(path.join(repo, "apps/statsconnect/index.ts"), "export const ui = 2;\n");
+  git("add", ".");
+  git("commit", "-qm", "frontend only");
+  const frontendSha = git("rev-parse", "HEAD");
+
+  await writeFile(path.join(repo, "packages/backend/schema.ts"), "export const v = 2;\n");
+  git("add", ".");
+  git("commit", "-qm", "backend change");
+  const backendSha = git("rev-parse", "HEAD");
+
+  assert.equal(hasBackendChanges({}, repo), true);
+  assert.equal(hasBackendChanges({ VERCEL_GIT_PREVIOUS_SHA: initialSha, VERCEL_GIT_COMMIT_SHA: frontendSha }, repo), false);
+  assert.equal(hasBackendChanges({ VERCEL_GIT_PREVIOUS_SHA: initialSha, VERCEL_GIT_COMMIT_SHA: frontendSha, FORCE_CONVEX_DEPLOY: "1" }, repo), true);
+  assert.equal(hasBackendChanges({ VERCEL_GIT_PREVIOUS_SHA: frontendSha, VERCEL_GIT_COMMIT_SHA: backendSha }, repo), true);
+  assert.equal(hasBackendChanges({ VERCEL_GIT_PREVIOUS_SHA: "0000000000000000000000000000000000000000", VERCEL_GIT_COMMIT_SHA: backendSha }, repo), true);
+  assert.equal(hasBackendChanges({ VERCEL_GIT_PREVIOUS_SHA: "--all", VERCEL_GIT_COMMIT_SHA: backendSha }, repo), true);
 });
 
 test("the root Vercel Adapter matches the executable delivery topology", async () => {
