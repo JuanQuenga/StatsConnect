@@ -5,8 +5,11 @@ import type {
 } from "@statsconnect/site-nav";
 import { mountApplication as mountHubApplication } from "./application";
 import { applicationForLocation } from "@statsconnect/site-nav";
+import { gameSites, hubGame, type GameShellId, type GameSiteShellId } from "@statsconnect/site-theme/games";
 
-type ApplicationId = "statsconnect" | "brawl-stars" | "clash-royale";
+/** Shell IDs from the game registry: the Hub plus every Game Site. */
+type ApplicationId = GameShellId;
+type GameApplicationId = GameSiteShellId;
 
 type ApplicationAssetManifest = {
   entry: string;
@@ -16,13 +19,13 @@ type ApplicationAssetManifest = {
 };
 
 type ApplicationShellManifest = {
-  applications: Record<Exclude<ApplicationId, "statsconnect">, ApplicationAssetManifest>;
+  applications: Record<GameApplicationId, ApplicationAssetManifest>;
   version: 1;
 };
 
 const manifestUrl = "/application-shell-manifest.json";
 const hubMetadata = {
-  themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? "#08070d",
+  themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? hubGame.themeColor,
   title: document.title,
 };
 
@@ -47,10 +50,7 @@ function isApplicationShellManifest(value: unknown): value is ApplicationShellMa
   const candidate = value as Record<string, unknown>;
   if (candidate.version !== 1 || !candidate.applications || typeof candidate.applications !== "object") return false;
   const applications = candidate.applications as Record<string, unknown>;
-  return (
-    isApplicationAssetManifest(applications["brawl-stars"]) &&
-    isApplicationAssetManifest(applications["clash-royale"])
-  );
+  return gameSites.every((game) => isApplicationAssetManifest(applications[game.shellId]));
 }
 
 function localStylesheets(): HTMLLinkElement[] {
@@ -81,8 +81,8 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
   window.__statsConnectApplicationShell = true;
 
   const hubStyles = localStylesheets();
-  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>([["statsconnect", hubStyles]]);
-  const modulePromises = new Map<Exclude<ApplicationId, "statsconnect">, Promise<MountStatsConnectApplication>>();
+  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>([[hubGame.shellId, hubStyles]]);
+  const modulePromises = new Map<GameApplicationId, Promise<MountStatsConnectApplication>>();
   let manifestPromise: Promise<ApplicationShellManifest> | null = null;
   let current: { id: ApplicationId; application: MountedStatsConnectApplication } | null = null;
   let transition = 0;
@@ -97,7 +97,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     return manifestPromise;
   }
 
-  async function ensureStyles(id: Exclude<ApplicationId, "statsconnect">, urls: readonly string[]): Promise<void> {
+  async function ensureStyles(id: GameApplicationId, urls: readonly string[]): Promise<void> {
     if (styleLinks.has(id)) return;
     const links = await Promise.all(urls.map((href) => new Promise<HTMLLinkElement>((resolve, reject) => {
       const link = document.createElement("link");
@@ -126,7 +126,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
   }
 
   async function loadApplicationModule(
-    id: Exclude<ApplicationId, "statsconnect">,
+    id: GameApplicationId,
     assets: ApplicationAssetManifest,
   ): Promise<MountStatsConnectApplication> {
     const existing = modulePromises.get(id);
@@ -156,7 +156,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       let mount: MountStatsConnectApplication;
       let assets: ApplicationAssetManifest | undefined;
 
-      if (id === "statsconnect") {
+      if (id === hubGame.shellId) {
         mount = mountHubApplication;
       } else {
         const manifest = await loadManifest();

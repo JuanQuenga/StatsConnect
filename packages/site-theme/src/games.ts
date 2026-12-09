@@ -1,9 +1,11 @@
 /**
  * The game registry: the one list of the Hub and every Game Site.
  *
- * Keep this module import-free (like `shared/site-routes.ts`) so Node scripts,
- * Vercel functions and Vite apps can all load it without path aliases or a
- * bundler. Visual identity lives in `skins/`, seasonal art in `seasons/`.
+ * Keep this module import-free so Node scripts, Vercel functions and Vite apps
+ * can all load it without path aliases or a bundler. Node-run code
+ * (`scripts/`, `shared/`, `server/`) imports it by relative path, app code as
+ * `@statsconnect/site-theme/games`. Visual identity lives in `skins/`,
+ * seasonal art in `seasons/`.
  */
 
 /** Fixed-name image positions a Season fills. Files live at `seasons/<id>/<game>/<slot>.webp`. */

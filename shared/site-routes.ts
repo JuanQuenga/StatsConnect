@@ -3,11 +3,15 @@
  *
  * Single source for per-host sitemap generation (`scripts/seo-files.ts`), the
  * crawler-facing shell document (`server/site-pages.ts`), and the vercel.json
- * rewrite audit (`scripts/seo-files.test.ts`). Keep this module import-free so
- * build tooling can load it without path aliases.
+ * rewrite audit (`scripts/seo-files.test.ts`). Import only the import-free game
+ * registry, and only by relative path, so Node type stripping and the Vercel
+ * function bundler load it without path aliases or `node_modules`.
  */
 
-export type SiteId = "bs" | "cr" | "hub";
+import { games, type GameEntry, type GameShortId } from "../packages/site-theme/src/games.ts";
+
+/** Short site IDs (`hub`, `bs`, `cr`) from the game registry. */
+export type SiteId = GameShortId;
 
 export type StaticRoute = Readonly<{
   description: string;
@@ -15,11 +19,9 @@ export type StaticRoute = Readonly<{
   title: string;
 }>;
 
-export const siteOrigins = {
-  bs: "https://bs.statsconnect.app",
-  cr: "https://cr.statsconnect.app",
-  hub: "https://statsconnect.app",
-} as const satisfies Record<SiteId, `https://${string}`>;
+export const siteOrigins = Object.fromEntries(games.map((game) => [game.shortId, game.origin])) as {
+  readonly [Game in GameEntry as Game["shortId"]]: Game["origin"];
+};
 
 export function siteOrigin(site: SiteId): string {
   return siteOrigins[site];

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { buildRobotsTxt, buildSitemapXml, seoDirectory, writeSeoFiles } from "./seo-files.ts";
 import { staticPageDestination } from "./static-site-pages.ts";
 import { hubDocumentPaths, hubRoutes, robotsExcludedPaths, siteOrigin, siteRoutes, siteShellRoutes, type SiteId } from "../shared/site-routes.ts";
+import { gameSites, hubGame } from "../packages/site-theme/src/games.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -16,11 +17,21 @@ type VercelRewrite = {
   source: string;
 };
 
+type VercelHeaderRule = {
+  has?: Array<{ type: string; key?: string; value?: string }>;
+  headers: Array<{ key: string; value: string }>;
+  source: string;
+};
+
 type VercelConfiguration = {
   cleanUrls: boolean;
-  redirects: Array<{ source: string; has?: Array<{ type: string; value?: string }> }>;
+  headers: VercelHeaderRule[];
+  redirects: Array<{ destination?: string; source: string; has?: Array<{ type: string; value?: string }>; permanent?: boolean }>;
   rewrites: VercelRewrite[];
 };
+
+const onHost = (rule: { has?: Array<{ type: string; value?: string }> }, host: string) =>
+  rule.has?.some((condition) => condition.type === "host" && condition.value === host) === true;
 
 async function readVercelConfiguration(): Promise<VercelConfiguration> {
   return JSON.parse(await readFile(path.join(repositoryRoot, "vercel.json"), "utf8")) as VercelConfiguration;
@@ -153,6 +164,77 @@ test("hub document pages carry the exact inventory titles, descriptions, and can
     assert.equal(html.includes(`<link rel="canonical" href="${siteOrigin("hub")}${route.path}" />`), true, `${page.file} canonical`);
     for (const other of hubDocumentPages.filter((candidate) => candidate.path !== page.path)) {
       assert.equal(html.includes(`href="${other.path}"`), true, `${page.file} links to ${other.path}`);
+    }
+  }
+});
+
+test("vercel.json has the host-qualified rules for every registered Game Site", async () => {
+  // vercel.json cannot import the game registry, so this test is what keeps it in step with games.ts.
+  const vercel = await readVercelConfiguration();
+  const lastHostedRewrite = (host: string) =>
+    vercel.rewrites.reduce((last, rewrite, index) => (onHost(rewrite, host) ? index : last), -1);
+  for (const game of gameSites) {
+    const { host, origin, routePrefix, shortId } = game;
+    const label = `${game.id} (${host})`;
+
+    // The Hub host sends the legacy path prefix to the Game Site's own host.
+    const prefixRedirect = vercel.redirects.find((redirect) => redirect.source === routePrefix && onHost(redirect, hubGame.host));
+    assert.equal(prefixRedirect?.destination, `${origin}/`, `${label}: ${hubGame.host}${routePrefix} redirect`);
+    assert.equal(prefixRedirect?.permanent, true, `${label}: ${hubGame.host}${routePrefix} redirect is permanent`);
+    const pathRedirect = vercel.redirects.find((redirect) =>
+      redirect.source.startsWith(`${routePrefix}/:path(`) && onHost(redirect, hubGame.host));
+    assert.equal(pathRedirect?.destination, `${origin}/:path`, `${label}: ${hubGame.host}${routePrefix}/* redirect`);
+    assert.match(pathRedirect?.source ?? "", /\(\?!assets\//, `${label}: ${routePrefix}/* redirect must leave built assets alone`);
+
+    // The Game Site host serves its own crawl files, home page and SPA fallback.
+    const rewriteTo = (source: string, destination: string) =>
+      vercel.rewrites.findIndex((rewrite) => rewrite.source === source && rewrite.destination === destination && onHost(rewrite, host));
+    assert.ok(rewriteTo("/robots.txt", `/seo/robots-${shortId}.txt`) >= 0, `${label}: robots.txt rewrite`);
+    assert.ok(rewriteTo("/sitemap.xml", `/seo/sitemap-${shortId}.xml`) >= 0, `${label}: sitemap.xml rewrite`);
+    assert.ok(rewriteTo("/", `/pages/${shortId}`) >= 0, `${label}: home rewrite`);
+    const fallback = rewriteTo("/:path*", `/pages/${shortId}`);
+    assert.ok(fallback >= 0, `${label}: catch-all rewrite`);
+    assert.equal(fallback, lastHostedRewrite(host), `${label}: catch-all must be the host's last rewrite`);
+
+    // Path-prefixed fallbacks keep preview deployments (one host) working.
+    for (const source of [routePrefix, `${routePrefix}/:path*`]) {
+      assert.ok(
+        vercel.rewrites.some((rewrite) => !rewrite.has && rewrite.source === source && rewrite.destination === `/pages/${shortId}`),
+        `${label}: ${source} preview rewrite`,
+      );
+    }
+    assert.ok(
+      vercel.rewrites.findIndex((rewrite) => !rewrite.has && rewrite.source === "/:path*")
+        > vercel.rewrites.findIndex((rewrite) => !rewrite.has && rewrite.source === `${routePrefix}/:path*`),
+      `${label}: ${routePrefix}/:path* preview rewrite must precede the Hub catch-all`,
+    );
+
+    // The beta area stays out of search indexes on the host and under the prefix.
+    for (const rule of [
+      vercel.headers.find((header) => header.source === "/beta" && onHost(header, host)),
+      vercel.headers.find((header) => header.source === `${routePrefix}/beta` && !header.has),
+    ]) {
+      assert.ok(
+        rule?.headers.some((header) => header.key === "X-Robots-Tag" && header.value === "noindex, nofollow"),
+        `${label}: beta noindex header`,
+      );
+    }
+  }
+
+  // Every host-conditioned rule names the Hub, a registered Game Site, or a legacy host redirected to the Hub.
+  const registeredHosts = new Set<string>([hubGame.host, ...gameSites.map((game) => game.host)]);
+  const legacyHosts = new Set(
+    vercel.redirects
+      .filter((redirect) => redirect.destination?.startsWith(`${hubGame.origin}/`))
+      .flatMap((redirect) => redirect.has?.filter((condition) => condition.type === "host").map((condition) => condition.value) ?? []),
+  );
+  for (const rule of [...vercel.redirects, ...vercel.rewrites, ...vercel.headers]) {
+    for (const condition of rule.has ?? []) {
+      if (condition.type !== "host" || !condition.value) continue;
+      assert.ok(
+        registeredHosts.has(condition.value) || legacyHosts.has(condition.value),
+        `${rule.source} is conditioned on unregistered host ${condition.value}`,
+      );
     }
   }
 });

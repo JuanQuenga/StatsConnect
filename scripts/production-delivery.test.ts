@@ -17,8 +17,10 @@ import {
   unifiedPublicEnvironment,
   viteBasePath,
   viteOutputDirectory,
+  writeApplicationShellManifest,
   writeProfilePreviewConfiguration,
 } from "./production-delivery.ts";
+import { games } from "../packages/site-theme/src/games.ts";
 import { staticPageDestination, staticPageFilePath, writeStaticSitePages } from "./static-site-pages.ts";
 import { profilePreviewConfigPath } from "../shared/profile-preview-config.ts";
 import { siteOrigin, siteShellRoutes } from "../shared/site-routes.ts";
@@ -358,6 +360,63 @@ test("the root Vercel Adapter never caches pre-rendered shell documents or the a
 
 test("the unified build owns a generated application-shell manifest", () => {
   assert.equal(applicationShellManifestPath, "dist/application-shell-manifest.json");
+});
+
+test("delivery apps are the game registry in build order", async () => {
+  assert.deepEqual(
+    deliveryApps.map(({ id, packageName, routePrefix, workspaceDirectory }) => ({ id, packageName, routePrefix, workspaceDirectory })),
+    games.map((game) => ({
+      id: game.deliveryAppId,
+      packageName: game.packageName,
+      routePrefix: game.routePrefix,
+      workspaceDirectory: game.workspaceDirectory,
+    })),
+  );
+  for (const app of deliveryApps) {
+    const workspacePackage = await readJson<{ name: string }>(path.join(app.workspaceDirectory, "package.json"));
+    assert.equal(workspacePackage.name, app.packageName, `${app.workspaceDirectory}/package.json name`);
+  }
+});
+
+test("the application shell manifest takes each Game Site's title and theme colour from the registry", async (context) => {
+  const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "statsconnect-shell-manifest-"));
+  context.after(async () => {
+    await rm(fixtureRoot, { force: true, recursive: true });
+  });
+  for (const app of deliveryApps.slice(1)) {
+    const viteManifest = path.join(fixtureRoot, app.outputDirectory, ".vite/manifest.json");
+    await mkdir(path.dirname(viteManifest), { recursive: true });
+    await writeFile(
+      viteManifest,
+      JSON.stringify({
+        "index.html": { file: "assets/entry.js", isEntry: true, css: ["assets/entry.css"], imports: ["_chunk.js"] },
+        "_chunk.js": { file: "assets/chunk.js", css: ["assets/chunk.css"] },
+      }),
+      "utf8",
+    );
+  }
+
+  writeApplicationShellManifest(fixtureRoot);
+
+  const manifest = JSON.parse(await readFile(path.join(fixtureRoot, applicationShellManifestPath), "utf8")) as unknown;
+  // Pinned to the values production serves so a registry edit is a visible, reviewed change.
+  assert.deepEqual(manifest, {
+    version: 1,
+    applications: {
+      "brawl-stars": {
+        entry: "/bs/assets/entry.js",
+        styles: ["/bs/assets/entry.css", "/bs/assets/chunk.css"],
+        themeColor: "#0a101a",
+        title: "StatsConnect · Brawl Stars statistics",
+      },
+      "clash-royale": {
+        entry: "/cr/assets/entry.js",
+        styles: ["/cr/assets/entry.css", "/cr/assets/chunk.css"],
+        themeColor: "#15102a",
+        title: "StatsConnect · Clash Royale statistics",
+      },
+    },
+  });
 });
 
 test("the unified build removes all standalone index.html documents after pre-rendering pages", async (context) => {
