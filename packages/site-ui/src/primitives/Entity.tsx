@@ -50,11 +50,17 @@ export type EntityChipProps = {
   icon?: EntityIcon;
   /** Trailing tabular value, e.g. a win rate. */
   meta?: ReactNode;
+  /** Renders a button instead of a link (selects something in place, e.g. opens a detail sheet). Ignored with `href`. */
+  onSelect?: () => void;
+  /** With `onSelect`: the chip's selected state (`aria-pressed`). */
+  pressed?: boolean;
+  /** Accessible name when the visible text is not enough (e.g. adds the stats). */
+  label?: string;
   className?: string;
 };
 
 /** Compact pill-shaped chip: tier lists, tracked profiles, recent searches. */
-export function EntityChip({ name, href, icon, meta, className }: EntityChipProps) {
+export function EntityChip({ name, href, icon, meta, onSelect, pressed, label, className }: EntityChipProps) {
   const body = (
     <>
       <Icon icon={icon} size={20} />
@@ -62,8 +68,15 @@ export function EntityChip({ name, href, icon, meta, className }: EntityChipProp
       {meta ? <span className="sc-chip__meta sc-num">{meta}</span> : null}
     </>
   );
+  if (!href && onSelect) {
+    return (
+      <button type="button" className={cx("sc-chip sc-chip--link sc-chip--button", className)} aria-pressed={pressed ?? false} aria-label={label} title={label} onClick={onSelect}>
+        {body}
+      </button>
+    );
+  }
   return href ? (
-    <SiteUiLink href={href} className={cx("sc-chip sc-chip--link", className)}>
+    <SiteUiLink href={href} className={cx("sc-chip sc-chip--link", className)} aria-label={label} title={label}>
       {body}
     </SiteUiLink>
   ) : (

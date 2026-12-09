@@ -101,15 +101,6 @@ test("a rule that fills with a game accent sets its text to the on-accent ink", 
 type SeasonDriven = { file: string; selector: RegExp; properties: readonly string[] };
 const seasonDriven: readonly SeasonDriven[] = [
   {
-    file: "apps/brawlstats/src/index.css",
-    selector: /^:root$/,
-    properties: [
-      "--background", "--card", "--primary", "--secondary", "--muted", "--muted-foreground", "--accent",
-      "--border", "--input", "--ring", "--ink", "--panel-top", "--chart-1", "--chart-2", "--chart-3",
-    ],
-  },
-  { file: "apps/brawlstats/src/index.css", selector: /\.brawl-site-frame$/, properties: ["--brawl-arena-image"] },
-  {
     file: "apps/clashcrown/src/styles/globals.css",
     selector: /^:root$/,
     properties: [
@@ -125,8 +116,6 @@ const seasonDriven: readonly SeasonDriven[] = [
       "--cr-blue-top", "--cr-blue-bottom", "--cr-blue-lip",
     ],
   },
-  { file: "apps/statsconnect/src/index.css", selector: /^:root$/, properties: ["--accent", "--ring"] },
-  { file: "apps/statsconnect/src/index.css", selector: /\[data-game/, properties: ["--ambient"] },
   { file: "packages/site-nav/src/site-navigation.css", selector: /^\.sc-nav$/, properties: ["--sc-nav-accent"] },
 ];
 
@@ -152,11 +141,7 @@ test("season-driven declarations derive from the --game-* tokens", () => {
 });
 
 // Literals that equal a 2026-12 colour by coincidence and are not driven by it.
-const allowed: Record<string, readonly string[]> = {
-  // The Hub's own brand gold ("GAME.", Hub links and CTA). Clash Royale's
-  // Season 90 accent2 was sampled from it; it does not change with the Season.
-  "apps/statsconnect/src/index.css": ["#efd67d"],
-};
+const allowed: Record<string, readonly string[]> = {};
 
 // The December 2026 values were hand-written into these stylesheets before the
 // Season pipeline existed; none may come back. Frozen to that Season on purpose:
@@ -193,4 +178,16 @@ test("the Site Navigation stylesheet has no per-site colour blocks and no colour
   ].filter((match) => !/in oklab/i.test(match));
   assert.deepEqual(literals, [], "use var(--sc-*) and var(--game-*); floating shadows use --sc-elevation-3-shadow");
   assert.doesNotMatch(css, /text-shadow:(?!\s*none)|text-stroke/, "no text-shadow or text-stroke in the shell");
+});
+
+// The Hub runs on the Network Shell (Phase 2): its stylesheet is layout glue
+// over shell.css and site-ui, so it reads tokens and holds no colour at all.
+test("the Hub stylesheet has no colour literals", () => {
+  const css = readFileSync(path.join(repo, "apps/statsconnect/src/index.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const literals = [
+    ...(css.match(/#[0-9a-f]{3,8}\b/gi) ?? []),
+    ...(css.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/gi) ?? []),
+    ...(css.match(/:\s*[^;{}]*\b(?:white|black)\b/gi) ?? []),
+  ].filter((match) => !/in oklab/i.test(match));
+  assert.deepEqual(literals, [], "use var(--sc-*) and var(--game-*)");
 });

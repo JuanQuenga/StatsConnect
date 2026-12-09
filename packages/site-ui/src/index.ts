@@ -10,6 +10,7 @@ export { Button, buttonClassName, type ButtonProps, type ButtonSize, type Button
 export { Card, CardBody, CardFooter, CardHeader, LinkCard, type CardHeaderProps, type CardProps, type LinkCardProps } from "./primitives/Card.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./primitives/DataTable.tsx";
 export { Dialog, DialogClose, DialogContent, DialogTrigger, type DialogContentProps } from "./primitives/Dialog.tsx";
+export { EmptyState, type EmptyStateProps } from "./primitives/EmptyState.tsx";
 export { Avatar, Entity, EntityChip, RankCell, type AvatarProps, type EntityChipProps, type EntityIcon, type EntityProps } from "./primitives/Entity.tsx";
 export { Input, type InputProps } from "./primitives/Input.tsx";
 export {
@@ -25,6 +26,7 @@ export {
   MenuTrigger,
   type MenuContentProps,
 } from "./primitives/Menu.tsx";
+export { Notice, type NoticeProps, type NoticeTone } from "./primitives/Notice.tsx";
 export { RateBar, type RateBarProps } from "./primitives/RateBar.tsx";
 export { Select, type SelectOption, type SelectProps } from "./primitives/Select.tsx";
 export { Separator } from "./primitives/Separator.tsx";
@@ -43,7 +45,7 @@ export { MetaTierList, TierList, type TierItem, type TierListProps } from "./pat
 
 // Templates
 export { GameLanding, type ExploreLink, type GameLandingProps } from "./templates/GameLanding.tsx";
-export { HubHome, type HubGameTile, type HubHomeProps, type HubTrackedProfile } from "./templates/HubHome.tsx";
+export { GameTileGrid, HubHome, type GameTileGridProps, type HubGameTile, type HubHomeProps, type HubTrackedProfile } from "./templates/HubHome.tsx";
 export { ProfilePage, type ProfilePageProps } from "./templates/ProfilePage.tsx";
 export { RankingPage, type RankingPageProps } from "./templates/RankingPage.tsx";
 export { Page, PageHeader, SectionHeader, SiteFrame, type PageHeaderProps, type SiteFrameProps } from "./templates/SiteFrame.tsx";

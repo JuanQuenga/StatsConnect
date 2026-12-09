@@ -10,6 +10,11 @@ export type TierItem = {
   icon?: EntityIcon;
   /** Trailing value on the chip, e.g. "56.1%". */
   meta?: ReactNode;
+  /** Makes the chip a button (see `EntityChip`). */
+  onSelect?: () => void;
+  pressed?: boolean;
+  /** Accessible name of the chip. */
+  label?: string;
 };
 
 export type TierListProps<Item extends TierItem = TierItem> = {
@@ -47,7 +52,7 @@ export function TierList<Item extends TierItem = TierItem>({ groups, items = [],
                 <ul className="sc-tier__items" aria-label={`${row.tier} tier`}>
                   {row.items.map((item) => (
                     <li key={item.key}>
-                      <EntityChip name={item.name} href={item.href} icon={item.icon} meta={item.meta} />
+                      <EntityChip name={item.name} href={item.href} icon={item.icon} meta={item.meta} onSelect={item.onSelect} pressed={item.pressed} label={item.label} />
                     </li>
                   ))}
                 </ul>

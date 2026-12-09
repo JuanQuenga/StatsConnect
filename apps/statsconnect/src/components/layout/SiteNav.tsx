@@ -11,7 +11,7 @@ const links = [
   { href: "/settings/connections", label: "Settings" },
 ] as const;
 
-function StatsConnectLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
+export function StatsConnectLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const active = href === "/" ? pathname === href : pathname.startsWith(href);

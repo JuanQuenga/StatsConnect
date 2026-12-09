@@ -38,6 +38,12 @@ export type LeaderboardTableProps<Row> = {
   loading?: boolean;
   empty?: ReactNode;
   locale?: string;
+  /** Mobile expand button label (see `DataTable`). */
+  expandLabel?: (row: Row, index: number) => string;
+  /** Visually hidden header of the mobile expand column. */
+  detailsLabel?: string;
+  /** Table header sticks under the Site Navigation. Default true. */
+  stickyHeader?: boolean;
   className?: string;
 };
 
@@ -62,6 +68,9 @@ export function LeaderboardTable<Row>({
   loading,
   empty,
   locale,
+  expandLabel,
+  detailsLabel,
+  stickyHeader,
   className,
 }: LeaderboardTableProps<Row>) {
   const columns = useMemo<DataTableColumn<Row>[]>(() => {
@@ -106,6 +115,9 @@ export function LeaderboardTable<Row>({
       manualSort={manualSort}
       loading={loading}
       empty={empty}
+      expandLabel={expandLabel}
+      detailsLabel={detailsLabel}
+      stickyHeader={stickyHeader}
       className={className}
     />
   );

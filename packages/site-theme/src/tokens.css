@@ -103,4 +103,28 @@
   --sc-elevation-3-bg: var(--sc-bg-3);
   --sc-elevation-3-border: var(--sc-line-2);
   --sc-elevation-3-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --sc-backdrop: color-mix(in oklab, var(--sc-bg-0) 72%, transparent); /* dialog backdrop */
+  --sc-bg-3-hover: color-mix(in oklab, var(--sc-fg-1) 7%, var(--sc-bg-3)); /* highlighted row in a floating layer */
+
+  /* Interaction */
+  --sc-focus-ring: var(--game-accent);
+  --sc-weight-strong: 650; /* title-lg and stat */
+  --sc-duration: 120ms;
+  --sc-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layering. Sticky offsets follow the Site Navigation's exported height
+     (`--sc-nav-sticky-height`, 56px on mobile) and fall back to both topbar rows. */
+  --sc-z-sticky: 2;
+  --sc-z-overlay: 60;
+  --sc-sticky-top: var(--sc-nav-sticky-height, calc(var(--sc-topbar-network) + var(--sc-topbar-site)));
+
+  /* Game Landing and Hub hero band */
+  --sc-hero-height: 360px;
+  --sc-hero-height-mobile: 280px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sc-duration: 0ms;
+  }
 }

@@ -1,5 +1,5 @@
 import type { GameId } from "@statsconnect/site-theme";
-import type { ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 import { cx } from "../lib/cx.ts";
 import { SiteUiLink } from "../lib/link.tsx";
 import { EntityChip, type EntityIcon } from "../primitives/Entity.tsx";
@@ -21,6 +21,8 @@ export type HubGameTile = {
   href: string;
   /** Default: `--game-season-label`. */
   seasonLabel?: ReactNode;
+  /** One line under the season label: what the game's site covers. */
+  description?: ReactNode;
   /** Section links: Players · Meta · Decks. */
   links?: readonly { label: ReactNode; href: string }[];
   icon?: EntityIcon;
@@ -107,38 +109,7 @@ export function HubHome({
 
         <section aria-labelledby="sc-hub-games">
           <SectionHeader title={gamesHeading} id="sc-hub-games" />
-          <ul className="sc-hub__tiles">
-            {games.map((tile) => (
-              <li key={tile.game} data-game={tile.game} className="sc-tile">
-                <div className="sc-tile__art" aria-hidden="true" />
-                <div className="sc-tile__body">
-                  <h3 className="sc-tile__title">
-                    <SiteUiLink href={tile.href} className="sc-tile__link">
-                      {tile.icon ? (
-                        <span className="sc-tile__icon" aria-hidden="true">
-                          {typeof tile.icon === "string" ? <img src={tile.icon} alt="" width={28} height={28} /> : tile.icon}
-                        </span>
-                      ) : null}
-                      {tile.label}
-                    </SiteUiLink>
-                  </h3>
-                  {tile.seasonLabel ? <p className="sc-tile__season">{tile.seasonLabel}</p> : <p className="sc-tile__season sc-tile__season--css" />}
-                  {tile.links?.length ? (
-                    <ul className="sc-tile__links">
-                      {tile.links.map((link) => (
-                        <li key={link.href}>
-                          <SiteUiLink href={link.href} className="sc-tile__sublink">
-                            {link.label}
-                          </SiteUiLink>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-            {placeholderTile ? <li className="sc-tile sc-tile--placeholder">{placeholderTile}</li> : null}
-          </ul>
+          <GameTileGrid tiles={games} placeholder={placeholderTile} />
         </section>
 
         {yourProfiles || live ? (
@@ -158,5 +129,58 @@ export function HubHome({
           </div>
         ) : null}
     </Page>
+  );
+}
+
+export type GameTileGridProps = {
+  tiles: readonly HubGameTile[];
+  /** Dashed "next game" slot after the tiles. */
+  placeholder?: ReactNode;
+  /** Heading level of each tile title. Default 3 (under a section h2). */
+  headingLevel?: 2 | 3;
+  className?: string;
+};
+
+/**
+ * The uniform game tile grid HubHome renders: one identical card per game,
+ * each under its own `data-game` (accent line, ambient tint, `--game-art-scene`,
+ * season label). Exported for other Hub pages, such as a game picker.
+ */
+export function GameTileGrid({ tiles, placeholder, headingLevel = 3, className }: GameTileGridProps) {
+  const Heading = `h${headingLevel}` as ElementType;
+  return (
+    <ul className={cx("sc-hub__tiles", className)}>
+      {tiles.map((tile) => (
+        <li key={tile.game} data-game={tile.game} className="sc-tile">
+          <div className="sc-tile__art" aria-hidden="true" />
+          <div className="sc-tile__body">
+            <Heading className="sc-tile__title">
+              <SiteUiLink href={tile.href} className="sc-tile__link">
+                {tile.icon ? (
+                  <span className="sc-tile__icon" aria-hidden="true">
+                    {typeof tile.icon === "string" ? <img src={tile.icon} alt="" width={28} height={28} /> : tile.icon}
+                  </span>
+                ) : null}
+                {tile.label}
+              </SiteUiLink>
+            </Heading>
+            {tile.seasonLabel ? <p className="sc-tile__season">{tile.seasonLabel}</p> : <p className="sc-tile__season sc-tile__season--css" />}
+            {tile.description ? <p className="sc-tile__description">{tile.description}</p> : null}
+            {tile.links?.length ? (
+              <ul className="sc-tile__links">
+                {tile.links.map((link) => (
+                  <li key={link.href}>
+                    <SiteUiLink href={link.href} className="sc-tile__sublink">
+                      {link.label}
+                    </SiteUiLink>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </li>
+      ))}
+      {placeholder ? <li className="sc-tile sc-tile--placeholder">{placeholder}</li> : null}
+    </ul>
   );
 }

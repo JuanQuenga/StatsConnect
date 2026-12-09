@@ -48,9 +48,33 @@ const gameDescriptions = {
   "brawl-stars": "Trophies, victories, recent battles, and brawler roster.",
 } as const satisfies Record<GameId, string>;
 
-export const games: ReadonlyArray<{ id: GameId; name: string; description: string }> = (
-  Object.keys(gameDescriptions) as GameId[]
-).map((id) => ({ id, name: gameById(id).label, description: gameDescriptions[id] }));
+/** Game Site sections the Hub links to from each game tile, as in-app paths. */
+const gameSections = {
+  "clash-royale": [
+    { label: "Players", path: "/players" },
+    { label: "Meta", path: "/meta" },
+    { label: "Decks", path: "/decks" },
+  ],
+  "brawl-stars": [
+    { label: "Players", path: "/players" },
+    { label: "Maps", path: "/maps" },
+    { label: "Meta", path: "/meta" },
+  ],
+} as const satisfies Record<GameId, ReadonlyArray<{ label: string; path: string }>>;
+
+export type HubGame = {
+  id: GameId;
+  name: string;
+  description: string;
+  sections: ReadonlyArray<{ label: string; path: string }>;
+};
+
+export const games: ReadonlyArray<HubGame> = (Object.keys(gameDescriptions) as GameId[]).map((id) => ({
+  id,
+  name: gameById(id).label,
+  description: gameDescriptions[id],
+  sections: gameSections[id],
+}));
 
 export function gameName(game: GameId): string {
   return games.find((entry) => entry.id === game)?.name ?? game;

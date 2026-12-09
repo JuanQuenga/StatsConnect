@@ -49,6 +49,8 @@ export type DataTableProps<Row> = {
   loadingRows?: number;
   /** Accessible label of the mobile expand button. Default "Show details for row N". */
   expandLabel?: (row: Row, index: number) => string;
+  /** Visually hidden header of the mobile expand column. Default "Details". */
+  detailsLabel?: string;
   /** Table header sticks under the Site Navigation. Default true. */
   stickyHeader?: boolean;
   className?: string;
@@ -79,6 +81,7 @@ export function DataTable<Row>({
   loading = false,
   loadingRows = 8,
   expandLabel,
+  detailsLabel = "Details",
   stickyHeader = true,
   className,
 }: DataTableProps<Row>) {
@@ -150,7 +153,7 @@ export function DataTable<Row>({
             })}
             {hasDetail ? (
               <th scope="col" className="sc-th sc-col--toggle">
-                <span className="sc-visually-hidden">Details</span>
+                <span className="sc-visually-hidden">{detailsLabel}</span>
               </th>
             ) : null}
           </tr>

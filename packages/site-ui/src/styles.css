@@ -17,37 +17,8 @@
  */
 @import "@statsconnect/site-theme/tokens.css";
 
-/* ---------------------------------------------------------------------------
- * LOCAL TOKEN EXTENSIONS: candidates for upstreaming into site-theme tokens.css.
- * Declared at zero specificity so tokens.css (or an app) can override them.
- * ------------------------------------------------------------------------- */
-:where(:root) {
-  /* Motion */
-  --sc-duration: 120ms;
-  --sc-ease: cubic-bezier(0.2, 0, 0, 1);
-  /* Layering */
-  --sc-z-sticky: 2;
-  --sc-z-overlay: 60;
-  /* Sticky table headers sit under the two sticky Site Navigation rows. */
-  --sc-sticky-top: calc(var(--sc-topbar-network) + var(--sc-topbar-site));
-  /* Game Landing / Hub hero band */
-  --sc-hero-height: 360px;
-  --sc-hero-height-mobile: 280px;
-  /* Dialog backdrop */
-  --sc-backdrop: color-mix(in oklab, var(--sc-bg-0) 72%, transparent);
-  /* Highlighted row inside a floating layer (bg-3) */
-  --sc-bg-3-hover: color-mix(in oklab, var(--sc-fg-1) 7%, var(--sc-bg-3));
-  /* Focus ring */
-  --sc-focus-ring: var(--game-accent);
-  /* Font weights the type scale names (title-lg and stat are 650) */
-  --sc-weight-strong: 650;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :where(:root) {
-    --sc-duration: 0ms;
-  }
-}
+/* Motion, layering, hero, backdrop and focus tokens (--sc-duration, --sc-z-*,
+   --sc-sticky-top, --sc-hero-height*, …) come from site-theme tokens.css. */
 
 /* ---------------------------------------------------------------------------
  * Resets, scoped to site-ui elements at zero specificity. The sc-nav, sc-search
@@ -667,6 +638,70 @@
 
 .sc-badge--info {
   --_tone: var(--sc-info);
+}
+
+/* Notice: inline state message (error, stale, saved, info) on a neutral surface. */
+.sc-notice {
+  --_tone: var(--sc-fg-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid color-mix(in oklab, var(--_tone) 40%, var(--sc-line-1));
+  border-left: 3px solid var(--_tone);
+  border-radius: var(--sc-radius-card);
+  background: color-mix(in oklab, var(--_tone) 6%, var(--sc-bg-1));
+  color: var(--sc-fg-2);
+  font-size: var(--sc-text-body);
+  line-height: var(--sc-text-body-line);
+}
+
+.sc-notice--positive {
+  --_tone: var(--sc-positive);
+}
+
+.sc-notice--negative {
+  --_tone: var(--sc-negative);
+}
+
+.sc-notice--warning {
+  --_tone: var(--sc-warning);
+}
+
+.sc-notice--info {
+  --_tone: var(--sc-info);
+}
+
+.sc-notice__icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--_tone);
+}
+
+.sc-notice__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sc-notice__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sc-notice__title {
+  color: var(--sc-fg-1);
+  font-weight: 600;
+}
+
+.sc-notice__action {
+  flex: none;
+  align-self: center;
 }
 
 /* Accent is a signal: accent text and border on a neutral chip, never an accent fill. */
@@ -2537,6 +2572,11 @@
   content: var(--game-season-label, "");
 }
 
+.sc-tile__description {
+  margin: var(--sc-space-1) 0 0;
+  color: var(--sc-fg-2);
+}
+
 .sc-tile__links {
   display: flex;
   flex-wrap: wrap;
@@ -2576,6 +2616,12 @@
   display: none;
 }
 
+@media (max-width: 639px) {
+  .sc-tile--placeholder {
+    min-height: 72px;
+  }
+}
+
 .sc-hub__tracked {
   display: inline-flex;
 }
@@ -2598,4 +2644,70 @@
 
 .sc-hub__column {
   min-width: 0;
+}
+
+/* One column (e.g. no live data): take the full width instead of half. */
+.sc-hub__columns:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------------------------------------------------------------------------
+ * Empty state: dashed placeholder for a list or section with nothing to show.
+ * ------------------------------------------------------------------------- */
+.sc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-6) var(--sc-space-5);
+  border: 1px dashed var(--sc-line-2);
+  border-radius: var(--sc-radius-card);
+  color: var(--sc-fg-2);
+  text-align: center;
+}
+
+.sc-empty--compact {
+  padding: var(--sc-space-4);
+}
+
+.sc-empty__icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  margin-bottom: var(--sc-space-1);
+  color: var(--sc-fg-3);
+}
+
+.sc-empty__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sc-empty__title {
+  margin: 0;
+  color: var(--sc-fg-1);
+  font-size: var(--sc-text-title);
+  line-height: var(--sc-text-title-line);
+  font-weight: 600;
+}
+
+.sc-empty__detail {
+  max-width: 48ch;
+  margin: 0;
+  font-size: var(--sc-text-body);
+  line-height: var(--sc-text-body-line);
+}
+
+.sc-empty__action {
+  margin-top: var(--sc-space-3);
+}
+
+/* EntityChip rendered as a button (`onSelect`): selected chips take the accent border. */
+.sc-chip--button {
+  font-family: inherit;
+}
+
+.sc-chip--button[aria-pressed="true"] {
+  border-color: var(--game-accent);
+  background: var(--sc-bg-3);
 }
