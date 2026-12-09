@@ -1,22 +1,30 @@
-export type ApplicationId = "statsconnect" | "brawl-stars" | "clash-royale";
-type GameId = Exclude<ApplicationId, "statsconnect">;
+import {
+  gameByHost,
+  gameByShellId,
+  gameSites,
+  hubGame,
+  type GameShellId,
+  type GameSiteShellId,
+} from "@statsconnect/site-theme/games";
 
-const gameHosts: Record<GameId, string> = {
-  "brawl-stars": "bs.statsconnect.app",
-  "clash-royale": "cr.statsconnect.app",
-};
+/** The Hub or a Game Site, by the shell ID the registry gives it. */
+export type ApplicationId = GameShellId;
+type GameId = GameSiteShellId;
+
+function hasRoutePrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
 
 export function applicationForLocation(hostname: string, pathname: string): ApplicationId {
-  if (hostname === gameHosts["brawl-stars"]) return "brawl-stars";
-  if (hostname === gameHosts["clash-royale"]) return "clash-royale";
-  if (pathname === "/bs" || pathname.startsWith("/bs/")) return "brawl-stars";
-  if (pathname === "/cr" || pathname.startsWith("/cr/")) return "clash-royale";
-  return "statsconnect";
+  const hosted = gameByHost(hostname);
+  if (hosted && hosted.shellId !== hubGame.shellId) return hosted.shellId;
+  const prefixed = gameSites.find((game) => hasRoutePrefix(pathname, game.routePrefix));
+  return prefixed?.shellId ?? hubGame.shellId;
 }
 
 // Asset namespaces remain stable even when a game owns its hostname's root.
 export function gameRouteBase(game: GameId, assetBase: string, hostname: string): string {
-  return hostname === gameHosts[game] ? "/" : assetBase.replace(/\/$/, "") || "/";
+  return hostname === gameByShellId(game).host ? "/" : assetBase.replace(/\/$/, "") || "/";
 }
 
 export function gameRoutePath(game: GameId, assetBase: string, hostname: string, path: string): string {

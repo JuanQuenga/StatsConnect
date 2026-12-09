@@ -128,21 +128,9 @@ const seasonDriven: readonly SeasonDriven[] = [
   { file: "apps/statsconnect/src/index.css", selector: /^:root$/, properties: ["--accent", "--ring"] },
   { file: "apps/statsconnect/src/index.css", selector: /\[data-game/, properties: ["--ambient"] },
   { file: "packages/site-nav/src/site-navigation.css", selector: /^\.sc-nav$/, properties: ["--sc-nav-accent"] },
-  ...["clash-royale", "brawl-stars"].map((site) => ({
-    file: "packages/site-nav/src/site-navigation.css",
-    selector: new RegExp(`^\\.sc-nav\\[data-site="${site}"\\]$`),
-    properties: [
-      "--sc-nav-bg-solid", "--sc-nav-network-bg", "--sc-nav-border-solid", "--sc-nav-text",
-      "--sc-nav-muted", "--sc-nav-panel", "--sc-nav-hover",
-    ],
-  })),
 ];
 
-const seasonDrivenExceptions = [
-  // Mobile only: matches apps/brawlstats/index.html's theme-color so Safari's status
-  // bar blends with the bar artwork. Not a Season value; moves with Phase 1's theme colours.
-  'packages/site-nav/src/site-navigation.css .sc-nav[data-site="brawl-stars"]: #11132b',
-];
+const seasonDrivenExceptions: readonly string[] = [];
 
 test("season-driven declarations derive from the --game-* tokens", () => {
   const offenders: string[] = [];
@@ -189,4 +177,20 @@ test("app and nav stylesheets contain no hand-written 2026-12 Season hex value",
     }
   }
   assert.deepEqual(offenders, [], "use var(--game-accent) / color-mix() from the --game-* tokens");
+});
+
+// The Site Navigation looks identical on every host apart from the Game Skin
+// (accent, wordmark) and Season art, so its stylesheet holds no per-site colour
+// blocks and no colour literal of any kind: only --sc-* and --game-* tokens.
+test("the Site Navigation stylesheet has no per-site colour blocks and no colour literals", () => {
+  const file = path.join(repo, "packages/site-nav/src/site-navigation.css");
+  const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(css, /\[data-site=/, "style the nav from --game-* tokens, not [data-site] blocks");
+  const literals = [
+    ...(css.match(/#[0-9a-f]{3,8}\b/gi) ?? []),
+    ...(css.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/gi) ?? []),
+    ...(css.match(/:\s*[^;{}]*\b(?:white|black)\b/gi) ?? []),
+  ].filter((match) => !/in oklab/i.test(match));
+  assert.deepEqual(literals, [], "use var(--sc-*) and var(--game-*); floating shadows use --sc-elevation-3-shadow");
+  assert.doesNotMatch(css, /text-shadow:(?!\s*none)|text-stroke/, "no text-shadow or text-stroke in the shell");
 });

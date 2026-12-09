@@ -3,11 +3,17 @@ import Image from "@/components/Image";
 import { ProfileSearch } from "@/components/portfolio/ProfileSearch";
 import { supportedLocales, useI18n, type Locale } from "@/lib/i18n";
 import { useRouterState } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { useConvex } from "convex/react";
 import {
   SiteNavigation,
   siteNavigationLanguages,
+  type OmnisearchItem,
+  type OmnisearchProvider,
   type SiteNavigationLinkAdapterProps,
 } from "@statsconnect/site-nav";
+import { usePersonalization } from "@/components/personalization/PersonalizationProvider";
+import { isConvexConfigured, searchClansAction, searchPlayersQuery } from "@/lib/convex";
 import { useStatsConnectAuth } from "@statsconnect/auth";
 import { CommunityLinks, CommunityRequest } from "@statsconnect/monetization";
 
@@ -50,9 +56,75 @@ function ClashRoyaleLink({ children, className, href, onNavigate }: SiteNavigati
   );
 }
 
+/**
+ * Omnisearch name search for Clash Royale: the player directory (the same
+ * query the profile search uses) plus the official clan search behind
+ * `/clans/search`. Both go through the Platform Backend, which caches clan
+ * searches for five minutes.
+ */
+function useClashOmnisearchProviders(formatNumber: (value: number) => string): readonly OmnisearchProvider[] {
+  const convex = useConvex();
+  return useMemo(() => {
+    if (!isConvexConfigured || !convex) return [];
+    return [{
+      game: "clash-royale",
+      search: async (query, signal) => {
+        // A `#tag` already gets "open tag" rows; only names go to clan search.
+        const clanQuery = !query.startsWith("#") && query.length >= 3;
+        const [players, clans] = await Promise.all([
+          convex.query(searchPlayersQuery, { query, limit: 6 }),
+          clanQuery
+            ? convex.action(searchClansAction, { name: query, limit: 5 }).then(
+                (payload) => payload.results.data.items ?? [],
+                () => [],
+              )
+            : Promise.resolve([]),
+        ]);
+        if (signal.aborted) return [];
+        const items: OmnisearchItem[] = players.players.map((hit) => ({
+          game: "clash-royale",
+          entity: "player",
+          tag: hit.tag,
+          name: hit.name,
+          detail: [`Player · #${hit.tag}`, hit.clanName, hit.trophies ? `${formatNumber(hit.trophies)} trophies` : null].filter(Boolean).join(" · "),
+        }));
+        for (const clan of clans) {
+          const tag = clan.tag.replace(/^#/, "");
+          items.push({
+            game: "clash-royale",
+            entity: "group",
+            tag,
+            name: clan.name,
+            detail: [`Clan · #${tag}`, typeof clan.members === "number" ? `${clan.members}/50` : null].filter(Boolean).join(" · "),
+          });
+        }
+        if (clanQuery) {
+          items.push({
+            game: "clash-royale",
+            entity: "group",
+            tag: "",
+            name: `All clans named “${query}”`,
+            detail: "Clan search",
+            path: `/clans/search?name=${encodeURIComponent(query)}`,
+          });
+        }
+        return items;
+      },
+    }];
+  }, [convex, formatNumber]);
+}
+
 export function Layout({ children, variant = "profile" }: { children: React.ReactNode; variant?: "home" | "profile" }) {
   const auth = useStatsConnectAuth();
-  const { locale, setLocale, t } = useI18n();
+  const { formatNumber, locale, setLocale, t } = useI18n();
+  const personalization = usePersonalization();
+  const omnisearchProviders = useClashOmnisearchProviders(formatNumber);
+  const omnisearchRecent = useMemo<OmnisearchItem[]>(() => personalization.recents.map((recent) => ({
+    game: "clash-royale",
+    entity: recent.kind === "clans" ? "group" : "player",
+    tag: recent.tag,
+    name: recent.name,
+  })), [personalization.recents]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const arenaTransitionClass = arenaTransitionFor(pathname);
 
@@ -99,11 +171,11 @@ export function Layout({ children, variant = "profile" }: { children: React.Reac
           options: siteNavigationLanguages.filter((option) => supportedLocales.includes(option.value as Locale)),
           onChange: (value) => setLocale(value as Locale),
         }}
-        renderSearch={(onNavigate) => (
-          <div className="nav-search-tools">
-            <ProfileSearch compact onNavigate={onNavigate} />
-          </div>
-        )}
+        omnisearch={{
+          providers: omnisearchProviders,
+          recent: omnisearchRecent,
+          labels: locale === "es" ? { placeholder: "Jugador, clan o #etiqueta" } : undefined,
+        }}
       />
       <main id="maincontent" tabIndex={-1}>{children}</main>
       <CommunityRequest

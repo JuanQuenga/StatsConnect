@@ -1,19 +1,50 @@
-import type { SiteId, SiteNavigationProfile } from "./SiteNavigation";
+import {
+  gameByShellId,
+  gameSites,
+  hubGame,
+  type GameShellId,
+  type GameSiteShellId,
+} from "@statsconnect/site-theme/games";
 
-const DEFAULT_HUB_ORIGIN = "https://statsconnect.app";
+/** A connected profile the Game Switcher and Omnisearch link to. */
+export type GameProfileDestination = {
+  game: GameSiteShellId;
+  tag: string;
+  name?: string;
+};
+
+/** What a tag names inside a Game Site: a player, or its group (Clash clan, Brawl club). */
+export type GameEntity = "player" | "group";
+
+const DEFAULT_HUB_ORIGIN: string = hubGame.origin;
+const gameSiteOrigins: readonly string[] = gameSites.map((game) => game.origin);
+
+/**
+ * Where each Game Site serves a player or group by tag, relative to its route
+ * root. Keyed by every Game Site, so adding a game to the registry fails
+ * typecheck until its profile routes are declared here.
+ */
+const entityRoutes: { readonly [Id in GameSiteShellId]: Readonly<Record<GameEntity, (tag: string) => string>> } = {
+  "brawl-stars": {
+    player: (tag) => `/players?tag=${encodeURIComponent(tag)}`,
+    group: (tag) => `/clubs?tag=${encodeURIComponent(tag)}`,
+  },
+  "clash-royale": {
+    player: (tag) => `/players/${encodeURIComponent(tag)}`,
+    group: (tag) => `/clans/${encodeURIComponent(tag)}`,
+  },
+};
 
 function normalizeOrigin(origin: string | undefined): string {
   const value = (origin?.trim() || DEFAULT_HUB_ORIGIN).replace(/\/$/, "");
-  return ["https://bs.statsconnect.app", "https://cr.statsconnect.app"].includes(value)
-    ? DEFAULT_HUB_ORIGIN
-    : value;
+  return gameSiteOrigins.includes(value) ? DEFAULT_HUB_ORIGIN : value;
 }
 
 type GameAssetHrefOptions = {
   applicationOrigin?: string;
   applicationShell?: boolean;
   currentPathname?: string;
-  currentSite?: SiteId;
+  currentSite?: GameShellId;
   hubOrigin?: string;
 };
 
@@ -21,47 +52,65 @@ function normalizeTag(tag: string): string {
   return tag.trim().replace(/^#/, "").toUpperCase();
 }
 
-function gameDestinationPath(
-  game: Exclude<SiteId, "statsconnect">,
-  tag?: string,
-): string {
-  const root = game === "brawl-stars" ? "/bs" : "/cr";
-  if (!tag) return `${root}/`;
+/**
+ * The in-app path of a player or group page, as the Game Site's own router sees
+ * it (no `/bs` or `/cr` prefix). Use it for same-game links through the app's
+ * link adapter.
+ */
+export function gameEntityPath(game: GameSiteShellId, entity: GameEntity, tag: string): string {
+  return entityRoutes[game][entity](normalizeTag(tag));
+}
 
-  return game === "brawl-stars"
-    ? `${root}/players?tag=${encodeURIComponent(tag)}`
-    : `${root}/players/${encodeURIComponent(tag)}`;
+/**
+ * Absolute URL of a Game Site page from another site: the canonical game host
+ * in production, the `/bs` or `/cr` path on any other origin (previews, local).
+ * `path` is the in-app path, as {@link gameEntityPath} returns it.
+ */
+export function gameSiteHref(game: GameSiteShellId, path: string, hubOrigin?: string): string {
+  const origin = normalizeOrigin(hubOrigin);
+  const site = gameByShellId(game);
+  const local = path.startsWith("/") ? path : `/${path}`;
+  return origin === DEFAULT_HUB_ORIGIN ? `${site.origin}${local}` : `${origin}${site.routePrefix}${local}`;
+}
+
+function gameHref(game: GameSiteShellId, entity: GameEntity, tag: string | undefined, hubOrigin?: string): string {
+  const bare = tag ? normalizeTag(tag) : "";
+  return gameSiteHref(game, bare ? gameEntityPath(game, entity, bare) : "/", hubOrigin);
 }
 
 export function gameSwitcherHref(
-  destination: SiteId | SiteNavigationProfile,
+  destination: GameShellId | GameProfileDestination,
   hubOrigin?: string,
 ): string {
   const origin = normalizeOrigin(hubOrigin);
-  if (destination === "statsconnect") return `${origin}/`;
-
-  const game = typeof destination === "string" ? destination : destination.game;
-  const tag = typeof destination === "string" ? undefined : normalizeTag(destination.tag) || undefined;
-  return gameDestinationHref(game, tag, origin);
+  if (destination === hubGame.shellId) return `${origin}/`;
+  if (typeof destination === "string") return gameHref(destination as GameSiteShellId, "player", undefined, origin);
+  return gameHref(destination.game, "player", destination.tag, origin);
 }
 
 export function gameDestinationHref(
-  game: Exclude<SiteId, "statsconnect">,
+  game: GameSiteShellId,
   tag?: string,
   hubOrigin?: string,
 ): string {
-  const origin = normalizeOrigin(hubOrigin);
-  const path = gameDestinationPath(game, tag ? normalizeTag(tag) : undefined);
-  if (origin !== DEFAULT_HUB_ORIGIN) return `${origin}${path}`;
-  const subdomain = game === "brawl-stars" ? "bs" : "cr";
-  return `https://${subdomain}.statsconnect.app${path.slice(3)}`;
+  return gameHref(game, "player", tag, hubOrigin);
+}
+
+/** Cross-site URL of a player or group page; see {@link gameDestinationHref}. */
+export function gameEntityHref(
+  game: GameSiteShellId,
+  entity: GameEntity,
+  tag: string,
+  hubOrigin?: string,
+): string {
+  return gameHref(game, entity, tag, hubOrigin);
 }
 
 export function gameAssetHref(
-  game: Exclude<SiteId, "statsconnect">,
+  game: GameSiteShellId,
   options: GameAssetHrefOptions = {},
 ): string {
-  const root = gameDestinationPath(game).replace(/\/$/, "");
+  const root = gameByShellId(game).routePrefix;
 
   // Build assets retain their namespace even when game pages live at host root.
   const assetOrigin = options.applicationOrigin ?? options.hubOrigin;

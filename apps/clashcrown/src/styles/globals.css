@@ -709,7 +709,7 @@ button { cursor: pointer; }
 
 .profile-tabs {
   position: sticky;
-  top: calc(var(--sc-nav-sticky-height, 102px) + 10px);
+  top: calc(var(--sc-nav-sticky-height) + 10px);
   z-index: 12;
   width: fit-content;
   max-width: 100%;
@@ -3085,7 +3085,7 @@ a:hover .entity-cell strong { color: #07569f; }
 .site-arena-backdrop {
   position: absolute;
   z-index: 0;
-  top: 102px;
+  top: var(--sc-nav-sticky-height);
   right: 0;
   left: 0;
   height: min(941px, 56.3vw);
@@ -3724,7 +3724,7 @@ a:hover .entity-cell strong { color: #07569f; }
 
 @media (max-width: 680px) {
   .site-arena-backdrop {
-    top: 104px;
+    top: calc(var(--sc-nav-sticky-height) + 44px);
     height: 680px;
     min-height: 0;
     background-position: 68% top;
