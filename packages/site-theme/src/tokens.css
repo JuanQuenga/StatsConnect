@@ -3,13 +3,15 @@
  *
  * No game or season colour lives here. `--game-accent`, `--game-accent-2` and
  * `--game-on-accent` come from `virtual:statsconnect-skins.css`, selected by
- * `data-game` on the shell root. Import after Tailwind (`@import "tailwindcss"`)
- * so the `@theme inline` block below registers utilities.
+ * `data-game` on the shell root.
+ *
+ * This file only declares `--sc-*` custom properties, so it is safe to import
+ * into a site that still runs its legacy stylesheet. `shell.css` applies the
+ * shell to a whole site: dark colour scheme, the shadcn token names and the
+ * Tailwind theme mapping.
  */
 
 :root {
-  color-scheme: dark;
-
   /* Surfaces and lines */
   --sc-bg-0: #0b0d12; /* page canvas */
   --sc-bg-1: #12151c; /* cards, table body, nav */
@@ -101,123 +103,4 @@
   --sc-elevation-3-bg: var(--sc-bg-3);
   --sc-elevation-3-border: var(--sc-line-2);
   --sc-elevation-3-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
-
-  /* shadcn names, so existing classes (bg-card, text-muted-foreground, …) keep working */
-  --background: var(--sc-bg-0);
-  --foreground: var(--sc-fg-1);
-  --card: var(--sc-bg-1);
-  --card-foreground: var(--sc-fg-1);
-  --popover: var(--sc-bg-3);
-  --popover-foreground: var(--sc-fg-1);
-  --primary: var(--game-accent);
-  --primary-foreground: var(--sc-ink);
-  --secondary: var(--sc-bg-2);
-  --secondary-foreground: var(--sc-fg-1);
-  --muted: var(--sc-bg-2);
-  --muted-foreground: var(--sc-fg-2);
-  --accent: var(--sc-bg-2);
-  --accent-foreground: var(--sc-fg-1);
-  --destructive: var(--sc-negative);
-  --destructive-foreground: var(--sc-ink);
-  --border: var(--sc-line-1);
-  --input: var(--sc-line-2);
-  --ring: var(--game-accent);
-  --chart-1: var(--game-accent);
-  --chart-2: var(--game-accent-2);
-  --chart-3: var(--sc-info);
-  --chart-4: var(--sc-positive);
-  --chart-5: var(--sc-warning);
-  --radius: var(--sc-radius-card);
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-
-  --color-sc-bg-0: var(--sc-bg-0);
-  --color-sc-bg-1: var(--sc-bg-1);
-  --color-sc-bg-2: var(--sc-bg-2);
-  --color-sc-bg-3: var(--sc-bg-3);
-  --color-sc-line-1: var(--sc-line-1);
-  --color-sc-line-2: var(--sc-line-2);
-  --color-sc-fg-1: var(--sc-fg-1);
-  --color-sc-fg-2: var(--sc-fg-2);
-  --color-sc-fg-3: var(--sc-fg-3);
-  --color-sc-ink: var(--sc-ink);
-  --color-positive: var(--sc-positive);
-  --color-negative: var(--sc-negative);
-  --color-warning: var(--sc-warning);
-  --color-info: var(--sc-info);
-  --color-rank-1: var(--sc-rank-1);
-  --color-rank-2: var(--sc-rank-2);
-  --color-rank-3: var(--sc-rank-3);
-  --color-game-accent: var(--game-accent);
-  --color-game-accent-2: var(--game-accent-2);
-  --color-game-on-accent: var(--game-on-accent);
-  --color-ambient: var(--sc-ambient);
-
-  --font-sans: var(--sc-font-sans);
-  --font-display: var(--sc-font-display);
-  --font-wordmark: var(--sc-font-wordmark);
-
-  --text-display-xl: var(--sc-text-display-xl);
-  --text-display-xl--line-height: var(--sc-text-display-xl-line);
-  --text-display-xl--font-weight: 700;
-  --text-display-lg: var(--sc-text-display-lg);
-  --text-display-lg--line-height: var(--sc-text-display-lg-line);
-  --text-display-lg--font-weight: 700;
-  --text-title-lg: var(--sc-text-title-lg);
-  --text-title-lg--line-height: var(--sc-text-title-lg-line);
-  --text-title-lg--font-weight: 650;
-  --text-title: var(--sc-text-title);
-  --text-title--line-height: var(--sc-text-title-line);
-  --text-title--font-weight: 600;
-  --text-body: var(--sc-text-body);
-  --text-body--line-height: var(--sc-text-body-line);
-  --text-body-lg: var(--sc-text-body-lg);
-  --text-body-lg--line-height: var(--sc-text-body-lg-line);
-  --text-label: var(--sc-text-label);
-  --text-label--line-height: var(--sc-text-label-line);
-  --text-label--letter-spacing: var(--sc-text-label-tracking);
-  --text-label--font-weight: 600;
-  --text-caption: var(--sc-text-caption);
-  --text-caption--line-height: var(--sc-text-caption-line);
-  --text-caption--font-weight: 500;
-  --text-stat-xl: var(--sc-text-stat-xl);
-  --text-stat-xl--line-height: var(--sc-text-stat-xl-line);
-  --text-stat-xl--font-weight: 700;
-  --text-stat: var(--sc-text-stat);
-  --text-stat--line-height: var(--sc-text-stat-line);
-  --text-stat--font-weight: 650;
-
-  --radius-badge: var(--sc-radius-badge);
-  --radius-control: var(--sc-radius-control);
-  --radius-card: var(--sc-radius-card);
-  --radius-hero: var(--sc-radius-hero);
-  --radius-pill: var(--sc-radius-pill);
-
-  --shadow-floating: var(--sc-elevation-3-shadow);
-  --container-page: var(--sc-page-width);
 }

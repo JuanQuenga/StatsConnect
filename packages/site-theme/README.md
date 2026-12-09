@@ -9,7 +9,8 @@ Data and tokens for the Network Shell. No React.
 | `src/seasons/<YYYY-MM>/` | One Season: `season.ts` (labels, accent overrides, focus points) plus its Art Slot images. |
 | `src/seasons/current.ts` | One line selecting the live Season. |
 | `src/brand/` | Permanent brand assets: portal frame, game icons, wordmark fonts. |
-| `src/tokens.css` | Neutral shell tokens and the Tailwind 4 `@theme` mapping. |
+| `src/tokens.css` | Neutral shell tokens (`--sc-*` only), safe beside a legacy stylesheet. |
+| `src/shell.css` | Applies the shell to a whole site: dark scheme, shadcn token names and the Tailwind 4 `@theme` mapping. |
 | `src/vite-plugin.ts` | `statsConnectTheme()`: provides `virtual:statsconnect-skins.css` and `virtual:statsconnect-season-art`. |
 
 ```ts

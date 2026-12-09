@@ -107,7 +107,12 @@ test("tokens.css declares exactly the values in tokens.ts and no game colour", (
       assert.equal(hexes.has(colour), false, `tokens.css contains game colour ${colour}`);
     }
   }
-  assert.match(css, /--primary: var\(--game-accent\);/);
-  assert.match(css, /--primary-foreground: var\(--sc-ink\);/);
-  assert.match(css, /@theme inline \{/);
+  // Safe to import beside a legacy stylesheet: only `--sc-*` properties.
+  assert.doesNotMatch(css, /^\s*--(?!sc-)[a-z0-9-]+:/m);
+  assert.doesNotMatch(css, /@theme/);
+
+  const shell = readFileSync(src("./shell.css"), "utf8");
+  assert.match(shell, /--primary: var\(--game-accent\);/);
+  assert.match(shell, /--primary-foreground: var\(--sc-ink\);/);
+  assert.match(shell, /@theme inline \{/);
 });

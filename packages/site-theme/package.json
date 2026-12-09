@@ -17,6 +17,7 @@
       "types": "./src/virtual.d.ts"
     },
     "./tokens.css": "./src/tokens.css",
+    "./shell.css": "./src/shell.css",
     "./brand/*": "./src/brand/*",
     "./seasons/*": "./src/seasons/*"
   },
