@@ -424,7 +424,7 @@ export function BrawlerModelViewer({ brawlerId, alt, artworkSrc, fallbackSrc, ar
     ?? ui.animationKey;
 
   return (
-    <div className={`brawl-viewer relative isolate flex h-full min-h-[24rem] w-full flex-col ${className ?? ""}`} data-model-state={modelReady ? "ready" : loading ? "loading" : ui.status}>
+    <div className={`brawl-viewer relative isolate flex h-full min-h-[20rem] w-full flex-col ${className ?? ""}`} data-model-state={modelReady ? "ready" : loading ? "loading" : ui.status}>
       <div ref={containerRef} className="relative min-h-0 flex-1">
         {/* Artwork shows instantly and stays as the fallback; the 3D model fades in over it. */}
         <div className={`pointer-events-none absolute inset-0 grid place-items-center transition-opacity duration-500 ${modelReady ? "opacity-0" : "opacity-100"}`} aria-hidden={modelReady}>
@@ -432,7 +432,7 @@ export function BrawlerModelViewer({ brawlerId, alt, artworkSrc, fallbackSrc, ar
         </div>
         <canvas ref={canvasRef} aria-label={modelReady ? `${alt} 3D model. Drag to rotate.` : undefined} role={modelReady ? "img" : undefined} className={`absolute inset-0 h-full w-full touch-none transition-opacity duration-500 ${modelReady ? "cursor-grab opacity-100 active:cursor-grabbing" : "pointer-events-none opacity-0"}`} />
         {loading || ui.busy ? (
-          <span className="brawl-viewer-status" role="status">{loading ? "Loading 3D model" : "Loading"}</span>
+          <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-pill border border-input bg-popover px-2.5 py-1 text-caption font-semibold text-muted-foreground" role="status"><span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden />{loading ? "Loading 3D model" : "Loading"}</span>
         ) : null}
       </div>
       {showControls ? (

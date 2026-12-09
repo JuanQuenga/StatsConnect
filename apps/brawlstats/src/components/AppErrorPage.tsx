@@ -6,7 +6,7 @@ import {
 } from "@statsconnect/site-errors";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonClassName } from "@statsconnect/site-ui";
 import { useI18n } from "@/lib/i18n";
 import { routePath } from "@/lib/paths";
 
@@ -43,14 +43,14 @@ function ErrorPage({ copy, error, reference, retry }: ErrorPageProps) {
   }, []);
 
   return (
-    <main className="page-shell flex min-h-svh items-center justify-center">
+    <main className="mx-auto flex min-h-svh w-full max-w-page items-center justify-center px-4 py-8">
       <section
         role="alert"
         aria-labelledby="app-error-title"
-        className="data-surface w-full max-w-2xl px-6 py-12 text-center md:px-10"
+        className="w-full max-w-2xl rounded-hero border border-border bg-card px-6 py-12 text-center md:px-10"
       >
         <div
-          className="mx-auto mb-6 flex size-14 items-center justify-center rounded-2xl bg-destructive/15 text-destructive"
+          className="mx-auto mb-6 flex size-12 items-center justify-center rounded-card border border-negative/40 text-negative"
           aria-hidden
         >
           <AlertTriangle className="size-6" />
@@ -59,7 +59,7 @@ function ErrorPage({ copy, error, reference, retry }: ErrorPageProps) {
           ref={headingRef}
           id="app-error-title"
           tabIndex={-1}
-          className="mt-3 font-display text-3xl font-bold md:text-4xl"
+          className="mt-3 font-display text-display-lg uppercase outline-none"
         >
           {copy.title}
         </h1>
@@ -67,11 +67,11 @@ function ErrorPage({ copy, error, reference, retry }: ErrorPageProps) {
           {copy.description}
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" className={buttonVariants({ size: "lg" })} onClick={retry}>
+          <button type="button" className={buttonClassName({ variant: "primary" })} onClick={retry}>
             <RefreshCw className="size-4" aria-hidden />
             {copy.retry}
           </button>
-          <a href={routePath("/")} className={buttonVariants({ size: "lg", variant: "outline" })}>
+          <a href={routePath("/")} className={buttonClassName({ variant: "secondary" })}>
             {copy.home}
           </a>
         </div>
@@ -81,7 +81,7 @@ function ErrorPage({ copy, error, reference, retry }: ErrorPageProps) {
         {import.meta.env.DEV ? (
           <details className="mt-5 text-left text-xs text-muted-foreground">
             <summary className="cursor-pointer text-center">{copy.details}</summary>
-            <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-4">
+            <pre className="mt-3 max-h-48 overflow-auto rounded-card border border-border bg-background p-4 whitespace-pre-wrap">
               {formatTechnicalError(error)}
             </pre>
           </details>

@@ -1,12 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Badge,
+  Card,
+  Notice,
+  CardBody,
+  CardHeader,
+  FilterBar,
+  LeaderboardTable,
+  Page,
+  RateBar,
+  Select,
+  StatCard,
+  StatGrid,
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+} from "@statsconnect/site-ui";
+import { profileHref } from "@/components/shell/RouterLink";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
 import { brawlerBorderUrl, brawlerHeroArtwork, mapImageUrl, profileIconUrl } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
@@ -103,29 +117,27 @@ function BrawlerDetailPage() {
 
   const formatDate = (value?: number | null) => value ? date(value, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—";
 
-  if (!Number.isInteger(brawlerId) || brawlerId <= 0) return <div className="page-shell"><EmptyState title={t("brawler.invalidId")} /></div>;
+  if (!Number.isInteger(brawlerId) || brawlerId <= 0) return <Page><EmptyState title={t("brawler.invalidId")} /></Page>;
+  const regions = [[t("brawler.global"), "global"], ["US", "us"], ["GB", "gb"], ["DE", "de"], ["BR", "br"], ["JP", "jp"], ["KR", "kr"]] as const;
   return (
-    <div className="page-shell">
+    <Page className="flex flex-col gap-4">
       {loading ? <PageStatus tone="loading">{t("brawler.loading")}</PageStatus> : null}
       {catalogQuery.error || metaQuery.error || trendQuery.error || mapsQuery.error ? <PageStatus tone="error">{t("brawler.loadFailed")}</PageStatus> : null}
       {!loading && !brawler ? <EmptyState title={t("brawler.notFound")} detail={t("brawler.notFoundDetail")} /> : null}
       {brawler ? (
         <>
           <BrawlPageMetadata {...brawlerPageCopy(brawler)} />
-          {/* Character select: rarity-lit stage with the 3D model, name and kit beside it. */}
-          <section className="brawler-hero" style={{ "--rarity": brawler.color } as CSSProperties}>
-            <div className="brawler-hero-head">
-              <div className="flex flex-wrap gap-2">
-                <span className="brawler-hero-chip" style={{ background: brawler.color }}>{brawler.rarity}</span>
-                <span className="brawler-hero-chip brawler-hero-chip-role">{brawler.role}</span>
+          <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" aria-labelledby="brawler-name">
+            <div className="flex flex-col justify-end gap-4 rounded-hero border border-border bg-[var(--sc-ambient)] p-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge pill><span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: brawler.color }} aria-hidden />{brawler.rarity}</Badge>
+                <Badge pill>{brawler.role}</Badge>
               </div>
-              <h1 className="brawler-hero-name">{brawler.name}</h1>
-            </div>
-            <div className="brawler-hero-body">
-              <p className="brawler-hero-description">{brawler.description}</p>
+              <h1 id="brawler-name" className="font-display text-display-xl uppercase">{brawler.name}</h1>
+              <p className="max-w-xl text-body-lg text-sc-fg-2">{brawler.description}</p>
               <KitPreview gadgets={brawler.gadgets} starPowers={brawler.starPowers} t={t} />
             </div>
-            <div className="brawler-hero-stage">
+            <div className="brawl-stage relative overflow-hidden rounded-hero border border-border">
               {heroArtwork ? (
                 <Suspense
                   fallback={
@@ -133,7 +145,7 @@ function BrawlerDetailPage() {
                       src={heroArtwork.src}
                       fallbackSrc={heroArtwork.fallbackSrc}
                       alt={brawler.name}
-                      className="mx-auto h-[300px] w-auto object-contain sm:h-[400px] md:h-[560px]"
+                      className="mx-auto h-[320px] w-auto object-contain md:h-[460px]"
                     />
                   }
                 >
@@ -145,7 +157,7 @@ function BrawlerDetailPage() {
                     artworkMaxWidth={heroArtwork.artworkMaxWidth}
                     fallbackSrc={heroArtwork.fallbackSrc}
                     artworkKind={heroArtwork.kind}
-                    className="h-[300px] sm:h-[400px] md:h-[560px]"
+                    className="h-[320px] md:h-[460px]"
                   />
                 </Suspense>
               ) : null}
@@ -159,99 +171,238 @@ function BrawlerDetailPage() {
             className="mx-auto max-w-4xl px-4 text-muted-foreground sm:px-6"
           />
 
-          <div className="flex flex-wrap gap-2">
-            <div className="flex flex-wrap gap-2 sm:contents">{trophyBuckets.map((value) => <Button key={value} size="sm" variant={bucket === value ? "default" : "outline"} onClick={() => setBucket(value)}>{value === "all" ? t("common.allTrophies") : t("common.trophyRange", { range: value })}</Button>)}</div>
-            <span className="mx-1 hidden w-px bg-border sm:block" />
-            <div className="flex flex-wrap gap-2 sm:contents">{(["7", "30", "90", "all"] as const).map((value) => <Button key={value} size="sm" variant={trendWindow === value ? "secondary" : "outline"} onClick={() => setTrendWindow(value)}>{value === "all" ? t("brawler.allTracked") : t("brawler.days", { count: value })}</Button>)}</div>
-          </div>
+          <FilterBar
+            label={t("brawler.windowWinRate")}
+            filters={
+              <>
+                <Select
+                  size="sm"
+                  label={t("common.trophies")}
+                  showLabel={false}
+                  value={bucket}
+                  onValueChange={setBucket}
+                  options={trophyBuckets.map((value) => ({ value, label: value === "all" ? t("common.allTrophies") : t("common.trophyRange", { range: value }) }))}
+                />
+                <Select
+                  size="sm"
+                  label={t("brawler.allTracked")}
+                  showLabel={false}
+                  value={trendWindow}
+                  onValueChange={setTrendWindow}
+                  options={(["7", "30", "90", "all"] as const).map((value) => ({ value, label: value === "all" ? t("brawler.allTracked") : t("brawler.days", { count: value }) }))}
+                />
+              </>
+            }
+          />
 
-          {trendQuery.data && !trendQuery.data.coverageStartAt ? <CoverageCard title={t("brawler.coverageNotStarted")} detail={t("brawler.coverageNotStartedDetail")} /> : null}
-          {trendQuery.data?.coverageStartAt ? <CoverageCard title={t("brawler.coverageStarts", { date: formatDate(trendQuery.data.coverageStartAt) })} detail={`${t(trendQuery.data.currentCoverageComplete ? "brawler.coverageComplete" : "brawler.coveragePartial")} ${t(trendQuery.data.comparisonReady ? "brawler.comparisonReady" : "brawler.comparisonPartial")}`} /> : null}
+          {trendQuery.data && !trendQuery.data.coverageStartAt ? <CoverageNote title={t("brawler.coverageNotStarted")} detail={t("brawler.coverageNotStartedDetail")} /> : null}
+          {trendQuery.data?.coverageStartAt ? <CoverageNote title={t("brawler.coverageStarts", { date: formatDate(trendQuery.data.coverageStartAt) })} detail={`${t(trendQuery.data.currentCoverageComplete ? "brawler.coverageComplete" : "brawler.coveragePartial")} ${t(trendQuery.data.comparisonReady ? "brawler.comparisonReady" : "brawler.comparisonPartial")}`} /> : null}
 
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Summary label={t("brawler.windowWinRate")} value={formatPercent(currentTotals.winRate)} detail={t("brawler.vsPrevious", { delta: deltaPercent(currentTotals.winRate, previousTotals.winRate, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
-            <Summary label={t("brawler.windowPicks")} value={trophies(currentTotals.picks)} detail={t("brawler.vsPrevious", { delta: deltaNumber(currentTotals.picks, previousTotals.picks, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
-            <Summary label={t("meta.starRate")} value={formatPercent(currentTotals.starRate)} detail={t("brawler.vsPrevious", { delta: deltaPercent(currentTotals.starRate, previousTotals.starRate, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
-            <Summary label={t("brawler.qualifiedMaps")} value={String(eligibleMaps.length)} detail={t("brawler.qualifiedDetail", { minimum: trendQuery.data?.minPicks || 25, window: windowLabel(trendWindow, t) })} />
-          </section>
+          <StatGrid columns={4}>
+            <StatCard label={t("brawler.windowWinRate")} value={formatPercent(currentTotals.winRate)} hint={t("brawler.vsPrevious", { delta: deltaPercent(currentTotals.winRate, previousTotals.winRate, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
+            <StatCard label={t("brawler.windowPicks")} value={trophies(currentTotals.picks)} hint={t("brawler.vsPrevious", { delta: deltaNumber(currentTotals.picks, previousTotals.picks, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
+            <StatCard label={t("meta.starRate")} value={formatPercent(currentTotals.starRate)} hint={t("brawler.vsPrevious", { delta: deltaPercent(currentTotals.starRate, previousTotals.starRate, Boolean(trendQuery.data?.previous?.sampleSize), t) })} />
+            <StatCard label={t("brawler.qualifiedMaps")} value={String(eligibleMaps.length)} hint={t("brawler.qualifiedDetail", { minimum: trendQuery.data?.minPicks || 25, window: windowLabel(trendWindow, t) })} />
+          </StatGrid>
 
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList><TabsTrigger value="meta">{t("brawler.mapsModes")}</TabsTrigger><TabsTrigger value="loadout">{t("brawler.completeLoadout")}</TabsTrigger><TabsTrigger value="teams">{t("brawler.teamsSynergies")}</TabsTrigger><TabsTrigger value="rankings">{t("nav.leaderboards")}</TabsTrigger><TabsTrigger value="history">{t("brawler.historyEvidence")}</TabsTrigger></TabsList>
-            <TabsContent value="meta" className="mt-4 space-y-8">
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(String(value))}>
+            <TabsList>
+              <TabsTab value="meta">{t("brawler.mapsModes")}</TabsTab>
+              <TabsTab value="loadout">{t("brawler.completeLoadout")}</TabsTab>
+              <TabsTab value="teams">{t("brawler.teamsSynergies")}</TabsTab>
+              <TabsTab value="rankings">{t("nav.leaderboards")}</TabsTab>
+              <TabsTab value="history">{t("brawler.historyEvidence")}</TabsTab>
+            </TabsList>
+            <TabsPanel value="meta" className="flex flex-col gap-5 pt-4">
               <p className="text-sm text-muted-foreground">{t("brawler.windowDataDetail", { window: windowLabel(trendWindow, t).toLocaleLowerCase() })}</p>
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-4 lg:grid-cols-2">
                 <MapList title={t("brawler.bestMaps")} rows={bestMaps} maps={maps} t={t} />
                 <MapList title={t("brawler.hardestMaps")} rows={worstMaps} maps={maps} t={t} reverse />
               </div>
-              <section><h2 className="section-title mb-4">{t("brawler.modePerformance")}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{modes.map((mode) => <Card key={mode.name} className="gap-0 p-4 py-4"><p className="font-medium">{mode.name}</p><p className="mt-2 font-display text-3xl text-primary">{formatPercent(mode.winRate)}</p><p className="text-xs text-muted-foreground">{t("brawlers.picks", { count: trophies(mode.picks) })}</p></Card>)}</div>{!modes.length ? <EmptyState title={t("brawler.noModes")} /> : null}</section>
-            </TabsContent>
-            <TabsContent value="loadout" className="mt-4 space-y-8">
-              <div className="grid gap-6 lg:grid-cols-2"><AbilityGroup title={t("brawler.gadgets")} abilities={brawler.gadgets} /><AbilityGroup title={t("brawler.starPowers")} abilities={brawler.starPowers} /></div>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <section>
+                <SectionTitle>{t("brawler.modePerformance")}</SectionTitle>
+                {modes.length ? (
+                  <StatGrid>
+                    {modes.map((mode) => <StatCard key={mode.name} label={mode.name} value={formatPercent(mode.winRate)} hint={t("brawlers.picks", { count: trophies(mode.picks) })} />)}
+                  </StatGrid>
+                ) : <EmptyState title={t("brawler.noModes")} />}
+              </section>
+            </TabsPanel>
+            <TabsPanel value="loadout" className="flex flex-col gap-5 pt-4">
+              <div className="grid gap-4 lg:grid-cols-2"><AbilityGroup title={t("brawler.gadgets")} abilities={brawler.gadgets} /><AbilityGroup title={t("brawler.starPowers")} abilities={brawler.starPowers} /></div>
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 <CoverageCard title={t("brawler.gears")} detail={t("brawler.gearsDetail")} />
                 <CoverageCard title={t("brawler.hypercharge")} detail={t("brawler.hyperchargeDetail")} />
                 <CoverageCard title={t("brawler.buffies")} detail={t("brawler.buffiesDetail")} />
                 <CoverageCard title={t("brawler.skinsPins")} detail={t("brawler.skinsPinsDetail")} />
               </div>
               <CoverageCard title={t("brawler.buildPerformance")} detail={t("brawler.buildPerformanceDetail")} />
-            </TabsContent>
-            <TabsContent value="teams" className="mt-4 space-y-8">
-              <section><h2 className="section-title mb-4">{t("brawler.bestPartners")}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{synergies.map((row) => <Link key={row.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary/60"><img src={brawlerBorderUrl(row.id)} alt="" className="size-14 rounded-xl" /><div><p className="font-medium">{catalog.get(row.id)?.name || t("brawler.named", { id: row.id })}</p><p className="text-sm text-primary">{t("brawler.winRateValue", { rate: formatPercent(row.winRate) })}</p><p className="text-xs text-muted-foreground">{t("brawler.teamSamples", { count: trophies(row.picks) })}</p></div></Link>)}</div>{!synergies.length ? <EmptyState title={t("brawler.noPairings")} /> : null}</section>
-              <section><h2 className="section-title mb-4">{t("brawler.topTeams")}</h2><div className="grid gap-3 lg:grid-cols-2">{(metaQuery.data?.teams || []).filter((team) => team.picks >= 5).slice(0, 12).map((team) => <Card key={`${team.mapId}-${team.brawlerIds.join("-")}`} className="gap-3 p-4 py-4"><div className="flex -space-x-2">{team.brawlerIds.map((id) => <img key={id} src={brawlerBorderUrl(id)} alt={catalog.get(id)?.name || t("meta.brawler")} className="size-12 rounded-xl border-2 border-card" />)}</div><p className="font-medium">{team.brawlerIds.map((id) => catalog.get(id)?.name || id).join(" · ")}</p><p className="text-sm">{t("brawler.teamSummary", { rate: formatPercent(team.winRate), games: trophies(team.picks), map: maps.get(team.mapId)?.name || t("brawler.mapNamed", { id: team.mapId }) })}</p></Card>)}</div></section>
+            </TabsPanel>
+            <TabsPanel value="teams" className="flex flex-col gap-5 pt-4">
               <section>
-                <h2 className="section-title mb-1">{t("brawler.countersWeaknesses")}</h2>
-                <p className="mb-4 text-sm text-muted-foreground">{t("brawler.headToHeadEvidence", { window: windowLabel(trendWindow, t).toLocaleLowerCase() })}{trendQuery.data?.matchupCapped ? ` ${t("brawler.matchupCap", { count: trophies(trendQuery.data.matchupRowLimit) })}` : ""}</p>
+                <SectionTitle>{t("brawler.bestPartners")}</SectionTitle>
+                <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {synergies.map((row) => (
+                    <li key={row.id}>
+                      <Link to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className={rowLinkClass}>
+                        <img src={brawlerBorderUrl(row.id)} alt="" className="size-10 rounded-md" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{catalog.get(row.id)?.name || t("brawler.named", { id: row.id })}</p>
+                          <p className="text-caption text-muted-foreground">{t("brawler.teamSamples", { count: trophies(row.picks) })}</p>
+                        </div>
+                        <RateBar value={row.winRate / 100}>{formatPercent(row.winRate)}</RateBar>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {!synergies.length ? <EmptyState title={t("brawler.noPairings")} /> : null}
+              </section>
+              <section>
+                <SectionTitle>{t("brawler.topTeams")}</SectionTitle>
+                <ul className="grid gap-2 lg:grid-cols-2">
+                  {(metaQuery.data?.teams || []).filter((team) => team.picks >= 5).slice(0, 12).map((team) => (
+                    <li key={`${team.mapId}-${team.brawlerIds.join("-")}`} className="flex items-center gap-3 rounded-card border border-border bg-card p-3">
+                      <div className="flex shrink-0 -space-x-2">{team.brawlerIds.map((id) => <img key={id} src={brawlerBorderUrl(id)} alt={catalog.get(id)?.name || t("meta.brawler")} className="size-9 rounded-md border-2 border-card" />)}</div>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{team.brawlerIds.map((id) => catalog.get(id)?.name || id).join(" · ")}</p>
+                        <p className="text-caption text-muted-foreground">{t("brawler.teamSummary", { rate: formatPercent(team.winRate), games: trophies(team.picks), map: maps.get(team.mapId)?.name || t("brawler.mapNamed", { id: team.mapId }) })}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section>
+                <SectionTitle>{t("brawler.countersWeaknesses")}</SectionTitle>
+                <p className="mb-3 text-sm text-muted-foreground">{t("brawler.headToHeadEvidence", { window: windowLabel(trendWindow, t).toLocaleLowerCase() })}{trendQuery.data?.matchupCapped ? ` ${t("brawler.matchupCap", { count: trophies(trendQuery.data.matchupRowLimit) })}` : ""}</p>
                 {matchups.length ? (
-                  <div className="grid gap-6 lg:grid-cols-2">
+                  <div className="grid gap-4 lg:grid-cols-2">
                     <MatchupList title={t("brawler.performsWell", { name: brawler.name })} rows={counters} catalog={catalog} tone="positive" t={t} />
                     <MatchupList title={t("brawler.hardestOpponents", { name: brawler.name })} rows={weaknesses} catalog={catalog} tone="negative" t={t} />
                   </div>
                 ) : <EmptyState title={t("brawler.counterPending")} detail={t("brawler.counterPendingDetail")} />}
               </section>
-            </TabsContent>
-            <TabsContent value="rankings" className="mt-4 space-y-4">
-              <div className="flex flex-wrap gap-2">{[[t("brawler.global"), "global"], ["US", "us"], ["GB", "gb"], ["DE", "de"], ["BR", "br"], ["JP", "jp"], ["KR", "kr"]].map(([label, code]) => <Button key={code} size="sm" variant={region === code ? "default" : "outline"} onClick={() => setRegion(code)}>{label}</Button>)}</div>
-              {rankingQuery.isLoading ? <PageStatus tone="loading">{t("brawler.loadingLeaderboard")}</PageStatus> : null}
-              <div className="data-surface overflow-hidden"><Table><TableHeader><TableRow><TableHead>#</TableHead><TableHead>{t("common.player")}</TableHead><TableHead className="text-right">{t("common.trophies")}</TableHead></TableRow></TableHeader><TableBody>{(rankingQuery.data || []).map((player, index) => <TableRow key={player.tag}><TableCell className="game-rank">{index + 1}</TableCell><TableCell><Link to="/players" search={{ tag: player.tag }} className="flex items-center gap-3 hover:text-primary"><img src={profileIconUrl(player.icon?.id)} alt="" className="size-9 object-contain" /><span><strong className="game-label block">{player.name}</strong><span className="text-xs text-muted-foreground">{player.tag}</span></span></Link></TableCell><TableCell className="game-stat text-right text-primary">{trophies(player.trophies)}</TableCell></TableRow>)}</TableBody></Table></div>
-            </TabsContent>
-            <TabsContent value="history" className="mt-4 space-y-6">
+            </TabsPanel>
+            <TabsPanel value="rankings" className="flex flex-col gap-3 pt-4">
+              <FilterBar
+                label={t("nav.leaderboards")}
+                filters={<Select size="sm" label={t("leaderboard.region")} value={region} onValueChange={setRegion} options={regions.map(([label, code]) => ({ value: code, label }))} />}
+              />
+              <LeaderboardTable
+                caption={`${brawler.name} · ${t("nav.leaderboards")}`}
+                rows={rankingQuery.data || []}
+                loading={rankingQuery.isLoading}
+                getRowKey={(player) => player.tag}
+                getRank={(player) => (rankingQuery.data || []).indexOf(player) + 1}
+                entityHeader={t("common.player")}
+                entity={(player) => ({ name: player.name, sub: player.tag, icon: profileIconUrl(player.icon?.id), href: profileHref("/players", player.tag) })}
+                metrics={[{ key: "trophies", header: t("common.trophies"), value: (player) => player.trophies, format: (value) => trophies(value), primary: true }]}
+                empty={t("leaderboard.empty")}
+                expandLabel={(player) => t("common.showDetails", { name: player.name })}
+                detailsLabel={t("common.details")}
+              />
+            </TabsPanel>
+            <TabsPanel value="history" className="flex flex-col gap-4 pt-4">
               <BrawlerTrendChart points={trendQuery.data?.current.days || []} />
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2">
                 <CoverageCard title={t("brawler.periodComparison")} detail={trendQuery.data?.previous ? t(trendQuery.data.comparisonReady ? "brawler.periodReady" : "brawler.periodPartial", { currentStart: formatDate(trendQuery.data.current.startAt), currentEnd: formatDate(trendQuery.data.current.endAt), previousStart: formatDate(trendQuery.data.previous.startAt), previousEnd: formatDate(trendQuery.data.previous.endAt) }) : t("brawler.noPreviousPeriod")} />
                 <CoverageCard title={t("brawler.balanceHistory")} detail={t("brawler.balanceHistoryDetail", { version: brawler.version || t("common.unknown") })} />
                 {(metaQuery.data?.limitations || []).map((_, index) => <CoverageCard key={index} title={t("brawler.evidenceLimitation")} detail={t(index === 0 ? "brawler.buildLimitation" : "brawler.counterLimitation")} />)}
               </div>
-            </TabsContent>
+            </TabsPanel>
           </Tabs>
         </>
       ) : null}
-    </div>
+    </Page>
   );
 }
 
-function Summary({ label, value, detail }: { label: string; value: string; detail: string }) { return <Card className="min-w-0 gap-0 p-4 py-4 sm:p-5 sm:py-5"><p className="text-[0.8125rem] font-semibold text-muted-foreground">{label}</p><p className="mt-2 font-display text-2xl break-words text-primary sm:text-3xl">{value}</p><p className="text-xs text-muted-foreground">{detail}</p></Card>; }
+const rowLinkClass = "flex items-center gap-3 rounded-card border border-border bg-card p-2.5 transition-colors hover:border-input hover:bg-secondary";
+
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className="mb-3 text-title font-semibold">{children}</h2>;
+}
+
+function CoverageNote({ title, detail }: { title: string; detail: string }) {
+  return <Notice tone="info" title={title}>{detail}</Notice>;
+}
 
 function BrawlerTrendChart({ points }: { points: MetaDailyPoint[] }) {
   const { t, date } = useI18n();
   if (!points.length) return <EmptyState title={t("brawler.noDailyTrend")} detail={t("brawler.noDailyTrendDetail")} />;
   const maxPicks = Math.max(1, ...points.map((point) => point.picks));
   return (
-    <Card className="gap-0 p-5 py-5">
-      <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="section-title">{t("brawler.dailyWinRate")}</h2></div><p className="text-xs text-muted-foreground">{t("brawler.opacityDetail")}</p></div>
-      <div className="mt-5 flex h-52 items-end gap-1 overflow-x-auto border-b border-border pb-7" aria-label={t("brawler.trendAria")}>
-        {points.map((point, index) => <div key={point.day} className="group relative flex h-full min-w-5 flex-1 items-end" title={t("brawler.trendPoint", { date: date(point.day, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), rate: formatPercent(point.winRate), picks: trophies(point.picks) })}><div className="w-full rounded-t bg-accent transition group-hover:bg-primary" style={{ height: `${Math.max(3, point.winRate)}%`, opacity: 0.45 + (point.picks / maxPicks) * 0.55 }} />{index === 0 || index === points.length - 1 || (points.length > 14 && index % Math.ceil(points.length / 7) === 0) ? <span className="absolute top-full mt-2 whitespace-nowrap text-[10px] text-muted-foreground">{date(point.day, { month: "short", day: "numeric", timeZone: "UTC" })}</span> : null}</div>)}
-      </div>
+    <Card>
+      <CardHeader level={2} title={t("brawler.dailyWinRate")} action={<span className="text-caption text-sc-fg-3">{t("brawler.opacityDetail")}</span>} />
+      <CardBody>
+        <div className="flex h-48 items-end gap-1 overflow-x-auto border-b border-border pb-6" aria-label={t("brawler.trendAria")}>
+          {points.map((point, index) => (
+            <div key={point.day} className="group relative flex h-full min-w-4 flex-1 items-end" title={t("brawler.trendPoint", { date: date(point.day, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), rate: formatPercent(point.winRate), picks: trophies(point.picks) })}>
+              <div className="w-full rounded-t-[2px] bg-chart-1" style={{ height: `${Math.max(3, point.winRate)}%`, opacity: 0.45 + (point.picks / maxPicks) * 0.55 }} />
+              {index === 0 || index === points.length - 1 || (points.length > 14 && index % Math.ceil(points.length / 7) === 0) ? <span className="absolute top-full mt-1.5 text-caption whitespace-nowrap text-sc-fg-3">{date(point.day, { month: "short", day: "numeric", timeZone: "UTC" })}</span> : null}
+            </div>
+          ))}
+        </div>
+      </CardBody>
     </Card>
   );
 }
 
 function MapList({ title, rows, maps, t, reverse = false }: { title: string; rows: BrawlerMetaResponse["stats"]; maps: Map<number, MapListItem>; t: Translator; reverse?: boolean }) {
-  return <section><h2 className="section-title mb-4">{title}</h2><div className="space-y-3">{rows.map((row, index) => { const map = maps.get(row.mapId); return <Link key={row.mapId} to="/maps/$mapId" params={{ mapId: String(row.mapId) }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary/60"><span className="w-5 text-center text-muted-foreground">{index + 1}</span><img src={map?.imageUrl || mapImageUrl(row.mapId)} alt="" className="size-16 rounded-lg object-cover" /><span className="min-w-0 flex-1"><strong className="block truncate">{map?.name || t("brawler.mapNamed", { id: row.mapId })}</strong><span className="text-xs text-muted-foreground">{map?.gameMode?.name || t("meta.unknownMode")} · {t("brawlers.picks", { count: trophies(row.picks) })}</span></span><span className={reverse ? "text-destructive" : "text-primary"}>{formatPercent(row.winRate)}</span></Link>; })}{!rows.length ? <EmptyState title={t("brawler.notEnoughMaps")} /> : null}</div></section>;
+  return (
+    <section>
+      <SectionTitle>{title}</SectionTitle>
+      <ol className="flex flex-col gap-2">
+        {rows.map((row, index) => {
+          const map = maps.get(row.mapId);
+          return (
+            <li key={row.mapId}>
+              <Link to="/maps/$mapId" params={{ mapId: String(row.mapId) }} className={rowLinkClass}>
+                <span className="w-5 text-center text-caption text-sc-fg-3 tabular-nums">{index + 1}</span>
+                <img src={map?.imageUrl || mapImageUrl(row.mapId)} alt="" className="h-9 w-7 rounded-badge bg-secondary object-cover" />
+                <span className="min-w-0 flex-1">
+                  <strong className="block truncate font-medium">{map?.name || t("brawler.mapNamed", { id: row.mapId })}</strong>
+                  <span className="text-caption text-muted-foreground">{map?.gameMode?.name || t("meta.unknownMode")} · {t("brawlers.picks", { count: trophies(row.picks) })}</span>
+                </span>
+                <span className={`tabular-nums ${reverse ? "text-negative" : "text-positive"}`}>{formatPercent(row.winRate)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      {!rows.length ? <EmptyState title={t("brawler.notEnoughMaps")} /> : null}
+    </section>
+  );
 }
 
-function AbilityGroup({ title, abilities }: { title: string; abilities: CatalogAbility[] }) { return <section><h2 className="section-title mb-4">{title}</h2><div className="space-y-3">{abilities.map((ability) => <Card key={ability.id} className="flex-row items-start gap-4 p-4 py-4">{ability.imageUrl ? <img src={ability.imageUrl} alt="" className="size-16 rounded-xl bg-secondary p-1" /> : null}<div><h3 className="font-medium">{ability.name}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{ability.description}</p></div></Card>)}</div></section>; }
+function AbilityGroup({ title, abilities }: { title: string; abilities: CatalogAbility[] }) {
+  return (
+    <section>
+      <SectionTitle>{title}</SectionTitle>
+      <ul className="flex flex-col gap-2">
+        {abilities.map((ability) => (
+          <li key={ability.id} className="flex items-start gap-3 rounded-card border border-border bg-card p-3">
+            {ability.imageUrl ? <img src={ability.imageUrl} alt="" className="size-12 rounded-md bg-secondary p-1" /> : null}
+            <div>
+              <h3 className="font-medium">{ability.name}</h3>
+              <p className="mt-0.5 text-sm text-muted-foreground">{ability.description}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-function CoverageCard({ title, detail }: { title: string; detail: string }) { return <Card className="gap-0 border border-border p-5 py-5"><p className="font-medium">{title}</p><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{detail}</p></Card>; }
+function CoverageCard({ title, detail }: { title: string; detail: string }) {
+  return (
+    <Card>
+      <CardBody>
+        <p className="font-medium">{title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
+      </CardBody>
+    </Card>
+  );
+}
 
 function periodTotals(rows: BrawlerMetaResponse["stats"]) {
   const totals = rows.reduce((result, row) => ({ wins: result.wins + row.wins, losses: result.losses + row.losses, picks: result.picks + row.picks, starPlayer: result.starPlayer + row.starPlayer }), { wins: 0, losses: 0, picks: 0, starPlayer: 0 });
@@ -278,19 +429,21 @@ function MatchupList({
 }) {
   return (
     <div>
-      <h3 className="mb-3 font-display text-xl">{title}</h3>
-      <div className="space-y-2">
+      <h3 className="mb-2 text-label uppercase text-muted-foreground">{title}</h3>
+      <ul className="flex flex-col gap-2">
         {rows.map((row) => (
-          <Link key={row.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary/60">
-            <img src={brawlerBorderUrl(row.id)} alt="" className="size-12 rounded-lg" />
-            <span className="min-w-0 flex-1">
-              <strong className="block truncate">{catalog.get(row.id)?.name || t("brawler.named", { id: row.id })}</strong>
-              <span className="text-xs text-muted-foreground">{t("brawler.headSamples", { count: trophies(row.picks) })}</span>
-            </span>
-            <span className={tone === "positive" ? "text-primary" : "text-destructive"}>{formatPercent(row.winRate)}</span>
-          </Link>
+          <li key={row.id}>
+            <Link to="/brawlers/$brawlerId" params={{ brawlerId: String(row.id) }} className={rowLinkClass}>
+              <img src={brawlerBorderUrl(row.id)} alt="" className="size-9 rounded-md" />
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate font-medium">{catalog.get(row.id)?.name || t("brawler.named", { id: row.id })}</strong>
+                <span className="text-caption text-muted-foreground">{t("brawler.headSamples", { count: trophies(row.picks) })}</span>
+              </span>
+              <span className={`tabular-nums ${tone === "positive" ? "text-positive" : "text-negative"}`}>{formatPercent(row.winRate)}</span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -303,15 +456,15 @@ function KitPreview({ gadgets, starPowers, t }: { gadgets: CatalogAbility[]; sta
   ].filter((group) => group.abilities.length);
   if (!groups.length) return null;
   return (
-    <dl className="brawler-hero-kit">
+    <dl className="flex flex-col gap-3">
       {groups.map((group) => (
         <div key={group.title}>
-          <dt>{group.title}</dt>
-          <dd>
+          <dt className="mb-1.5 text-label uppercase text-muted-foreground">{group.title}</dt>
+          <dd className="flex flex-wrap gap-1.5">
             {group.abilities.map((ability) => (
-              <span key={ability.id} className="brawler-hero-ability" title={`${ability.name}: ${ability.description}`}>
-                {ability.imageUrl ? <img src={ability.imageUrl} alt="" loading="lazy" /> : null}
-                <span>{ability.name}</span>
+              <span key={ability.id} className="sc-chip" title={`${ability.name}: ${ability.description}`}>
+                {ability.imageUrl ? <img src={ability.imageUrl} alt="" loading="lazy" className="size-5 object-contain" /> : null}
+                <span className="sc-chip__name">{ability.name}</span>
               </span>
             ))}
           </dd>
@@ -320,4 +473,3 @@ function KitPreview({ gadgets, starPowers, t }: { gadgets: CatalogAbility[]; sta
     </dl>
   );
 }
-

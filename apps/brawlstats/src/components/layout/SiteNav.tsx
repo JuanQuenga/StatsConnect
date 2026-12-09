@@ -14,8 +14,8 @@ import { trophies } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { setLocale, supportedLocales, usePreferences, type Locale } from "@/lib/preferences";
 
-const statsConnectOrigin = import.meta.env.VITE_STATSCONNECT_ORIGIN?.trim();
-function BrawlStatsLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
+export const statsConnectOrigin = import.meta.env.VITE_STATSCONNECT_ORIGIN?.trim();
+export function BrawlStatsLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Profile links such as `/players?tag=…` and `/clubs?tag=…` carry their
   // state in the query string; the router takes it as typed search params.
@@ -38,7 +38,7 @@ function BrawlStatsLink({ children, className, href, onNavigate }: SiteNavigatio
 }
 
 /** Omnisearch name search: the player directory behind the profile search. */
-function useBrawlOmnisearchProviders(): readonly OmnisearchProvider[] {
+export function useBrawlOmnisearchProviders(): readonly OmnisearchProvider[] {
   const queryClient = useQueryClient();
   return useMemo(() => [{
     game: "brawl-stars",
@@ -55,18 +55,24 @@ function useBrawlOmnisearchProviders(): readonly OmnisearchProvider[] {
   }], [queryClient]);
 }
 
-export function SiteNav() {
-  const auth = useStatsConnectAuth();
-  const { locale, t } = useI18n();
+/** Omnisearch empty state: recent visits from the Personalization Store. */
+export function useBrawlOmnisearchRecent(): OmnisearchItem[] {
   const preferences = usePreferences();
-  const omnisearchProviders = useBrawlOmnisearchProviders();
-  const omnisearchRecent = useMemo<OmnisearchItem[]>(() => preferences.recentProfiles.map((profile) => ({
+  return useMemo<OmnisearchItem[]>(() => preferences.recentProfiles.map((profile) => ({
     game: "brawl-stars",
     entity: "player",
     tag: profile.tag,
     name: profile.name || `#${profile.tag}`,
     detail: typeof profile.trophies === "number" ? `#${profile.tag} · ${trophies(profile.trophies)} trophies` : undefined,
   })), [preferences.recentProfiles]);
+}
+
+export function SiteNav() {
+  const auth = useStatsConnectAuth();
+  const { locale, t } = useI18n();
+  const preferences = usePreferences();
+  const omnisearchProviders = useBrawlOmnisearchProviders();
+  const omnisearchRecent = useBrawlOmnisearchRecent();
   const links = [
     { href: "/", label: t("nav.home") },
     { href: "/meta", label: t("nav.meta") },

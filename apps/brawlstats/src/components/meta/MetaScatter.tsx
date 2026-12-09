@@ -1,9 +1,9 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@statsconnect/site-ui";
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { BoardRow } from "@/lib/meta-board";
 import { cn } from "@/lib/utils";
-import { BrawlerPortrait, brawlerName, TIER_COLORS, type MetaLookups } from "./shared";
+import { BrawlerPortrait, brawlerName, TIER_TONES, type MetaLookups } from "./shared";
 
 const USE_TICKS = [0.25, 0.5, 1, 2, 3, 5, 8, 12, 20, 30, 50];
 
@@ -43,21 +43,21 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
   return (
     <figure className="m-0">
       <div className="relative aspect-square w-full pt-6 pb-11 pl-10 sm:aspect-[5/4]">
-        <div className="relative h-full w-full rounded-lg border border-border/70 bg-background/50">
-          <div aria-hidden className="absolute bg-primary/[0.06]" style={{ left: `${medianX}%`, right: 0, top: 0, height: `${midY}%` }} />
-          <div aria-hidden className="absolute bg-destructive/[0.05]" style={{ left: 0, width: `${medianX}%`, bottom: 0, top: `${midY}%` }} />
+        <div className="relative h-full w-full rounded-md border border-border bg-sc-bg-0">
+          <div aria-hidden className="absolute bg-positive/[0.06]" style={{ left: `${medianX}%`, right: 0, top: 0, height: `${midY}%` }} />
+          <div aria-hidden className="absolute bg-negative/[0.05]" style={{ left: 0, width: `${medianX}%`, bottom: 0, top: `${midY}%` }} />
           {yTicks.map((tick) => (
-            <span key={tick} aria-hidden className="absolute right-full mr-2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground tabular-nums" style={{ top: `${y(tick)}%` }}>{tick}%</span>
+            <span key={tick} aria-hidden className="absolute right-full mr-2 -translate-y-1/2 text-caption text-sc-fg-3 tabular-nums" style={{ top: `${y(tick)}%` }}>{tick}%</span>
           ))}
           {xTicks.map(({ tick, crowded }) => (
-            <span key={tick} aria-hidden className={cn("absolute top-full mt-1.5 -translate-x-1/2 text-[0.6875rem] text-muted-foreground tabular-nums", crowded && "max-sm:hidden")} style={{ left: `${x(tick)}%` }}>{tick}%</span>
+            <span key={tick} aria-hidden className={cn("absolute top-full mt-1.5 -translate-x-1/2 text-caption text-sc-fg-3 tabular-nums", crowded && "max-sm:hidden")} style={{ left: `${x(tick)}%` }}>{tick}%</span>
           ))}
-          <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/35" style={{ top: `${midY}%` }} />
-          <span aria-hidden className="absolute inset-y-0 border-l border-dashed border-foreground/25" style={{ left: `${medianX}%` }} />
-          <Quadrant className="top-2 right-2 text-primary">{t("meta.quadStaples")}</Quadrant>
-          <Quadrant className="top-2 left-2 text-accent">{t("meta.quadGems")}</Quadrant>
-          <Quadrant className="right-2 bottom-2 text-chart-4">{t("meta.quadOverplayed")}</Quadrant>
-          <Quadrant className="bottom-2 left-2 text-destructive">{t("meta.quadAvoid")}</Quadrant>
+          <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-sc-line-2" style={{ top: `${midY}%` }} />
+          <span aria-hidden className="absolute inset-y-0 border-l border-dashed border-sc-line-2" style={{ left: `${medianX}%` }} />
+          <Quadrant className="top-2 right-2 text-rank-1">{t("meta.quadStaples")}</Quadrant>
+          <Quadrant className="top-2 left-2 text-positive">{t("meta.quadGems")}</Quadrant>
+          <Quadrant className="right-2 bottom-2 text-info">{t("meta.quadOverplayed")}</Quadrant>
+          <Quadrant className="bottom-2 left-2 text-negative">{t("meta.quadAvoid")}</Quadrant>
           <ul className="absolute inset-0">
             {ordered.map((row) => {
               const name = brawlerName(lookups, row.brawlerId);
@@ -71,8 +71,8 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
                     title={label}
                     aria-label={label}
                     aria-pressed={active}
-                    className={cn("meta-point relative block -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:z-20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", active && "z-20")}
-                    style={{ boxShadow: active ? "0 0 0 3px var(--primary), 0 0 0 6px rgba(0, 0, 0, 0.55)" : `0 0 0 2px ${row.tier ? TIER_COLORS[row.tier] : "var(--border)"}` }}
+                    className={cn("relative block hover:z-10 motion-safe:transition-[scale] motion-safe:hover:scale-125 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:z-20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", active && "z-20")}
+                    style={{ boxShadow: active ? "0 0 0 3px var(--game-accent), 0 0 0 6px var(--sc-bg-0)" : `0 0 0 2px ${row.tier ? TIER_TONES[row.tier] : "var(--border)"}` }}
                   >
                     <BrawlerPortrait id={row.brawlerId} name="" className="size-6 rounded-full sm:size-8" />
                   </button>
@@ -81,8 +81,8 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
             })}
           </ul>
         </div>
-        <span className="absolute top-0 left-0 text-xs font-semibold text-muted-foreground">{t("meta.winRate")}</span>
-        <span className="absolute right-0 bottom-0 text-xs font-semibold text-muted-foreground">{t("meta.useRate")}</span>
+        <span className="absolute top-0 left-0 text-label uppercase text-sc-fg-3">{t("meta.winRate")}</span>
+        <span className="absolute right-0 bottom-0 text-label uppercase text-sc-fg-3">{t("meta.useRate")}</span>
       </div>
       <figcaption className="mt-2 text-xs text-muted-foreground">{t("meta.medianUse", { rate: formatPercent(medianUse, 2) })}</figcaption>
     </figure>
@@ -90,9 +90,9 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
 }
 
 function Quadrant({ className, children }: { className: string; children: React.ReactNode }) {
-  return <span aria-hidden className={cn("pointer-events-none absolute font-display text-sm opacity-80 sm:text-base", className)}>{children}</span>;
+  return <span aria-hidden className={cn("pointer-events-none absolute text-label font-semibold uppercase opacity-80", className)}>{children}</span>;
 }
 
 export function MetaScatterSkeleton() {
-  return <Skeleton className="aspect-square w-full rounded-lg sm:aspect-[5/4]" />;
+  return <div className="aspect-square w-full sm:aspect-[5/4]"><Skeleton shape="block" height="100%" /></div>;
 }

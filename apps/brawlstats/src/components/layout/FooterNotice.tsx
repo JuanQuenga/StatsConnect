@@ -27,11 +27,11 @@ export function FooterNotice() {
   ] as const;
 
   return (
-    <footer className="mt-auto border-t-[3px] border-[var(--ink)] bg-[#081230]">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 pt-12 pb-8 text-sm text-muted-foreground md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)] md:px-6">
+    <footer className="mt-auto border-t border-border bg-sc-bg-1">
+      <div className="mx-auto grid max-w-page gap-8 px-4 pt-10 pb-6 text-body text-muted-foreground sm:px-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)] lg:px-8">
         <div className="max-w-md">
-          <p className="font-display text-2xl text-foreground">
-            StatsConnect <span className="text-primary">Brawl Stars</span>
+          <p className="font-display text-title-lg font-bold uppercase text-foreground">
+            StatsConnect Brawl Stars
           </p>
           <p className="mt-3 leading-relaxed">{t("footer.description")}</p>
           {creatorCode ? (
@@ -60,7 +60,7 @@ export function FooterNotice() {
           </ul>
         </nav>
       </div>
-      <div className="mx-auto max-w-7xl border-t border-border/60 px-4 pt-5 pb-8 text-xs leading-relaxed text-muted-foreground md:px-6">
+      <div className="mx-auto max-w-page border-t border-border px-4 pt-5 pb-8 text-caption text-sc-fg-3 sm:px-6 lg:px-8">
         <CommunityLinks
           supportUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_URL}
           monthlySupportUrl={import.meta.env.VITE_STATSCONNECT_MONTHLY_SUPPORT_URL}
@@ -70,7 +70,7 @@ export function FooterNotice() {
         <p className="mt-3 max-w-3xl">
           {legalBefore}
           <a
-            className="text-accent underline-offset-2 hover:underline"
+            className="text-primary underline-offset-2 hover:underline"
             href="https://supercell.com/en/fan-content-policy/"
             target="_blank"
             rel="noreferrer"

@@ -6,6 +6,8 @@ import { brawlData } from "@/lib/game-data";
 import { useI18n } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { safeGet, safeSet } from "@statsconnect/site-format";
+import { EntityChip } from "@statsconnect/site-ui";
+import { profileHref } from "@/components/shell/RouterLink";
 
 const ROTATION_KEY = "brawlstats.rotation.v1";
 
@@ -54,24 +56,17 @@ export function CompanionBar() {
   if (!preferences.savedProfiles.length) return null;
 
   return (
-    <div className="border-b-2 border-[var(--ink)] bg-muted max-[860px]:hidden">
-      <div className="mx-auto flex min-h-11 max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 md:px-6">
+    <div className="border-b border-border bg-sc-bg-1 max-[860px]:hidden">
+      <div className="mx-auto flex min-h-10 max-w-page items-center gap-2 overflow-x-auto px-4 py-1.5 sm:px-6 lg:px-8">
         <div className="flex items-center gap-1.5" aria-label={t("nav.savedProfiles")}>
-          <Star className="size-4 shrink-0 fill-primary text-primary" aria-hidden />
+          <Star className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           {preferences.savedProfiles.slice(0, 5).map((profile) => (
-            <Link
-              key={profile.tag}
-              to="/players"
-              search={{ tag: `#${profile.tag}` }}
-              className="max-w-36 shrink-0 truncate rounded-lg border-2 border-[var(--ink)] bg-secondary px-2.5 py-0.5 font-display text-sm hover:bg-[#2650a6]"
-            >
-              {profile.name || `#${profile.tag}`}
-            </Link>
+            <EntityChip key={profile.tag} name={profile.name || `#${profile.tag}`} href={profileHref("/players", `#${profile.tag}`)} />
           ))}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {preferences.alertsEnabled ? <Bell className="size-4 text-accent" aria-label={t("common.alerts")} /> : null}
-          <Link to="/settings" className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground" aria-label={t("nav.settings")}>
+          {preferences.alertsEnabled ? <Bell className="size-4 text-muted-foreground" aria-label={t("common.alerts")} /> : null}
+          <Link to="/settings" className="rounded-md p-1.5 text-muted-foreground hover:text-foreground" aria-label={t("nav.settings")}>
             <Settings className="size-4" />
           </Link>
         </div>

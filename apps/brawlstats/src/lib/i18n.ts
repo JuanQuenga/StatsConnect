@@ -72,8 +72,6 @@ const baseEnglish = {
   "search.empty": "No tracked players yet. Try an exact #tag.",
   "home.description":
     "Look up any player or club, see which maps are live right now, and find the brawlers that are winning them.",
-  "home.viewPlayer": "View player",
-  "home.viewClub": "View club",
   "home.mapsMeta": "Maps & meta",
   "home.liveCatalog": "Live catalog",
   "home.newestNamed": "Newest: {name}",
@@ -103,7 +101,6 @@ const baseEnglish = {
   "player.threeWins": "3v3 wins",
   "player.soloDuoWins": "Solo / Duo wins",
   "player.levelXp": "Level {level} · {xp} lifetime XP",
-  "player.clubNamed": "Club: {name}",
   "player.notInClub": "Not in a club",
   "player.roster": "Brawler roster",
   "player.rosterSummary":
@@ -258,7 +255,6 @@ const baseEnglish = {
   "maps.moreData": "More data needed",
   "maps.sleeperDetail": "{win} WR at {use} use",
   "maps.noBrawlers": "No brawlers in this list",
-  "maps.picks": "{count} picks",
   "maps.noTeams": "No team combinations have enough samples yet",
   "maps.sampleSummary":
     "{samples} sampled brawler picks · Min {minimum} picks for tier lists · StatsConnect first-party Brawl Stars meta",
@@ -278,10 +274,7 @@ const baseEnglish = {
   "mode.noMaps": "No maps for this mode",
   "leaderboard.title": "Leaderboards",
   "leaderboard.loadFailed": "Failed to load rankings.",
-  "leaderboard.loadingPlayers": "Loading players…",
-  "leaderboard.loadingClubs": "Loading clubs…",
   "leaderboard.selectBrawler": "Select a brawler",
-  "leaderboard.loadingBrawler": "Loading brawler rankings…",
   "leaderboard.empty": "No rankings available",
   "leaderboard.description":
     "Current-season player, club, and per-brawler rankings from the Brawl Stars API.",
@@ -458,8 +451,6 @@ const esBase: Record<BaseTranslationKey, string> = {
     "Aún no hay jugadores rastreados. Pruebe con una #etiqueta exacta.",
   "home.description":
     "Realice un seguimiento de los jugadores, clubes, rotación de eventos, meta mapas y clasificaciones oficiales, impulsado por la API de Brawl Stars y la agregación de batallas propia.",
-  "home.viewPlayer": "Ver jugador",
-  "home.viewClub": "Ver club",
   "home.mapsMeta": "Mapas y meta",
   "home.liveCatalog": "Catálogo en vivo",
   "home.newestNamed": "Más nuevo: {name}",
@@ -489,7 +480,6 @@ const esBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "victorias 3v3",
   "player.soloDuoWins": "Solo/Dúo gana",
   "player.levelXp": "Nivel {level} · {xp} XP de por vida",
-  "player.clubNamed": "Club: {name}",
   "player.notInClub": "no en un club",
   "player.roster": "Lista de luchadores",
   "player.rosterSummary":
@@ -644,7 +634,6 @@ const esBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "Se necesitan más datos",
   "maps.sleeperDetail": "Uso de {win} WR en {use}",
   "maps.noBrawlers": "No hay luchadores en esta lista.",
-  "maps.picks": "Selecciones {count}",
   "maps.noTeams":
     "Ninguna combinación de equipos tiene suficientes muestras todavía.",
   "maps.sampleSummary":
@@ -665,10 +654,7 @@ const esBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "No hay mapas para este modo.",
   "leaderboard.title": "Tablas de clasificación",
   "leaderboard.loadFailed": "No se pudieron cargar las clasificaciones.",
-  "leaderboard.loadingPlayers": "Cargando jugadores…",
-  "leaderboard.loadingClubs": "Cargando clubes…",
   "leaderboard.selectBrawler": "Selecciona un luchador",
-  "leaderboard.loadingBrawler": "Cargando clasificaciones de luchadores…",
   "leaderboard.empty": "No hay clasificaciones disponibles",
   "leaderboard.description":
     "Clasificaciones de jugadores, clubes y por luchador de la temporada actual de la API de Brawl Stars.",
@@ -847,8 +833,6 @@ const deBase: Record<BaseTranslationKey, string> = {
     "Noch keine getrackten Spieler. Versuchen Sie es mit einem genauen #Tag.",
   "home.description":
     "Verfolgen Sie Spieler, Clubs, Event-Rotation, Karten-Meta und offizielle Ranglisten – unterstützt durch die Brawl Stars API und First-Party-Battle-Aggregation.",
-  "home.viewPlayer": "Spieler ansehen",
-  "home.viewClub": "Verein ansehen",
   "home.mapsMeta": "Karten und Meta",
   "home.liveCatalog": "Live-Katalog",
   "home.newestNamed": "Neueste: {name}",
@@ -879,7 +863,6 @@ const deBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "3v3 gewinnt",
   "player.soloDuoWins": "Solo/Duo gewinnt",
   "player.levelXp": "Level {level} · {xp} lebenslange XP",
-  "player.clubNamed": "Verein: {name}",
   "player.notInClub": "Nicht in einem Club",
   "player.roster": "Brawler-Kader",
   "player.rosterSummary":
@@ -1034,7 +1017,6 @@ const deBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "Weitere Daten erforderlich",
   "maps.sleeperDetail": "{win} WR bei {use} verwenden",
   "maps.noBrawlers": "Keine Brawler in dieser Liste",
-  "maps.picks": "{count} wählt",
   "maps.noTeams":
     "Es gibt noch keine Teamkombination, die über genügend Proben verfügt",
   "maps.sampleSummary":
@@ -1055,10 +1037,7 @@ const deBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "Keine Karten für diesen Modus",
   "leaderboard.title": "Bestenlisten",
   "leaderboard.loadFailed": "Die Rangliste konnte nicht geladen werden.",
-  "leaderboard.loadingPlayers": "Spieler werden geladen…",
-  "leaderboard.loadingClubs": "Schläger werden geladen…",
   "leaderboard.selectBrawler": "Wählen Sie einen Brawler aus",
-  "leaderboard.loadingBrawler": "Brawler-Rangliste wird geladen…",
   "leaderboard.empty": "Keine Rangliste verfügbar",
   "leaderboard.description":
     "Spieler-, Club- und Pro-Brawler-Rangliste der aktuellen Saison aus der Brawl Stars API.",
@@ -1236,8 +1215,6 @@ const frBase: Record<BaseTranslationKey, string> = {
   "search.empty": "Aucun joueur suivi pour l'instant. Essayez un #tag exact.",
   "home.description":
     "Suivez les joueurs, les clubs, la rotation des événements, la méta de la carte et les classements officiels, grâce à l'API Brawl Stars et à l'agrégation de batailles propriétaires.",
-  "home.viewPlayer": "Voir le joueur",
-  "home.viewClub": "Voir le club",
   "home.mapsMeta": "Cartes et méta",
   "home.liveCatalog": "Catalogue en direct",
   "home.newestNamed": "Le plus récent : {name}",
@@ -1267,7 +1244,6 @@ const frBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "3v3 gagne",
   "player.soloDuoWins": "Solo/Duo gagne",
   "player.levelXp": "Niveau {level} · XP à vie {xp}",
-  "player.clubNamed": "Club : {name}",
   "player.notInClub": "Pas dans un club",
   "player.roster": "Liste des bagarreurs",
   "player.rosterSummary":
@@ -1422,7 +1398,6 @@ const frBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "Plus de données nécessaires",
   "maps.sleeperDetail": "Utilisation de {win} WR à {use}",
   "maps.noBrawlers": "Aucun bagarreur dans cette liste",
-  "maps.picks": "Choix {count}",
   "maps.noTeams":
     "Aucune combinaison d'équipe n'a encore suffisamment d'échantillons",
   "maps.sampleSummary":
@@ -1443,10 +1418,7 @@ const frBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "Aucune carte pour ce mode",
   "leaderboard.title": "Classements",
   "leaderboard.loadFailed": "Échec du chargement des classements.",
-  "leaderboard.loadingPlayers": "Chargement des joueurs…",
-  "leaderboard.loadingClubs": "Chargement des clubs…",
   "leaderboard.selectBrawler": "Sélectionnez un bagarreur",
-  "leaderboard.loadingBrawler": "Chargement du classement des bagarreurs…",
   "leaderboard.empty": "Aucun classement disponible",
   "leaderboard.description":
     "Classements des joueurs, des clubs et des bagarreurs de la saison en cours issus de l'API Brawl Stars.",
@@ -1625,8 +1597,6 @@ const ptBase: Record<BaseTranslationKey, string> = {
   "search.empty": "Nenhum jogador rastreado ainda. Experimente uma #tag exata.",
   "home.description":
     "Acompanhe jogadores, clubes, rotação de eventos, meta de mapas e classificações oficiais - com tecnologia da API Brawl Stars e agregação de batalhas próprias.",
-  "home.viewPlayer": "Ver jogador",
-  "home.viewClub": "Ver clube",
   "home.mapsMeta": "Mapas e meta",
   "home.liveCatalog": "Catálogo ao vivo",
   "home.newestNamed": "Mais recente: {name}",
@@ -1656,7 +1626,6 @@ const ptBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "Vitórias 3v3",
   "player.soloDuoWins": "Solo / Dupla vence",
   "player.levelXp": "Nível {level} · {xp} XP vitalício",
-  "player.clubNamed": "Clube: {name}",
   "player.notInClub": "Não em um clube",
   "player.roster": "Lista de lutadores",
   "player.rosterSummary":
@@ -1811,7 +1780,6 @@ const ptBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "Mais dados necessários",
   "maps.sleeperDetail": "{win} WR em {use} uso",
   "maps.noBrawlers": "Nenhum lutador nesta lista",
-  "maps.picks": "Escolhas {count}",
   "maps.noTeams": "Nenhuma combinação de equipe tem amostras suficientes ainda",
   "maps.sampleSummary":
     "{samples} amostras de escolhas de brawler · Escolhas mínimas de {minimum} para listas de níveis · StatsConnect Brawl Stars meta original",
@@ -1831,10 +1799,7 @@ const ptBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "Não há mapas para este modo",
   "leaderboard.title": "Tabelas de classificação",
   "leaderboard.loadFailed": "Falha ao carregar classificações.",
-  "leaderboard.loadingPlayers": "Carregando jogadores…",
-  "leaderboard.loadingClubs": "Carregando clubes…",
   "leaderboard.selectBrawler": "Selecione um lutador",
-  "leaderboard.loadingBrawler": "Carregando classificações de lutadores…",
   "leaderboard.empty": "Nenhuma classificação disponível",
   "leaderboard.description":
     "Classificações de jogadores, clubes e lutadores da temporada atual da API Brawl Stars.",
@@ -2014,8 +1979,6 @@ const jaBase: Record<BaseTranslationKey, string> = {
     "追跡されているプレーヤーはまだいません。正確な #tag を試してください。",
   "home.description":
     "Brawl Stars API とファーストパーティのバトル集計を利用して、プレイヤー、クラブ、イベント ローテーション、マップ メタ、公式ランキングを追跡します。",
-  "home.viewPlayer": "プレーヤーを見る",
-  "home.viewClub": "クラブを見る",
   "home.mapsMeta": "マップとメタ",
   "home.liveCatalog": "ライブカタログ",
   "home.newestNamed": "最新: {name}",
@@ -2045,7 +2008,6 @@ const jaBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "3対3の勝利",
   "player.soloDuoWins": "ソロ/デュオ勝利",
   "player.levelXp": "レベル {level} · {xp} 生涯 XP",
-  "player.clubNamed": "クラブ: {name}",
   "player.notInClub": "クラブにいない",
   "player.roster": "喧嘩屋名簿",
   "player.rosterSummary":
@@ -2199,7 +2161,6 @@ const jaBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "より多くのデータが必要",
   "maps.sleeperDetail": "{win} WR で {use} 使用",
   "maps.noBrawlers": "このリストには喧嘩屋はいません",
-  "maps.picks": "{count} のおすすめ",
   "maps.noTeams":
     "まだ十分なサンプルを持っているチームの組み合わせがありません",
   "maps.sampleSummary":
@@ -2220,10 +2181,7 @@ const jaBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "このモードにはマップがありません",
   "leaderboard.title": "リーダーボード",
   "leaderboard.loadFailed": "ランキングの読み込みに失敗しました。",
-  "leaderboard.loadingPlayers": "プレーヤーをロード中…",
-  "leaderboard.loadingClubs": "クラブを読み込み中…",
   "leaderboard.selectBrawler": "喧嘩屋を選択してください",
-  "leaderboard.loadingBrawler": "ブロウラーランキングを読み込み中…",
   "leaderboard.empty": "ランキングはありません",
   "leaderboard.description":
     "Brawl Stars API からの現在のシーズンのプレーヤー、クラブ、および喧嘩師ごとのランキング。",
@@ -2400,8 +2358,6 @@ const koBase: Record<BaseTranslationKey, string> = {
     "아직 추적된 플레이어가 없습니다. 정확한 #태그를 사용해 보세요.",
   "home.description":
     "Brawl Stars API 및 자사 전투 집계를 통해 플레이어, 클럽, 이벤트 순환, 맵 메타 및 공식 순위를 추적합니다.",
-  "home.viewPlayer": "플레이어 보기",
-  "home.viewClub": "클럽 보기",
   "home.mapsMeta": "지도 및 메타",
   "home.liveCatalog": "라이브 카탈로그",
   "home.newestNamed": "최신: {name}",
@@ -2431,7 +2387,6 @@ const koBase: Record<BaseTranslationKey, string> = {
   "player.threeWins": "3대3 승리",
   "player.soloDuoWins": "솔로/듀오 승리",
   "player.levelXp": "레벨 {level} · {xp} 평생 XP",
-  "player.clubNamed": "클럽: {name}",
   "player.notInClub": "클럽에 있지 않음",
   "player.roster": "싸움꾼 명단",
   "player.rosterSummary":
@@ -2585,7 +2540,6 @@ const koBase: Record<BaseTranslationKey, string> = {
   "maps.moreData": "더 많은 데이터가 필요함",
   "maps.sleeperDetail": "{use}에서 {win} WR 사용",
   "maps.noBrawlers": "이 목록에는 싸움꾼이 없습니다",
-  "maps.picks": "{count} 추천",
   "maps.noTeams": "아직 충분한 샘플이 있는 팀 조합이 없습니다.",
   "maps.sampleSummary":
     "{samples} 샘플 싸움꾼 선택 · 계층 목록을 위한 최소 {minimum} 선택 · StatsConnect Brawl Stars 자사 메타",
@@ -2605,10 +2559,7 @@ const koBase: Record<BaseTranslationKey, string> = {
   "mode.noMaps": "이 모드에는 지도가 없습니다.",
   "leaderboard.title": "리더보드",
   "leaderboard.loadFailed": "순위를 로드하지 못했습니다.",
-  "leaderboard.loadingPlayers": "플레이어 로드 중…",
-  "leaderboard.loadingClubs": "클럽 로드 중…",
   "leaderboard.selectBrawler": "싸움꾼을 선택하세요",
-  "leaderboard.loadingBrawler": "싸움꾼 순위 로드 중…",
   "leaderboard.empty": "사용 가능한 순위가 없습니다.",
   "leaderboard.description":
     "Brawl Stars API의 현재 시즌 선수, 클럽 및 브롤러별 순위.",
@@ -2828,7 +2779,6 @@ const featureEnglish = {
   "meta.noData": "No picks recorded for this filter",
   "meta.noDataDetail": "Try a longer time window, all trophies, or all modes.",
   "meta.lowSample": "Low sample",
-  "meta.sortBy": "Sort by {column}",
   "meta.close": "Close",
   "meta.unranked": "Unranked",
   "meta.byMode": "Win rate by game mode",
@@ -2895,7 +2845,6 @@ const featureEnglish = {
     "Official battle logs omit equipped gadgets, Star Powers, and gears. Publishing build rates would fabricate a connection the data cannot support.",
   "brawler.bestPartners": "Best observed partners",
   "brawler.named": "Brawler {id}",
-  "brawler.winRateValue": "{rate} win rate",
   "brawler.teamSamples": "{count} team samples",
   "brawler.noPairings": "No team pairing has enough samples",
   "brawler.topTeams": "Top full teams",
@@ -2911,7 +2860,6 @@ const featureEnglish = {
   "brawler.counterPendingDetail":
     "Head-to-head evidence begins prospectively and appears after at least 10 tracked games against an opponent.",
   "brawler.global": "Global",
-  "brawler.loadingLeaderboard": "Loading official leaderboard…",
   "brawler.periodComparison": "Period comparison",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} compared with {previousStart}–{previousEnd} UTC. Both periods start after coverage began and contain samples; individual days may still have gaps.",
@@ -2987,6 +2935,12 @@ const featureEnglish = {
   "progression.recommendLoadout": "Complete a competitive loadout",
   "progression.recommendComplete": "Core competitive loadout complete",
   "progression.recommendUnknown": "Review this upgrade",
+  "common.showDetails": "Show details for {name}",
+  "common.details": "Details",
+  "leaderboard.filters": "Leaderboard filters",
+  "leaderboard.region": "Region",
+  "home.topPlayer": "Top player",
+  "home.explore": "Explore",
 } as const;
 
 type FeatureTranslationKey = keyof typeof featureEnglish;
@@ -3109,7 +3063,6 @@ const esFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "No hay selecciones registradas para este filtro",
   "meta.noDataDetail": "Prueba un período más largo, todos los trofeos o todos los modos.",
   "meta.lowSample": "Muestra baja",
-  "meta.sortBy": "Ordenar por {column}",
   "meta.close": "Cerrar",
   "meta.unranked": "Sin nivel",
   "meta.byMode": "Victorias por modo de juego",
@@ -3177,7 +3130,6 @@ const esFeature: Record<FeatureTranslationKey, string> = {
     "Los registros oficiales omiten gadgets, habilidades y refuerzos equipados. Publicar tasas de configuración inventaría una relación no respaldada.",
   "brawler.bestPartners": "Mejores compañeros observados",
   "brawler.named": "Brawler {id}",
-  "brawler.winRateValue": "{rate} de victorias",
   "brawler.teamSamples": "{count} muestras de equipo",
   "brawler.noPairings": "Ninguna pareja tiene suficientes muestras",
   "brawler.topTeams": "Mejores equipos completos",
@@ -3193,7 +3145,6 @@ const esFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "La evidencia comienza prospectivamente y aparece tras al menos 10 partidas registradas contra un rival.",
   "brawler.global": "Global",
-  "brawler.loadingLeaderboard": "Cargando clasificación oficial…",
   "brawler.periodComparison": "Comparación de períodos",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} frente a {previousStart}–{previousEnd} UTC. Ambos períodos tienen cobertura y muestras; algunos días pueden quedar vacíos.",
@@ -3270,6 +3221,12 @@ const esFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "Completa un equipamiento competitivo",
   "progression.recommendComplete": "Equipamiento competitivo completo",
   "progression.recommendUnknown": "Revisa esta mejora",
+  "common.showDetails": "Mostrar detalles de {name}",
+  "common.details": "Detalles",
+  "leaderboard.filters": "Filtros de clasificación",
+  "leaderboard.region": "Región",
+  "home.topPlayer": "Mejor jugador",
+  "home.explore": "Explorar",
 };
 
 const deFeature: Record<FeatureTranslationKey, string> = {
@@ -3390,7 +3347,6 @@ const deFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "Für diesen Filter wurden keine Picks erfasst",
   "meta.noDataDetail": "Versuche einen längeren Zeitraum, alle Trophäen oder alle Modi.",
   "meta.lowSample": "Kleine Stichprobe",
-  "meta.sortBy": "Nach {column} sortieren",
   "meta.close": "Schließen",
   "meta.unranked": "Ohne Tier",
   "meta.byMode": "Siegrate nach Spielmodus",
@@ -3458,7 +3414,6 @@ const deFeature: Record<FeatureTranslationKey, string> = {
     "Offizielle Protokolle nennen ausgerüstete Gadgets, Star-Kräfte und Ausrüstung nicht. Build-Raten wären daher unbelegt.",
   "brawler.bestPartners": "Beste beobachtete Partner",
   "brawler.named": "Brawler {id}",
-  "brawler.winRateValue": "{rate} Siegrate",
   "brawler.teamSamples": "{count} Teamstichproben",
   "brawler.noPairings": "Kein Team-Paar hat genug Stichproben",
   "brawler.topTeams": "Beste vollständige Teams",
@@ -3474,7 +3429,6 @@ const deFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "Direkte Evidenz beginnt prospektiv und erscheint nach mindestens 10 erfassten Spielen gegen einen Gegner.",
   "brawler.global": "Global",
-  "brawler.loadingLeaderboard": "Offizielle Rangliste wird geladen…",
   "brawler.periodComparison": "Zeitraumvergleich",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} gegenüber {previousStart}–{previousEnd} UTC. Beide Zeiträume haben Abdeckung und Stichproben; einzelne Tage können Lücken haben.",
@@ -3550,6 +3504,12 @@ const deFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "Wettkampfausrüstung vervollständigen",
   "progression.recommendComplete": "Kern-Wettkampfausrüstung vollständig",
   "progression.recommendUnknown": "Dieses Upgrade prüfen",
+  "common.showDetails": "Details für {name} anzeigen",
+  "common.details": "Details",
+  "leaderboard.filters": "Ranglistenfilter",
+  "leaderboard.region": "Region",
+  "home.topPlayer": "Top-Spieler",
+  "home.explore": "Entdecken",
 };
 
 const frFeature: Record<FeatureTranslationKey, string> = {
@@ -3671,7 +3631,6 @@ const frFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "Aucune sélection enregistrée pour ce filtre",
   "meta.noDataDetail": "Essayez une période plus longue, tous les trophées ou tous les modes.",
   "meta.lowSample": "Échantillon faible",
-  "meta.sortBy": "Trier par {column}",
   "meta.close": "Fermer",
   "meta.unranked": "Non classé",
   "meta.byMode": "Victoires par mode de jeu",
@@ -3739,7 +3698,6 @@ const frFeature: Record<FeatureTranslationKey, string> = {
     "Les journaux officiels omettent gadgets, pouvoirs star et équipements utilisés. Publier des taux de build créerait un lien non prouvé.",
   "brawler.bestPartners": "Meilleurs partenaires observés",
   "brawler.named": "Brawler {id}",
-  "brawler.winRateValue": "{rate} de victoires",
   "brawler.teamSamples": "{count} échantillons d'équipe",
   "brawler.noPairings": "Aucune paire n'a assez d'échantillons",
   "brawler.topTeams": "Meilleures équipes complètes",
@@ -3755,7 +3713,6 @@ const frFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "Les preuves commencent prospectivement et apparaissent après au moins 10 parties suivies contre un adversaire.",
   "brawler.global": "Monde",
-  "brawler.loadingLeaderboard": "Chargement du classement officiel…",
   "brawler.periodComparison": "Comparaison de périodes",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} comparé à {previousStart}–{previousEnd} UTC. Les deux périodes ont couverture et échantillons ; certains jours peuvent rester vides.",
@@ -3834,6 +3791,12 @@ const frFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "Compléter un équipement compétitif",
   "progression.recommendComplete": "Équipement compétitif essentiel terminé",
   "progression.recommendUnknown": "Examiner cette amélioration",
+  "common.showDetails": "Afficher les détails de {name}",
+  "common.details": "Détails",
+  "leaderboard.filters": "Filtres du classement",
+  "leaderboard.region": "Région",
+  "home.topPlayer": "Meilleur joueur",
+  "home.explore": "Explorer",
 };
 
 const ptFeature: Record<FeatureTranslationKey, string> = {
@@ -3954,7 +3917,6 @@ const ptFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "Nenhuma escolha registrada para este filtro",
   "meta.noDataDetail": "Tente um período maior, todos os troféus ou todos os modos.",
   "meta.lowSample": "Amostra baixa",
-  "meta.sortBy": "Ordenar por {column}",
   "meta.close": "Fechar",
   "meta.unranked": "Sem tier",
   "meta.byMode": "Vitórias por modo de jogo",
@@ -4021,7 +3983,6 @@ const ptFeature: Record<FeatureTranslationKey, string> = {
     "Registros oficiais omitem acessórios, poderes e engrenagens equipados. Publicar taxas de build criaria uma relação sem evidência.",
   "brawler.bestPartners": "Melhores parceiros observados",
   "brawler.named": "Brawler {id}",
-  "brawler.winRateValue": "{rate} de vitórias",
   "brawler.teamSamples": "{count} amostras de time",
   "brawler.noPairings": "Nenhuma dupla tem amostras suficientes",
   "brawler.topTeams": "Melhores times completos",
@@ -4037,7 +3998,6 @@ const ptFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "A evidência começa prospectivamente e aparece após pelo menos 10 partidas rastreadas contra um adversário.",
   "brawler.global": "Global",
-  "brawler.loadingLeaderboard": "Carregando classificação oficial…",
   "brawler.periodComparison": "Comparação de períodos",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} contra {previousStart}–{previousEnd} UTC. Ambos têm cobertura e amostras; alguns dias podem ter lacunas.",
@@ -4113,6 +4073,12 @@ const ptFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "Complete um conjunto competitivo",
   "progression.recommendComplete": "Conjunto competitivo essencial completo",
   "progression.recommendUnknown": "Revise esta melhoria",
+  "common.showDetails": "Mostrar detalhes de {name}",
+  "common.details": "Detalhes",
+  "leaderboard.filters": "Filtros do ranking",
+  "leaderboard.region": "Região",
+  "home.topPlayer": "Melhor jogador",
+  "home.explore": "Explorar",
 };
 
 const jaFeature: Record<FeatureTranslationKey, string> = {
@@ -4233,7 +4199,6 @@ const jaFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "このフィルターではピックが記録されていません",
   "meta.noDataDetail": "期間を延ばすか、全トロフィー帯や全モードを試してください。",
   "meta.lowSample": "サンプル少",
-  "meta.sortBy": "{column}で並べ替え",
   "meta.close": "閉じる",
   "meta.unranked": "ランク外",
   "meta.byMode": "ゲームモード別の勝率",
@@ -4299,7 +4264,6 @@ const jaFeature: Record<FeatureTranslationKey, string> = {
     "公式ログには装備中のガジェット、スターパワー、ギアがありません。根拠のないビルド率は公開しません。",
   "brawler.bestPartners": "観測上の好相性",
   "brawler.named": "ブロウラー {id}",
-  "brawler.winRateValue": "勝率 {rate}",
   "brawler.teamSamples": "チームサンプル {count} 件",
   "brawler.noPairings": "十分なサンプルがある組み合わせはありません",
   "brawler.topTeams": "上位の完成チーム",
@@ -4314,7 +4278,6 @@ const jaFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "直接対戦データは将来分から蓄積し、同じ相手との追跡試合が10件以上で表示されます。",
   "brawler.global": "世界",
-  "brawler.loadingLeaderboard": "公式ランキングを読み込み中…",
   "brawler.periodComparison": "期間比較",
   "brawler.periodReady":
     "{currentStart}–{currentEnd} と {previousStart}–{previousEnd} UTCを比較。両期間に追跡とサンプルがありますが、一部の日は空白の場合があります。",
@@ -4390,6 +4353,12 @@ const jaFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "競技用装備を完成",
   "progression.recommendComplete": "基本競技装備は完成済み",
   "progression.recommendUnknown": "この強化を確認",
+  "common.showDetails": "{name}の詳細を表示",
+  "common.details": "詳細",
+  "leaderboard.filters": "ランキングの絞り込み",
+  "leaderboard.region": "地域",
+  "home.topPlayer": "トッププレイヤー",
+  "home.explore": "探す",
 };
 
 const koFeature: Record<FeatureTranslationKey, string> = {
@@ -4509,7 +4478,6 @@ const koFeature: Record<FeatureTranslationKey, string> = {
   "meta.noData": "이 필터에 기록된 선택이 없습니다",
   "meta.noDataDetail": "더 긴 기간, 전체 트로피 또는 모든 모드를 시도하세요.",
   "meta.lowSample": "표본 적음",
-  "meta.sortBy": "{column} 기준 정렬",
   "meta.close": "닫기",
   "meta.unranked": "순위 없음",
   "meta.byMode": "게임 모드별 승률",
@@ -4575,7 +4543,6 @@ const koFeature: Record<FeatureTranslationKey, string> = {
     "공식 로그에는 장착 가젯, 스타 파워, 기어가 없습니다. 근거 없는 빌드 비율은 게시하지 않습니다.",
   "brawler.bestPartners": "관측상 최고의 파트너",
   "brawler.named": "브롤러 {id}",
-  "brawler.winRateValue": "승률 {rate}",
   "brawler.teamSamples": "팀 표본 {count}개",
   "brawler.noPairings": "충분한 표본이 있는 조합이 없습니다",
   "brawler.topTeams": "최고 완성 팀",
@@ -4591,7 +4558,6 @@ const koFeature: Record<FeatureTranslationKey, string> = {
   "brawler.counterPendingDetail":
     "맞대결 근거는 향후 데이터부터 쌓이며 같은 상대와 추적한 게임이 10개 이상이면 표시됩니다.",
   "brawler.global": "전 세계",
-  "brawler.loadingLeaderboard": "공식 순위표 불러오는 중…",
   "brawler.periodComparison": "기간 비교",
   "brawler.periodReady":
     "{currentStart}–{currentEnd}와 {previousStart}–{previousEnd} UTC 비교. 두 기간에 추적과 표본이 있지만 일부 날짜는 비어 있을 수 있습니다.",
@@ -4667,6 +4633,12 @@ const koFeature: Record<FeatureTranslationKey, string> = {
   "progression.recommendLoadout": "경쟁 장비 완성",
   "progression.recommendComplete": "핵심 경쟁 장비 완성",
   "progression.recommendUnknown": "이 강화를 검토",
+  "common.showDetails": "{name} 세부 정보 보기",
+  "common.details": "세부 정보",
+  "leaderboard.filters": "랭킹 필터",
+  "leaderboard.region": "지역",
+  "home.topPlayer": "최고 플레이어",
+  "home.explore": "둘러보기",
 };
 
 export type TranslationKey = BaseTranslationKey | FeatureTranslationKey;

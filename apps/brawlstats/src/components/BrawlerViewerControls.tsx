@@ -27,37 +27,37 @@ function chipLabel(label: string): string {
 export function BrawlerViewerControls({ playing, playbackAvailable = true, skinOptions = [], animationOptions = [], selectedSkin, selectedAnimation, onSelectSkin, onSelectAnimation, face, outline, faceEnabled = false, outlineEnabled = false, onTogglePlaying, onToggleFace, onToggleOutline }: BrawlerViewerControlsProps) {
   const skinIndex = skinOptions.findIndex((skin) => skin.id === selectedSkin);
   return (
-    <div className="brawl-viewer-controls">
+    <div className="relative z-[2] m-3 flex flex-col gap-2 rounded-card border border-border bg-card/90 p-2 backdrop-blur-sm">
       <div className="flex items-center gap-2">
-        <button type="button" className="brawl-viewer-icon" onClick={onTogglePlaying} disabled={!playbackAvailable} aria-label={playbackAvailable ? (playing ? "Pause animation" : "Play animation") : "Static pose"}>
+        <button type="button" className="grid size-8 shrink-0 place-items-center rounded-control border border-input bg-secondary text-foreground hover:bg-popover disabled:opacity-50 aria-pressed:border-primary aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring" onClick={onTogglePlaying} disabled={!playbackAvailable} aria-label={playbackAvailable ? (playing ? "Pause animation" : "Play animation") : "Static pose"}>
           {playing && playbackAvailable ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
         </button>
         {skinOptions.length > 1 ? (
-          <label className="brawl-viewer-skin">
+          <label className="relative flex min-w-0 flex-1 items-center">
             <span className="sr-only">Skin</span>
-            <select value={selectedSkin} onChange={(event) => onSelectSkin?.(event.target.value)}>
+            <select className="h-8 w-full cursor-pointer appearance-none rounded-control border border-input bg-secondary pr-12 pl-2.5 text-sm text-foreground" value={selectedSkin} onChange={(event) => onSelectSkin?.(event.target.value)}>
               {skinOptions.map((skin) => <option key={skin.id} value={skin.id}>{skin.label}</option>)}
             </select>
-            <small aria-hidden>{skinIndex + 1}/{skinOptions.length}</small>
+            <small className="pointer-events-none absolute right-2.5 text-caption text-sc-fg-3 tabular-nums" aria-hidden>{skinIndex + 1}/{skinOptions.length}</small>
           </label>
-        ) : skinOptions[0] ? <span className="brawl-viewer-skin-name">{skinOptions[0].label}</span> : null}
+        ) : skinOptions[0] ? <span className="truncate text-sm font-semibold">{skinOptions[0].label}</span> : null}
         <div className="ml-auto flex items-center gap-1.5">
           {face.kind === "available" ? (
-            <button type="button" className="brawl-viewer-icon" onClick={onToggleFace} aria-pressed={faceEnabled} aria-label="Animated face" title="Animated face">
+            <button type="button" className="grid size-8 shrink-0 place-items-center rounded-control border border-input bg-secondary text-foreground hover:bg-popover disabled:opacity-50 aria-pressed:border-primary aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring" onClick={onToggleFace} aria-pressed={faceEnabled} aria-label="Animated face" title="Animated face">
               <ScanFace className="size-4" aria-hidden />
             </button>
           ) : null}
           {outline.kind === "available" ? (
-            <button type="button" className="brawl-viewer-icon" onClick={onToggleOutline} aria-pressed={outlineEnabled} aria-label="Outline" title="Outline">
+            <button type="button" className="grid size-8 shrink-0 place-items-center rounded-control border border-input bg-secondary text-foreground hover:bg-popover disabled:opacity-50 aria-pressed:border-primary aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring" onClick={onToggleOutline} aria-pressed={outlineEnabled} aria-label="Outline" title="Outline">
               <Spline className="size-4" aria-hidden />
             </button>
           ) : null}
         </div>
       </div>
       {animationOptions.length > 1 ? (
-        <div className="brawl-viewer-chips" role="group" aria-label="Animation">
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Animation">
           {animationOptions.map((animation) => (
-            <button key={animation.key} type="button" aria-pressed={animation.key === selectedAnimation} onClick={() => onSelectAnimation?.(animation.key)} title={animation.label}>
+            <button key={animation.key} type="button" className="shrink-0 rounded-pill border border-transparent bg-secondary px-2.5 py-1 text-caption font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground" aria-pressed={animation.key === selectedAnimation} onClick={() => onSelectAnimation?.(animation.key)} title={animation.label}>
               {chipLabel(animation.label)}
             </button>
           ))}

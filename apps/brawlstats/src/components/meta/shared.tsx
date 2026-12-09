@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { Card, SectionHeader as ShellSectionHeader } from "@statsconnect/site-ui";
 import { brawlerBorderUrl } from "@/lib/artwork";
 import type { Tier } from "@/lib/meta-board";
 import type { BrawlerCatalogItem, MapListItem } from "@/lib/types";
@@ -18,12 +19,13 @@ export function brawlerName(lookups: MetaLookups, id: number) {
   return lookups.brawlers.get(id)?.name || `#${id}`;
 }
 
-export const TIER_COLORS: Record<Tier, string> = {
-  S: "#f5c85b",
-  A: "#ff9b5c",
-  B: "#7aa2ff",
-  C: "#4ac7b7",
-  D: "#7d8aa1",
+/** Tier tones, the same semantic tokens the shared TierList uses. */
+export const TIER_TONES: Record<Tier, string> = {
+  S: "var(--sc-rank-1)",
+  A: "var(--sc-positive)",
+  B: "var(--sc-info)",
+  C: "var(--sc-fg-2)",
+  D: "var(--sc-negative)",
 };
 
 export function signed(value: number, digits = 2) {
@@ -40,29 +42,26 @@ export function BrawlerPortrait({ id, name, className }: { id: number; name: str
       loading="lazy"
       decoding="async"
       draggable={false}
-      className={cn("aspect-square shrink-0 rounded-lg bg-secondary object-cover", className)}
+      className={cn("aspect-square shrink-0 rounded-md bg-secondary object-cover", className)}
     />
   );
 }
 
 export function SectionHeader({ id, title, detail, action }: { id: string; title: string; detail?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div className="min-w-0 max-w-2xl">
-        <h2 id={id} className="section-title">{title}</h2>
-        {detail ? <p className="mt-1 text-sm text-muted-foreground">{detail}</p> : null}
-      </div>
-      {action}
+    <div className="mb-3">
+      <ShellSectionHeader id={id} title={title} action={action} />
+      {detail ? <p className="-mt-1 text-sm text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }
 
-/** Chunky game-UI panel used by every board section. */
-export function Panel({ className, children, ...props }: React.ComponentProps<"section">) {
+/** A board section on the elevation-1 card surface. */
+export function Panel({ className, children, ...props }: ComponentProps<"section">) {
   return (
-    <section className={cn("meta-panel p-4 sm:p-5", className)} {...props}>
+    <Card className={cn("p-4", className)} {...props}>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -70,8 +69,8 @@ export function TierBadge({ tier, className }: { tier: Tier | null; className?: 
   if (!tier) return <span className={cn("text-muted-foreground", className)}>—</span>;
   return (
     <span
-      className={cn("meta-tier-chip inline-grid size-6 place-items-center rounded-md font-display text-sm", className)}
-      style={{ background: TIER_COLORS[tier] }}
+      className={cn("inline-grid size-5 place-items-center rounded-sm border font-display text-xs font-bold", className)}
+      style={{ color: TIER_TONES[tier], borderColor: TIER_TONES[tier] }}
     >
       {tier}
     </span>

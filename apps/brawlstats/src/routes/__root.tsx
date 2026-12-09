@@ -1,8 +1,9 @@
-import { createRootRoute, HeadContent, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { gameRouteBase } from "@statsconnect/site-nav";
 import { AppShell } from "@/components/layout/AppShell";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, Page, SiteUiLinkProvider } from "@statsconnect/site-ui";
+import { RouterLink } from "@/components/shell/RouterLink";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -11,13 +12,13 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <>
+    <SiteUiLinkProvider component={RouterLink}>
       <HeadContent />
       <CanonicalUrl />
       <AppShell>
         <Outlet />
       </AppShell>
-    </>
+    </SiteUiLinkProvider>
   );
 }
 
@@ -75,19 +76,21 @@ function NotFoundPage() {
   }, []);
 
   return (
-    <section className="page-shell flex min-h-[58vh] flex-col items-center justify-center space-y-0 py-16 text-center" aria-labelledby="not-found-title">
-      <p className="font-display text-[7rem] leading-[0.8] tracking-[-0.06em] text-primary/20 sm:text-[10rem]" aria-hidden>
-        404
-      </p>
-      <h1 id="not-found-title" className="mt-3 font-display text-4xl md:text-5xl">
-        This page does not exist
-      </h1>
-      <p className="mt-4 max-w-md text-muted-foreground">
-        The link may be outdated, or the page may have moved.
-      </p>
-      <Link to="/" className={`${buttonVariants({ size: "lg" })} mt-9`}>
-        Back to StatsConnect Brawl Stars
-      </Link>
-    </section>
+    <Page>
+      <section className="flex min-h-[58vh] flex-col items-center justify-center py-16 text-center" aria-labelledby="not-found-title">
+        <p className="font-display text-[7rem] leading-[0.8] font-bold text-sc-fg-3 sm:text-[10rem]" aria-hidden>
+          404
+        </p>
+        <h1 id="not-found-title" className="mt-4 font-display text-display-lg uppercase">
+          This page does not exist
+        </h1>
+        <p className="mt-3 max-w-md text-muted-foreground">
+          The link may be outdated, or the page may have moved.
+        </p>
+        <Button href="/" variant="primary" className="mt-8">
+          Back to StatsConnect Brawl Stars
+        </Button>
+      </section>
+    </Page>
   );
 }

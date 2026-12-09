@@ -15,7 +15,6 @@ import {
   BrawlStatsFatalError,
   BrawlStatsRouteError,
 } from "./components/AppErrorPage";
-import "@fontsource/lilita-one/latin-400.css";
 import "virtual:statsconnect-skins.css";
 import "./index.css";
 import { initializePwa } from "./lib/pwa";

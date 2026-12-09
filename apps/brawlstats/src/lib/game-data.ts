@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { abilityImageUrl } from "./artwork.ts";
+import { FALLBACK_RARITY_COLOR } from "./content-colors.ts";
 import type {
   BattleLogItem,
   BrawlerCatalogItem,
@@ -367,7 +368,7 @@ function normalizeAbilities(value: unknown, kind: "gadgets" | "star-powers") {
 
 function validColor(value: unknown) {
   const color = stringValue(value);
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : "#f5c85b";
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : FALLBACK_RARITY_COLOR;
 }
 
 function cleanDescription(value: string) {
