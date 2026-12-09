@@ -1,0 +1,92 @@
+// Guards the blueprint rules site-ui must keep to render inside a legacy site.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const src = fileURLToPath(new URL(".", import.meta.url));
+
+function files(directory: string, extensions: readonly string[]): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const file = path.join(directory, name);
+    if (statSync(file).isDirectory()) return files(file, extensions);
+    return extensions.some((extension) => name.endsWith(extension)) ? [file] : [];
+  });
+}
+
+const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1");
+const cssFiles = files(src, [".css"]);
+const sourceFiles = files(src, [".tsx", ".ts"]).filter((file) => !file.endsWith(".test.ts"));
+const css = cssFiles.map((file) => ({ file: path.relative(src, file), text: stripComments(readFileSync(file, "utf8")) }));
+const code = sourceFiles.map((file) => ({ file: path.relative(src, file), text: stripComments(readFileSync(file, "utf8")) }));
+
+function offenders(entries: readonly { file: string; text: string }[], pattern: RegExp): string[] {
+  return entries.flatMap(({ file, text }) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
+}
+
+test("the scan covers the stylesheet and every component", () => {
+  assert.ok(css.some((entry) => entry.file === "styles.css"));
+  for (const expected of ["primitives/DataTable.tsx", "patterns/GameHero.tsx", "templates/HubHome.tsx"]) {
+    assert.ok(code.some((entry) => entry.file === expected), `${expected} was not scanned`);
+  }
+});
+
+test("no colour literal in site-ui CSS or TSX: tokens only", () => {
+  const hex = /#[0-9a-fA-F]{3,8}\b(?![-\w])/g;
+  const functional = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/g;
+  const named = /:\s*(?:white|black)\b/g;
+  assert.deepEqual(offenders(css, hex), []);
+  assert.deepEqual(offenders(css, functional), []);
+  assert.deepEqual(offenders(css, named), []);
+  // In TSX, a colour hex would appear inside a string or style object.
+  assert.deepEqual(offenders(code, /["'`]#[0-9a-fA-F]{3,8}["'`]/g), []);
+  assert.deepEqual(offenders(code, functional), []);
+});
+
+test("site-ui never reads shadcn token names or app theme utilities", () => {
+  const shadcn = /var\(--(?:background|foreground|card|card-foreground|popover|popover-foreground|primary|primary-foreground|secondary|secondary-foreground|muted|muted-foreground|accent|accent-foreground|destructive|border|input|ring|radius|ambient)\b/g;
+  assert.deepEqual(offenders(css, shadcn), []);
+  assert.deepEqual(offenders(code, shadcn), []);
+});
+
+test("every custom property site-ui reads is an --sc-*, --game-*, Base UI or private --_ property", () => {
+  const reads = offenders(css, /var\(\s*(--[\w-]+)/g).filter(
+    (entry) => !/var\(\s*--(?:sc-|game-|_|anchor-width|available-height|transform-origin)/.test(entry),
+  );
+  assert.deepEqual(reads, []);
+});
+
+test("CSS is unlayered, has no !important and no text-shadow or text-stroke", () => {
+  assert.deepEqual(offenders(css, /!important/g), []);
+  assert.deepEqual(offenders(css, /@layer\b/g), []);
+  assert.deepEqual(offenders(css, /text-shadow:\s*(?!\s|none\b)[^;]+/g), []);
+  assert.deepEqual(offenders(css, /-webkit-text-stroke/g), []);
+});
+
+test("selectors stay low-specificity: no ids and no element-qualified classes", () => {
+  const selectors = css.flatMap(({ file, text }) =>
+    [...text.matchAll(/(^|})\s*([^{}@][^{}]*?)\s*\{/g)].map((match) => ({ file, selector: match[2]!.trim() })),
+  );
+  const bad = selectors
+    .filter(({ selector }) => !selector.startsWith("@") && !/^(from|to|\d+%)$/.test(selector))
+    .filter(({ selector }) => /#[a-z]/i.test(selector.replace(/\[[^\]]*\]/g, "")) || /(^|[\s>+~,(])[a-z]+\.sc-/.test(selector))
+    .map(({ file, selector }) => `${file}: ${selector}`);
+  assert.deepEqual(bad, []);
+});
+
+test("every class site-ui defines is sc- prefixed and avoids the site-nav namespaces", () => {
+  const classes = new Set(css.flatMap(({ text }) => [...text.replace(/"[^"]*"/g, "").matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((match) => match[1]!)));
+  const states = new Set(["is-sorted", "is-expanded"]);
+  const bad = [...classes].filter((name) => !states.has(name) && (!name.startsWith("sc-") || /^sc-(nav|search|omni)/.test(name)));
+  assert.deepEqual(bad, []);
+});
+
+test("game fonts appear only in the hero wordmark slot", () => {
+  const uses = css.flatMap(({ text }) => [...text.matchAll(/([^{}]+)\{[^{}]*var\(--(?:sc-font-wordmark|game-wordmark-font)/g)].map((match) => match[1]!.trim()));
+  assert.deepEqual(uses, [".sc-hero__wordmark"]);
+});
+
+test("components carry no game conditionals", () => {
+  assert.deepEqual(offenders(code, /===?\s*["'](?:clash-royale|brawl-stars|hub|cr|bs)["']/g), []);
+});

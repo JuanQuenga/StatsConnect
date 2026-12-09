@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ConnectIndexRouteImport } from './routes/connect/index'
 import { Route as ConnectGameRouteImport } from './routes/connect/$game'
+import { Route as DevUiRouteImport } from './routes/dev.ui'
 import { Route as LaunchGameRouteImport } from './routes/launch/$game'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
@@ -43,6 +44,11 @@ const ConnectIndexRoute = ConnectIndexRouteImport.update({
 const ConnectGameRoute = ConnectGameRouteImport.update({
   id: '/connect/$game',
   path: '/connect/$game',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevUiRoute = DevUiRouteImport.update({
+  id: '/dev/ui',
+  path: '/dev/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchGameRoute = LaunchGameRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/privacy': typeof PrivacyRoute
   '/connect/$game': typeof ConnectGameRoute
+  '/dev/ui': typeof DevUiRoute
   '/launch/$game': typeof LaunchGameRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/connect/': typeof ConnectIndexRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/privacy': typeof PrivacyRoute
   '/connect/$game': typeof ConnectGameRoute
+  '/dev/ui': typeof DevUiRoute
   '/launch/$game': typeof LaunchGameRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/connect': typeof ConnectIndexRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/privacy': typeof PrivacyRoute
   '/connect/$game': typeof ConnectGameRoute
+  '/dev/ui': typeof DevUiRoute
   '/launch/$game': typeof LaunchGameRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/connect/': typeof ConnectIndexRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/privacy'
     | '/connect/$game'
+    | '/dev/ui'
     | '/launch/$game'
     | '/settings/connections'
     | '/connect/'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/privacy'
     | '/connect/$game'
+    | '/dev/ui'
     | '/launch/$game'
     | '/settings/connections'
     | '/connect'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/privacy'
     | '/connect/$game'
+    | '/dev/ui'
     | '/launch/$game'
     | '/settings/connections'
     | '/connect/'
@@ -152,6 +164,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   PrivacyRoute: typeof PrivacyRoute
   ConnectGameRoute: typeof ConnectGameRoute
+  DevUiRoute: typeof DevUiRoute
   LaunchGameRoute: typeof LaunchGameRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
   ConnectIndexRoute: typeof ConnectIndexRoute
@@ -197,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnectGameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dev/ui': {
+      id: '/dev/ui'
+      path: '/dev/ui'
+      fullPath: '/dev/ui'
+      preLoaderRoute: typeof DevUiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/launch/$game': {
       id: '/launch/$game'
       path: '/launch/$game'
@@ -240,6 +260,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   PrivacyRoute: PrivacyRoute,
   ConnectGameRoute: ConnectGameRoute,
+  DevUiRoute: DevUiRoute,
   LaunchGameRoute: LaunchGameRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
   ConnectIndexRoute: ConnectIndexRoute,

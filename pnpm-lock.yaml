@@ -105,6 +105,9 @@ importers:
       '@statsconnect/site-theme':
         specifier: workspace:*
         version: link:../../packages/site-theme
+      '@statsconnect/site-ui':
+        specifier: workspace:*
+        version: link:../../packages/site-ui
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -199,6 +202,9 @@ importers:
       '@statsconnect/site-theme':
         specifier: workspace:*
         version: link:../../packages/site-theme
+      '@statsconnect/site-ui':
+        specifier: workspace:*
+        version: link:../../packages/site-ui
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -287,6 +293,9 @@ importers:
       '@statsconnect/site-theme':
         specifier: workspace:*
         version: link:../../packages/site-theme
+      '@statsconnect/site-ui':
+        specifier: workspace:*
+        version: link:../../packages/site-ui
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -490,6 +499,37 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.2.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.2.1(@types/node@26.2.0)(esbuild@0.27.0)(jiti@2.7.0)
+
+  packages/site-ui:
+    dependencies:
+      '@base-ui/react':
+        specifier: ^1.7.0
+        version: 1.7.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@statsconnect/site-theme':
+        specifier: workspace:*
+        version: link:../site-theme
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.2.0
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
