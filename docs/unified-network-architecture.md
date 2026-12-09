@@ -1,6 +1,6 @@
 # Unified network architecture and design system
 
-Status: proposal (2026-12-09). Nothing here is implemented. It reverses one consequence of ADR-0002 ("each experience keeps its own design system, assets, fonts") and needs an ADR-0003 plus a `CONTEXT.md` update before work starts.
+Status: accepted (2026-12-09). Governed by [ADR-0003](./adr/0003-unify-the-network-shell-and-game-skins.md), which supersedes the "each experience keeps its own design system, assets, fonts" consequence of ADR-0002. Implementation has not started.
 
 ## Decision summary
 
@@ -535,8 +535,11 @@ Only if build time or config duplication is a measured problem after Phase 3. By
 | Phase 3 (Brawl) | Show two of three sites as one product |
 | Phase 3 (Clash) | Delete 8,700 lines of legacy CSS; onboard a new game in days |
 
-## Open decisions for the owner
+## Resolved decisions
 
-1. **Retiring the game-native looks.** Clash's light report sheets and Brawl's ink-outlined chunky panels are distinctive. This proposal trades them for network cohesion and speed. If that is too much, the fallback is Phase 1 only: shared tokens and seasons, per-game looks kept.
-2. **Hero alt text.** Decorative (`alt=""`, recommended) or a per-locale `alt` record in the season manifest.
-3. **Fonts.** Barlow Condensed and Inter are recommended because the hub already ships them. Self-hosting them through `site-theme` would remove the Google Fonts dependency on all three sites.
+The owner resolved these on 2026-12-09:
+
+1. **Full unification.** Phases 0–3 go ahead. Clash's light report sheets and Brawl's ink-outlined panels retire in favour of the Network Shell.
+2. **Hero alt text.** Seasonal hero artwork is decorative (`alt=""`), so a Season swap needs no locale edits.
+3. **Fonts.** Barlow Condensed (display) and Inter (body) for the network; game fonts survive only as wordmark fonts. Self-hosting through `site-theme` is not yet decided.
+4. **Apps.** Keep three Vite apps and do not merge routers. Revisit after Phase 3.

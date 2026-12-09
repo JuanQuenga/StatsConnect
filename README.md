@@ -23,7 +23,7 @@ Read [making and verifying changes](./CONTRIBUTING.md#making-a-change) before su
 - `packages/auth`: shared authentication and saved-profile synchronization
 - `packages/site-nav`: shared Site Navigation Module used by all three apps
 
-Each game keeps its own design, routes, and search experience. One Vercel deployment serves all three apps. The shared Game Switcher loads the destination host as a new document in production. All apps use the Convex backend in `packages/backend`.
+Each game keeps its own routes and search experience and supplies a Game Skin and Season art to the shared Network Shell. One Vercel deployment serves all three apps. The shared Game Switcher loads the destination host as a new document in production. All apps use the Convex backend in `packages/backend`.
 
 `scripts/production-delivery.ts` defines route prefixes, public origins, output locations, build order, and release ownership.
 

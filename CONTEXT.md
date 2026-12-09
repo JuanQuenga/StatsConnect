@@ -9,8 +9,24 @@ The StatsConnect site that owns game discovery, connected profiles, and canonica
 _Avoid_: Portal, dashboard
 
 **Game Site**:
-A game-specific statistics application under the StatsConnect product. Each Game Site can retain its own visual system and assets while sharing platform structure and services.
+A game-specific statistics application under the StatsConnect product. Each Game Site supplies a Game Skin and Season art to the shared Network Shell while sharing platform structure and services.
 _Avoid_: Micro-site, embedded dashboard
+
+**Network Shell**:
+The shared visual system and page templates used by the Hub and every Game Site.
+_Avoid_: Theme, design system, per-game look
+
+**Game Skin**:
+The permanent declarative identity of one game: accents, wordmark, icon, and theme colour.
+_Avoid_: Game theme, brand kit, per-game stylesheet
+
+**Season**:
+A dated overlay on a Game Skin: optional accent overrides plus that season's Art Slots.
+_Avoid_: Seasonal refresh, campaign, event theme
+
+**Art Slot**:
+A fixed-size, fixed-name image position that the Network Shell fills from the current Season.
+_Avoid_: Hero image, banner, placeholder
 
 **Site Navigation**:
 The shared top-level navigation experience used by the Hub and every Game Site.
@@ -52,6 +68,10 @@ _Avoid_: Track Profile, saved profile, recent visit
 
 - The unified deployment publishes one canonical **Game Destination** for each **Game Site**.
 - Every **Game Site** uses the shared **Site Navigation**.
+- The Hub and every **Game Site** render with the **Network Shell**.
+- Each **Game Site** has exactly one **Game Skin**.
+- Exactly one **Season** is live at a time, and it fills every **Art Slot**.
+- The **Site Navigation** consumes the **Game Skin** for its accent and wordmark.
 - The **Site Navigation** contains exactly one **Game Switcher**.
 - The **Game Switcher** links directly to `bs.statsconnect.app` and `cr.statsconnect.app` **Game Destinations** in production. Each cross-game choice loads a new document. Preview hosts retain `/bs/*` and `/cr/*` paths.
 - The Hub owns the shared **Profile Tracking** Interface, and both Game Sites use its Track Profile contract.

@@ -35,7 +35,7 @@ The three frontends are independently built, mountable React applications. In pr
 ## Vocabulary
 
 - **Hub**: the StatsConnect site that owns game discovery, connected profiles, and canonical game destinations.
-- **Game Site**: the Brawl Stars or Clash Royale experience under StatsConnect, each with its own routes and visual design.
+- **Game Site**: the Brawl Stars or Clash Royale experience under StatsConnect, each with its own routes and a Game Skin rendered in the shared Network Shell.
 - **Site Navigation**: the shared network-level navigation from `packages/site-nav`.
 - **Game Switcher**: the control in Site Navigation that links directly to canonical Game Site hosts in production.
 - **Game Destination**: a canonical `bs.statsconnect.app` or `cr.statsconnect.app` URL, optionally for a connected profile.
@@ -53,6 +53,8 @@ Use these names in code, issues, and documentation. See [`CONTEXT.md`](./CONTEXT
 | `packages/backend` | **Canonical** production Convex schema, functions, HTTP routes, and crons |
 | `packages/auth` | Shared account state and the connected-profile Module |
 | `packages/site-nav` | Shared Site Navigation and Game Switcher |
+| `packages/site-theme` | Game registry, Game Skins, Seasons, and Network Shell tokens (data only, no React) |
+| `packages/site-ui` | Shared Network Shell primitives, patterns, and page templates |
 | `packages/site-errors` | Shared React error presentation |
 | `docs/adr` | Accepted architecture decisions |
 | `docs/UNIFIED_DEPLOYMENT.md` | Data consolidation and cutover notes |
@@ -319,10 +321,11 @@ History is prospective: the Supercell APIs expose current profiles and short bat
 | Clash Royale feature | `apps/clashcrown` | `packages/backend/convex/clash`, unified base path |
 | Cross-site navigation | `packages/site-nav` | All three apps, mobile menu, launch routing |
 | Shared error UI | `packages/site-errors` | All consumers |
+| Seasonal refresh or Game Skin change | `packages/site-theme` | Contrast test, all three apps, Site Navigation |
 | Schema/function/cron | `packages/backend/convex` | Generated types, environment, cost, retention, migration |
 | Production paths/build | root `package.json`, `vercel.json`, Vite configs | All direct and refreshed SPA routes |
 
-Preserve each Game Site's visual system and assets. Shared packages own cross-network behavior, not each site's local layout.
+Every site renders with the Network Shell, per [ADR-0003](./docs/adr/0003-unify-the-network-shell-and-game-skins.md). Put game identity in its Game Skin and seasonal art in the current Season, never as game or Season hex values in app CSS. Until a route has migrated, keep its legacy styles in the app.
 
 ### Verification
 
@@ -496,7 +499,7 @@ Do not run a mutation, import, or deploy just to inspect a problem.
 
 Use this order when documents disagree:
 
-1. Accepted ADRs, especially [`docs/adr/0002-unify-production-delivery-and-backend.md`](./docs/adr/0002-unify-production-delivery-and-backend.md)
+1. Accepted ADRs, especially [`docs/adr/0002-unify-production-delivery-and-backend.md`](./docs/adr/0002-unify-production-delivery-and-backend.md) and [`docs/adr/0003-unify-the-network-shell-and-game-skins.md`](./docs/adr/0003-unify-the-network-shell-and-game-skins.md)
 2. Current root scripts/configuration and `packages/backend`
 3. [`docs/SPEC.md`](./docs/SPEC.md) for the current runtime contract
 4. This contributor guide
