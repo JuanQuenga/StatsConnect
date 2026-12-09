@@ -19,5 +19,8 @@
     "@types/react": "^19.2.18",
     "react": "^19.2.8",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@statsconnect/site-theme": "workspace:*"
   }
 }

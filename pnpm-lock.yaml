@@ -102,6 +102,9 @@ importers:
       '@statsconnect/site-nav':
         specifier: workspace:*
         version: link:../../packages/site-nav
+      '@statsconnect/site-theme':
+        specifier: workspace:*
+        version: link:../../packages/site-theme
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -193,6 +196,9 @@ importers:
       '@statsconnect/site-storage':
         specifier: workspace:*
         version: link:../../packages/site-storage
+      '@statsconnect/site-theme':
+        specifier: workspace:*
+        version: link:../../packages/site-theme
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -278,6 +284,9 @@ importers:
       '@statsconnect/site-nav':
         specifier: workspace:*
         version: link:../../packages/site-nav
+      '@statsconnect/site-theme':
+        specifier: workspace:*
+        version: link:../../packages/site-theme
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
@@ -446,6 +455,10 @@ importers:
         version: 7.0.2
 
   packages/site-nav:
+    dependencies:
+      '@statsconnect/site-theme':
+        specifier: workspace:*
+        version: link:../site-theme
     devDependencies:
       '@types/node':
         specifier: ^26.1.1
