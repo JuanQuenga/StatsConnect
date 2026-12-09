@@ -156,15 +156,33 @@ export const vendorRolldownOutput = {
   },
 };
 
-export function hasBackendChanges(environment: NodeJS.ProcessEnv = process.env): boolean {
+export function hasBackendChanges(
+  environment: NodeJS.ProcessEnv = process.env,
+  cwd: string = repositoryRoot,
+): boolean {
   if (environment.FORCE_CONVEX_DEPLOY === "1") return true;
   const previousSha = environment.VERCEL_GIT_PREVIOUS_SHA?.trim();
   const currentSha = environment.VERCEL_GIT_COMMIT_SHA?.trim();
-  if (!previousSha || !currentSha) return true;
-  const diff = spawnSync("git", ["diff", "--name-only", `${previousSha}...${currentSha}`, "--", "packages/backend/"], {
-    cwd: repositoryRoot,
+  if (!previousSha || !currentSha || previousSha.startsWith("-") || currentSha.startsWith("-")) {
+    return true;
+  }
+  const previousCommit = spawnSync("git", ["rev-parse", "--verify", `${previousSha}^{commit}`], {
+    cwd,
     encoding: "utf8",
   });
+  const currentCommit = spawnSync("git", ["rev-parse", "--verify", `${currentSha}^{commit}`], {
+    cwd,
+    encoding: "utf8",
+  });
+  if (previousCommit.status !== 0 || currentCommit.status !== 0) return true;
+  const diff = spawnSync(
+    "git",
+    ["diff", "--name-only", previousCommit.stdout.trim(), currentCommit.stdout.trim(), "--", "packages/backend/"],
+    {
+      cwd,
+      encoding: "utf8",
+    },
+  );
   if (diff.status !== 0) return true;
   return diff.stdout.trim().length > 0;
 }
