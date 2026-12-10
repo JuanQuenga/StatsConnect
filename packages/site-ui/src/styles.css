@@ -3121,6 +3121,16 @@
   gap: var(--sc-space-4);
 }
 
+/* Registered so it interpolates: the card background and the art's bottom
+   fade both read --_tint, and animating the variable itself keeps them in
+   lockstep. (Animating only background-color left the fade a frame ahead,
+   showing a seam under the game name while the hover eased in.) */
+@property --_tint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 .sc-tile {
   --_tint: color-mix(in oklab, var(--game-accent) 10%, var(--sc-bg-1));
   --_radius: var(--sc-radius-card);
@@ -3133,13 +3143,15 @@
   background: var(--_tint);
   color: var(--sc-fg-1);
   overflow: hidden;
-  transition-property: border-color, background-color, box-shadow, transform;
+  transition-property: --_tint, border-color, box-shadow, transform;
   transition-duration: var(--sc-duration);
   transition-timing-function: var(--sc-ease);
 }
 
 /* Hover lights the whole card in its game's colour: an even accent border on
-   all four sides, a soft accent glow, a stronger tint and a slow art zoom.
+   all four sides, a soft accent glow, a stronger tint and a small lift. (No
+   art zoom: scaling the <img> moves it to its own compositor layer, which
+   lets a hairline of photo show under the fade while the hover eases in.)
    The border is the card's own (no clip-path), so the corners stay smooth. */
 .sc-tile:hover,
 .sc-tile:focus-within {
@@ -3157,14 +3169,6 @@
   transform: none;
 }
 
-.sc-tile__art--img > img {
-  transition: transform calc(var(--sc-duration) * 3) var(--sc-ease);
-}
-
-.sc-tile:hover .sc-tile__art--img > img {
-  transform: scale(1.04);
-}
-
 .sc-tile__art {
   aspect-ratio: 16 / 7;
   background-image: linear-gradient(0deg, var(--_tint) 0%, transparent 55%), var(--game-art-scene, var(--game-art-scene-wide, none));
@@ -3177,13 +3181,17 @@
   position: relative;
   overflow: hidden;
   background-image: none;
+  /* The art box usually ends on a fractional pixel; with the card colour
+     behind it and the photo stopping 2px short, that edge pixel blends tint
+     with tint instead of showing a hairline of photo. */
+  background-color: var(--_tint);
 }
 
 .sc-tile__art--img > img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 2px;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 2px);
   object-fit: cover;
   object-position: center 35%;
 }
@@ -3192,7 +3200,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, var(--_tint) 0%, transparent 55%);
+  background: linear-gradient(0deg, var(--_tint) 0%, var(--_tint) 4%, transparent 55%);
 }
 
 .sc-tile__body {
