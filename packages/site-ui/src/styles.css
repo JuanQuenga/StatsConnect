@@ -3123,13 +3123,36 @@
   background: var(--_tint);
   color: var(--sc-fg-1);
   overflow: hidden;
-  transition-property: border-color;
+  transition-property: border-color, background-color, box-shadow, transform;
   transition-duration: var(--sc-duration);
+  transition-timing-function: var(--sc-ease);
 }
 
+/* Hover lights the whole card in its game's colour: an even accent border on
+   all four sides, a soft accent glow, a stronger tint and a slow art zoom.
+   The border is the card's own (no clip-path), so the corners stay smooth. */
+.sc-tile:hover,
+.sc-tile:focus-within {
+  --_tint: color-mix(in oklab, var(--game-accent) 16%, var(--sc-bg-1));
+  border-color: color-mix(in oklab, var(--game-accent) 70%, var(--sc-line-2));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--game-accent) 25%, transparent), 0 12px 32px -12px color-mix(in oklab, var(--game-accent) 55%, transparent);
+  transform: translateY(-2px);
+}
 
-.sc-tile:hover {
+.sc-tile--placeholder:hover,
+.sc-tile--placeholder:focus-within {
+  --_tint: transparent;
   border-color: var(--sc-line-2);
+  box-shadow: none;
+  transform: none;
+}
+
+.sc-tile__art--img > img {
+  transition: transform calc(var(--sc-duration) * 3) var(--sc-ease);
+}
+
+.sc-tile:hover .sc-tile__art--img > img {
+  transform: scale(1.04);
 }
 
 .sc-tile__art {
