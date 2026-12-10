@@ -120,3 +120,20 @@ test("scene-wide is optional and falls back to scene, then the Hub's hero-wide",
     assert.equal(block(game.id).match(/--game-art-scene-wide:/g)?.length, 1, `${game.id} declares scene-wide once`);
   }
 });
+
+test("scoped CSS emits only the requested fonts and art slots while keeping every game skin", () => {
+  const css = generateSkinsCss({
+    season,
+    includeFonts: ["brawl-stars"],
+    includeArt: { "brawl-stars": ["hero", "scene", "bust"] },
+    fontUrl: (_game, file) => ({ url: `./fonts/${file.replace(/\.(?:otf|ttf)$/, ".woff2")}`, format: "woff2" }),
+  });
+  assert.match(css, /TotalBlackVF\.woff2"\) format\("woff2"\)/);
+  assert.doesNotMatch(css, /supercell-webfont/);
+  assert.match(css, /--game-art-hero: url\("\.\/seasons\/2026-12\/brawl-stars\/hero\.webp"\)/);
+  assert.doesNotMatch(css, /clash-royale\/hero\.webp/);
+  assert.doesNotMatch(css, /hub\/hero-wide\.webp/);
+  for (const game of games) {
+    assert.match(css, new RegExp(`\\[data-game="${game.id}"\\] \\{`), `${game.id} skin tokens stay present`);
+  }
+});

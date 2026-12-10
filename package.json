@@ -25,7 +25,7 @@
     "deploy:unified": "node scripts/production-delivery.ts deploy",
     "test": "node --test scripts/*.test.ts server/*.test.ts && pnpm -r --if-present test",
     "verify": "node scripts/release-gate.ts",
-    "test:delivery": "node --test scripts/production-delivery.test.ts",
+    "test:delivery": "node --test scripts/production-delivery.test.ts scripts/bundle-budget.test.ts",
     "typecheck": "pnpm typecheck:delivery && pnpm typecheck:profile-previews && pnpm -r --if-present typecheck",
     "typecheck:delivery": "tsc --noEmit -p scripts/tsconfig.json",
     "test:profile-previews": "node --test server/profile-preview.test.ts",

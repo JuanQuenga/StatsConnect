@@ -58,8 +58,72 @@ export type OmnisearchSection = {
   results: readonly OmnisearchResult[];
 };
 
-/** Minimum query length before name providers run. */
-export const omnisearchMinQuery = 2;
+/** Minimum query length before name providers run (matches Clash Royale's 3-character clan search minimum). */
+export const omnisearchMinQuery = 3;
+
+/** Default debounce before live name providers fire, in milliseconds. */
+export const omnisearchDefaultDebounceMs = 350;
+
+/**
+ * Returns whether live name providers should run for this query.
+ * Explicit `#`-prefixed inputs are treated as Supercell tags (instant local
+ * "Open tag" rows) and never trigger upstream name searches.
+ */
+export function shouldRunOmnisearchProviders(query: string, providerCount: number): boolean {
+  if (providerCount <= 0) return false;
+  const trimmed = query.trim();
+  if (trimmed.length < omnisearchMinQuery) return false;
+  if (trimmed.startsWith("#")) return false;
+  return true;
+}
+
+export function omnisearchCacheKey(providerKey: string, query: string): string {
+  return `${providerKey}::${query.trim().replace(/\s+/g, " ").toLowerCase()}`;
+}
+
+export type OmnisearchCacheEntry = Readonly<{
+  items: readonly OmnisearchItem[];
+  expiresAt: number;
+}>;
+
+export type OmnisearchCache = Readonly<{
+  get: (key: string, now?: number) => readonly OmnisearchItem[] | null;
+  set: (key: string, items: readonly OmnisearchItem[], now?: number) => void;
+  clear: () => void;
+}>;
+
+/** Bounded in-memory TTL cache for Omnisearch provider results. */
+export function createOmnisearchCache(options: { maxEntries?: number; ttlMs?: number } = {}): OmnisearchCache {
+  const maxEntries = options.maxEntries ?? 50;
+  const ttlMs = options.ttlMs ?? 5 * 60_000;
+  const store = new Map<string, OmnisearchCacheEntry>();
+
+  return {
+    get(key, now = Date.now()) {
+      const entry = store.get(key);
+      if (!entry) return null;
+      if (entry.expiresAt <= now) {
+        store.delete(key);
+        return null;
+      }
+      // Refresh LRU order.
+      store.delete(key);
+      store.set(key, entry);
+      return entry.items;
+    },
+    set(key, items, now = Date.now()) {
+      if (store.has(key)) store.delete(key);
+      else if (store.size >= maxEntries) {
+        const oldest = store.keys().next().value;
+        if (oldest !== undefined) store.delete(oldest);
+      }
+      store.set(key, { items, expiresAt: now + ttlMs });
+    },
+    clear() {
+      store.clear();
+    },
+  };
+}
 
 const gameOrder = new Map<GameShellId, number>(games.map((game, index) => [game.shellId, index]));
 const gameLabels = new Map<GameShellId, string>(games.map((game) => [game.shellId, game.label]));

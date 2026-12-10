@@ -26,6 +26,8 @@ export type HubGameTile = {
   /** Section links: Players · Meta · Decks. */
   links?: readonly { label: ReactNode; href: string }[];
   icon?: EntityIcon;
+  /** Optional scene image URL rendered lazily instead of an eager CSS background. */
+  sceneArt?: string;
 };
 
 export type HubHomeProps = {
@@ -35,7 +37,14 @@ export type HubHomeProps = {
   /** Search slot (Omnisearch). */
   search?: ReactNode;
   /** Hub hero art from `seasonArt.hub` (decorative). */
-  heroArt: { wide?: string; mobile?: string };
+  heroArt: {
+    wide?: string;
+    wideSrcSet?: string;
+    wideAvifSrcSet?: string;
+    mobile?: string;
+    mobileSrcSet?: string;
+    mobileAvifSrcSet?: string;
+  };
   trackedLabel?: ReactNode;
   tracked?: readonly HubTrackedProfile[];
   connect?: { label: ReactNode; href: string };
@@ -79,8 +88,29 @@ export function HubHome({
     <Page className={cx("sc-hub", className)}>
       <section className="sc-hero sc-hero--hub" aria-labelledby="sc-hub-title">
         <picture className="sc-hero__picture" aria-hidden="true">
-          {heroArt.mobile ? <source media="(max-width: 639px)" srcSet={heroArt.mobile} /> : null}
-          {heroArt.wide ? <img src={heroArt.wide} alt="" fetchPriority="high" decoding="async" /> : null}
+          {heroArt.mobileAvifSrcSet ? (
+            <source media="(max-width: 639px)" type="image/avif" srcSet={heroArt.mobileAvifSrcSet} sizes="100vw" />
+          ) : null}
+          {heroArt.mobile || heroArt.mobileSrcSet ? (
+            <source
+              media="(max-width: 639px)"
+              srcSet={heroArt.mobileSrcSet ?? heroArt.mobile}
+              sizes={heroArt.mobileSrcSet ? "100vw" : undefined}
+            />
+          ) : null}
+          {heroArt.wideAvifSrcSet ? (
+            <source type="image/avif" srcSet={heroArt.wideAvifSrcSet} sizes="(min-width: 1280px) 1280px, 100vw" />
+          ) : null}
+          {heroArt.wide ? (
+            <img
+              src={heroArt.wide}
+              srcSet={heroArt.wideSrcSet}
+              sizes={heroArt.wideSrcSet ? "(min-width: 1280px) 1280px, 100vw" : undefined}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+            />
+          ) : null}
         </picture>
         <div className="sc-hero__scrim" aria-hidden="true" />
         <div className="sc-hero__content">
@@ -152,13 +182,19 @@ export function GameTileGrid({ tiles, placeholder, headingLevel = 3, className }
     <ul className={cx("sc-hub__tiles", className)}>
       {tiles.map((tile) => (
         <li key={tile.game} data-game={tile.game} className="sc-tile">
-          <div className="sc-tile__art" aria-hidden="true" />
+          {tile.sceneArt ? (
+            <div className="sc-tile__art sc-tile__art--img" aria-hidden="true">
+              <img src={tile.sceneArt} alt="" loading="lazy" decoding="async" />
+            </div>
+          ) : (
+            <div className="sc-tile__art" aria-hidden="true" />
+          )}
           <div className="sc-tile__body">
             <Heading className="sc-tile__title">
               <SiteUiLink href={tile.href} className="sc-tile__link">
                 {tile.icon ? (
                   <span className="sc-tile__icon" aria-hidden="true">
-                    {typeof tile.icon === "string" ? <img src={tile.icon} alt="" width={28} height={28} /> : tile.icon}
+                    {typeof tile.icon === "string" ? <img src={tile.icon} alt="" width={28} height={28} loading="lazy" decoding="async" /> : tile.icon}
                   </span>
                 ) : null}
                 {tile.label}

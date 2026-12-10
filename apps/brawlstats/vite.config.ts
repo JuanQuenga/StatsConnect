@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: unifiedBuild ? viteBasePath(delivery.id) : "/",
     plugins: [
-      statsConnectTheme(),
+      statsConnectTheme({ app: "brawl-stars" }),
       TanStackRouterVite({
         target: "react",
         autoCodeSplitting: true,

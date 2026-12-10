@@ -1,3 +1,8 @@
+import "./instrumentation";
+import "@statsconnect/site-theme/fonts.css";
+import "virtual:statsconnect-skins.css";
+import "./index.css";
+import "@statsconnect/site-ui/styles.css";
 import { StatsConnectAuthProvider } from "@statsconnect/auth";
 import type { MountedStatsConnectApplication } from "@statsconnect/site-nav";
 import {

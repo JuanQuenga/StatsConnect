@@ -32,12 +32,13 @@ export { Select, type SelectOption, type SelectProps } from "./primitives/Select
 export { Separator } from "./primitives/Separator.tsx";
 export { Skeleton, SkeletonText, type SkeletonProps } from "./primitives/Skeleton.tsx";
 export { Sparkline, type SparklineProps } from "./primitives/Sparkline.tsx";
+export { SponsorSlot, type SponsorSlotProps, type SponsorSlotVariant } from "./primitives/SponsorSlot.tsx";
 export { StatCard, StatGrid, type StatCardProps, type StatDelta } from "./primitives/StatCard.tsx";
 export { TabNav, Tabs, TabsList, TabsPanel, TabsTab, type TabNavItem } from "./primitives/Tabs.tsx";
 
 // Patterns
 export { FilterBar, type FilterBarProps } from "./patterns/FilterBar.tsx";
-export { GameHero, type GameHeroProps, type HeroRecent, type SearchContext } from "./patterns/GameHero.tsx";
+export { GameHero, type GameHeroArtSource, type GameHeroProps, type HeroRecent, type SearchContext } from "./patterns/GameHero.tsx";
 export { HeroNews, type HeroNewsProps, type NewsArticle } from "./patterns/HeroNews.tsx";
 export { LeaderboardTable, type LeaderboardColumn, type LeaderboardMetric, type LeaderboardTableProps } from "./patterns/LeaderboardTable.tsx";
 export { entityNamesFor, PlayerHeader, type EntityNames, type PlayerHeaderGroup, type PlayerHeaderProps } from "./patterns/PlayerHeader.tsx";

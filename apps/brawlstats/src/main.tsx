@@ -15,6 +15,7 @@ import {
   BrawlStatsFatalError,
   BrawlStatsRouteError,
 } from "./components/AppErrorPage";
+import "@statsconnect/site-theme/fonts.css";
 import "virtual:statsconnect-skins.css";
 import "./index.css";
 import { initializePwa } from "./lib/pwa";

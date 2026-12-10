@@ -33,7 +33,7 @@ function requiredMobileDevValue(name: string): string {
 export default defineConfig({
   base: unifiedBuild ? viteBasePath(delivery.id) : "/",
   plugins: [
-    statsConnectTheme(),
+    statsConnectTheme({ app: "hub" }),
     TanStackRouterVite({
       target: "react",
       autoCodeSplitting: true,
@@ -76,6 +76,7 @@ export default defineConfig({
       ? {
         outDir: viteOutputDirectory(delivery.id),
         emptyOutDir: delivery.clearsUnifiedOutput,
+        manifest: true,
       }
       : {}),
     rolldownOptions: { output: vendorRolldownOutput },

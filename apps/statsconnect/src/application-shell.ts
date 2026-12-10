@@ -1,10 +1,8 @@
-import { reportClientError } from "@statsconnect/site-errors";
 import type {
   MountedStatsConnectApplication,
   MountStatsConnectApplication,
 } from "@statsconnect/site-nav";
-import { mountApplication as mountHubApplication } from "./application";
-import { applicationForLocation } from "@statsconnect/site-nav";
+import { applicationForLocation } from "@statsconnect/site-nav/location";
 import { gameSites, hubGame, type GameShellId, type GameSiteShellId } from "@statsconnect/site-theme/games";
 
 /** Shell IDs from the game registry: the Hub plus every Game Site. */
@@ -22,6 +20,12 @@ type ApplicationShellManifest = {
   applications: Record<GameApplicationId, ApplicationAssetManifest>;
   version: 1;
 };
+
+declare global {
+  interface Window {
+    __statsConnectShellManifest?: unknown;
+  }
+}
 
 const manifestUrl = "/application-shell-manifest.json";
 const hubMetadata = {
@@ -80,20 +84,28 @@ function showShellError(rootElement: HTMLElement, error: unknown): void {
 export async function startApplicationShell(rootElement: HTMLElement): Promise<void> {
   window.__statsConnectApplicationShell = true;
 
-  const hubStyles = localStylesheets();
-  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>([[hubGame.shellId, hubStyles]]);
-  const modulePromises = new Map<GameApplicationId, Promise<MountStatsConnectApplication>>();
+  const initialStyles = new Set(localStylesheets());
+  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>();
+  if (initialStyles.size > 0) styleLinks.set(hubGame.shellId, [...initialStyles]);
+  const modulePromises = new Map<ApplicationId, Promise<MountStatsConnectApplication>>();
   let manifestPromise: Promise<ApplicationShellManifest> | null = null;
   let current: { id: ApplicationId; application: MountedStatsConnectApplication } | null = null;
   let transition = 0;
 
   function loadManifest(): Promise<ApplicationShellManifest> {
-    manifestPromise ??= fetch(manifestUrl, { credentials: "same-origin" }).then(async (response) => {
-      if (!response.ok) throw new Error(`Application manifest returned ${response.status}.`);
-      const value: unknown = await response.json();
-      if (!isApplicationShellManifest(value)) throw new Error("Application manifest is invalid.");
-      return value;
-    });
+    if (!manifestPromise) {
+      const embedded = window.__statsConnectShellManifest;
+      if (isApplicationShellManifest(embedded)) {
+        manifestPromise = Promise.resolve(embedded);
+      } else {
+        manifestPromise = fetch(manifestUrl, { credentials: "same-origin" }).then(async (response) => {
+          if (!response.ok) throw new Error(`Application manifest returned ${response.status}.`);
+          const value: unknown = await response.json();
+          if (!isApplicationShellManifest(value)) throw new Error("Application manifest is invalid.");
+          return value;
+        });
+      }
+    }
     return manifestPromise;
   }
 
@@ -102,6 +114,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     const links = await Promise.all(urls.map((href) => new Promise<HTMLLinkElement>((resolve, reject) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
+      link.crossOrigin = "anonymous";
       link.media = "not all";
       link.href = href;
       link.dataset.statsConnectApplication = id;
@@ -123,6 +136,26 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (theme) theme.content = assets?.themeColor ?? hubMetadata.themeColor;
     document.documentElement.dataset.statsConnectApplication = id;
+  }
+
+  async function loadHubModule(): Promise<MountStatsConnectApplication> {
+    const existing = modulePromises.get(hubGame.shellId);
+    if (existing) return existing;
+
+    const loading = (async () => {
+      const before = new Set(localStylesheets());
+      const { mountApplication } = await import("./application");
+      const added = localStylesheets().filter(
+        (link) => !before.has(link) && !link.dataset.statsConnectApplication,
+      );
+      if (added.length > 0) {
+        const prev = styleLinks.get(hubGame.shellId) ?? [];
+        styleLinks.set(hubGame.shellId, [...prev, ...added]);
+      }
+      return mountApplication;
+    })();
+    modulePromises.set(hubGame.shellId, loading);
+    return loading;
   }
 
   async function loadApplicationModule(
@@ -157,12 +190,15 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       let assets: ApplicationAssetManifest | undefined;
 
       if (id === hubGame.shellId) {
-        mount = mountHubApplication;
+        mount = await loadHubModule();
       } else {
         const manifest = await loadManifest();
         assets = manifest.applications[id];
-        await ensureStyles(id, assets.styles);
-        mount = await loadApplicationModule(id, assets);
+        const [, loadedMount] = await Promise.all([
+          ensureStyles(id, assets.styles),
+          loadApplicationModule(id, assets),
+        ]);
+        mount = loadedMount;
       }
 
       if (request !== transition) return;
@@ -177,7 +213,9 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       if (request !== transition) return;
       previous?.application.unmount();
       current = null;
-      reportClientError({ app: "StatsConnect Shell", error, source: "uncaught" });
+      void import("@statsconnect/site-errors")
+        .then(({ reportClientError }) => reportClientError({ app: "StatsConnect Shell", error, source: "uncaught" }))
+        .catch(() => {});
       showShellError(rootElement, error);
     }
   }

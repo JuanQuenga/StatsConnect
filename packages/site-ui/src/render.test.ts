@@ -12,6 +12,7 @@ import {
   LeaderboardTable,
   PlayerHeader,
   SiteUiLinkProvider,
+  SponsorSlot,
   StatCard,
   StatGrid,
   TabNav,
@@ -197,4 +198,13 @@ test("StatGrid wraps the grid in a size container and writes a column plan", () 
   );
   assert.match(html, /^<div class="sc-stat-grid-host"><div class="sc-stat-grid sc-stat-grid--planned" style="--sc-stat-columns:3;--sc-stat-em:[\d.]+;--sc-stat-c0:\d/);
   assert.match(html, /--sc-stat-o0:span 2/, "a lone third card spans the row at phone width");
+});
+
+test("SponsorSlot is off by default and reserves fixed space when enabled", () => {
+  assert.equal(renderToStaticMarkup(h(SponsorSlot, {})), "");
+  assert.equal(renderToStaticMarkup(h(SponsorSlot, { enabled: false }, "Hidden")), "");
+  const html = renderToStaticMarkup(h(SponsorSlot, { enabled: true, variant: "inline", label: "Advertisement" }, "Slot body"));
+  assert.match(html, /<aside aria-label="Advertisement" class="sc-sponsor sc-sponsor--inline">/);
+  assert.match(html, /<p class="sc-sponsor__label">Advertisement<\/p>/);
+  assert.match(html, /<div class="sc-sponsor__body">Slot body<\/div>/);
 });

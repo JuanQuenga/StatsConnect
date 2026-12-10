@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  createOmnisearchCache,
   detectTag,
   entityLabel,
   flattenSections,
   isOmnisearchShortcut,
   nextActiveIndex,
+  omnisearchCacheKey,
   omnisearchDestination,
+  omnisearchMinQuery,
   omnisearchSections,
   rankedGameSites,
+  shouldRunOmnisearchProviders,
   tagItems,
   type OmnisearchItem,
   type ShortcutEvent,
@@ -122,4 +126,28 @@ test("⌘K and Ctrl+K open anywhere; / opens only when not typing", () => {
   assert.equal(isOmnisearchShortcut(key({})), false);
   assert.equal(isOmnisearchShortcut(key({ metaKey: true, altKey: true })), false);
   assert.equal(isOmnisearchShortcut(key({ metaKey: true, defaultPrevented: true })), false);
+});
+
+test("provider search enforces minimum length, skips explicit #tags and empty provider lists", () => {
+  assert.equal(omnisearchMinQuery, 3);
+  assert.equal(shouldRunOmnisearchProviders("ab", 1), false);
+  assert.equal(shouldRunOmnisearchProviders("abc", 0), false);
+  assert.equal(shouldRunOmnisearchProviders("#2PP0LYQ", 1), false);
+  assert.equal(shouldRunOmnisearchProviders("  #2pp  ", 1), false);
+  assert.equal(shouldRunOmnisearchProviders("roy", 1), true);
+});
+
+test("omnisearch cache normalises keys, expires entries by TTL, and evicts oldest entries", () => {
+  assert.equal(omnisearchCacheKey("brawl-stars", "  Toy   Soldiers "), "brawl-stars::toy soldiers");
+  const cache = createOmnisearchCache({ maxEntries: 2, ttlMs: 1000 });
+  const a: OmnisearchItem[] = [{ game: "brawl-stars", entity: "player", tag: "2PP", name: "Alpha" }];
+  const b: OmnisearchItem[] = [{ game: "brawl-stars", entity: "player", tag: "9QP", name: "Beta" }];
+  const c: OmnisearchItem[] = [{ game: "brawl-stars", entity: "player", tag: "8YR", name: "Gamma" }];
+  cache.set("k1", a, 100);
+  cache.set("k2", b, 100);
+  assert.deepEqual(cache.get("k1", 500), a);
+  cache.set("k3", c, 500);
+  assert.equal(cache.get("k2", 600), null, "least-recently-used entry evicted");
+  assert.deepEqual(cache.get("k1", 600), a);
+  assert.equal(cache.get("k1", 1100), null, "expired entry returns null");
 });
