@@ -80,26 +80,26 @@ test("a tag leads with OPEN TAG rows, then name results; empty sections drop out
   assert.equal(new Set(keys).size, keys.length, "keys are unique");
 });
 
-test("same-game results stay in the app router; other games link to their host", () => {
+test("same-game results stay in the app router; other games link to their path", () => {
   const clan: OmnisearchItem = { game: "clash-royale", entity: "group", tag: "#q9", name: "Toy Soldiers" };
   assert.deepEqual(omnisearchDestination(clan, "clash-royale"), { kind: "app", href: "/clans/Q9" });
-  assert.deepEqual(omnisearchDestination(clan, "brawl-stars"), { kind: "site", href: "https://cr.statsconnect.app/clans/Q9" });
+  assert.deepEqual(omnisearchDestination(clan, "brawl-stars"), { kind: "site", href: "https://statsconnect.app/clash-royale/clans/Q9" });
   assert.deepEqual(
     omnisearchDestination(clan, "statsconnect", "https://preview.example.test/"),
-    { kind: "site", href: "https://preview.example.test/cr/clans/Q9" },
+    { kind: "site", href: "https://preview.example.test/clash-royale/clans/Q9" },
   );
   const club: OmnisearchItem = { game: "brawl-stars", entity: "group", tag: "2PP", name: "#2PP" };
   assert.deepEqual(omnisearchDestination(club, "brawl-stars"), { kind: "app", href: "/clubs?tag=2PP" });
   const search: OmnisearchItem = { game: "clash-royale", entity: "group", tag: "", name: "royal", path: "/clans/search?name=royal" };
   assert.deepEqual(omnisearchDestination(search, "clash-royale"), { kind: "app", href: "/clans/search?name=royal" });
-  assert.deepEqual(omnisearchDestination(search, "brawl-stars"), { kind: "site", href: "https://cr.statsconnect.app/clans/search?name=royal" });
+  assert.deepEqual(omnisearchDestination(search, "brawl-stars"), { kind: "site", href: "https://statsconnect.app/clash-royale/clans/search?name=royal" });
 });
 
-test("entity URLs reuse the Game Switcher's host and preview rules", () => {
+test("entity URLs reuse the Game Switcher's path rules", () => {
   assert.equal(gameEntityPath("brawl-stars", "player", "#2ygy"), "/players?tag=2YGY");
-  assert.equal(gameEntityHref("brawl-stars", "group", "2PP"), "https://bs.statsconnect.app/clubs?tag=2PP");
-  assert.equal(gameEntityHref("brawl-stars", "group", "2PP", "https://bs.statsconnect.app"), "https://bs.statsconnect.app/clubs?tag=2PP");
-  assert.equal(gameSiteHref("clash-royale", "/cards", "http://localhost:5173"), "http://localhost:5173/cr/cards");
+  assert.equal(gameEntityHref("brawl-stars", "group", "2PP"), "https://statsconnect.app/brawl-stars/clubs?tag=2PP");
+  assert.equal(gameEntityHref("brawl-stars", "group", "2PP", "https://bs.statsconnect.app"), "https://statsconnect.app/brawl-stars/clubs?tag=2PP");
+  assert.equal(gameSiteHref("clash-royale", "/cards", "http://localhost:5173"), "http://localhost:5173/clash-royale/cards");
 });
 
 test("arrow, Home and End keys move the active option and wrap", () => {

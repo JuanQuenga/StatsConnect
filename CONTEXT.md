@@ -73,7 +73,7 @@ _Avoid_: Track Profile, saved profile, recent visit
 - Exactly one **Season** is live at a time, and it fills every **Art Slot**.
 - The **Site Navigation** consumes the **Game Skin** for its accent and wordmark.
 - The **Site Navigation** contains exactly one **Game Switcher**.
-- The **Game Switcher** links directly to `bs.statsconnect.app` and `cr.statsconnect.app` **Game Destinations** in production. Each cross-game choice loads a new document. Preview hosts retain `/bs/*` and `/cr/*` paths.
+- Every experience is served from `statsconnect.app`: the Hub at `/`, each **Game Site** under its own path (`/brawl-stars`, `/clash-royale`). The **Game Switcher** links to those paths and switches experiences in place, without loading a new document. The retired `bs.` and `cr.` subdomains and `/bs`, `/cr` prefixes redirect permanently.
 - The Hub owns the shared **Profile Tracking** Interface, and both Game Sites use its Track Profile contract.
 - **Profile Tracking** membership can contribute free refresh demand, while premium **Watch Demand** remains a separate entitlement-backed request.
 - Each Game Site keeps its own **Personalization Store** for browser-local recent, dashboard, and saved convenience state.
@@ -85,7 +85,7 @@ _Avoid_: Track Profile, saved profile, recent visit
 ## Example dialogue
 
 > **Dev:** "Should the Brawl Stars Game Switcher link directly to the Clash Royale experience?"
-> **Domain expert:** "Yes. The shared Site Navigation points straight to `https://cr.statsconnect.app`, and saved profiles point to `https://cr.statsconnect.app/players/{tag}`."
+> **Domain expert:** "Yes. The shared Site Navigation points straight to `https://statsconnect.app/clash-royale`, and saved profiles point to `https://statsconnect.app/clash-royale/players/{tag}`."
 
 ## Flagged ambiguities
 

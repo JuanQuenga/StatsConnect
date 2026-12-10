@@ -361,7 +361,7 @@ const frBase: Record<BaseTranslationKey, string> = {
   "player.cardTitle": "CARTE JOUEUR STATSCONNECT BRAWL STARS",
   "player.cardTopBrawlers": "Meilleurs brawlers · par trophées",
   "player.cardWinRate": "{rate} % de victoires",
-  "player.cardCta": "Crée ta propre carte · bs.statsconnect.app",
+  "player.cardCta": "Crée ta propre carte · statsconnect.app/brawl-stars",
   "player.cardDownloadFailed": "Impossible de créer votre carte. Réessayez.",
   "player.cardTracking": "Suivi",
   "player.cardBest": "Meilleurs trophées",

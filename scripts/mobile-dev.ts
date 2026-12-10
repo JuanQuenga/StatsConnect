@@ -2,6 +2,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_pr
 import { mkdirSync } from "node:fs";
 import { hostname as systemHostname, networkInterfaces } from "node:os";
 import path from "node:path";
+import { gameByShortId } from "../packages/site-theme/src/games.ts";
 import { pathToFileURL } from "node:url";
 import QRCode from "qrcode";
 
@@ -143,11 +144,11 @@ async function main(): Promise<void> {
     },
     {
       name: "Brawl Stars",
-      args: ["--filter", "brawlstats.io", "dev", "--host", "127.0.0.1", "--port", String(brawlPort), "--strictPort", "--base", "/bs/"],
+      args: ["--filter", "brawlstats.io", "dev", "--host", "127.0.0.1", "--port", String(brawlPort), "--strictPort", "--base", `${gameByShortId("bs").routePrefix}/`],
     },
     {
       name: "Clash Royale",
-      args: ["--filter", "clash-crown", "dev", "--host", "127.0.0.1", "--port", String(clashPort), "--strictPort", "--base", "/cr/"],
+      args: ["--filter", "clash-crown", "dev", "--host", "127.0.0.1", "--port", String(clashPort), "--strictPort", "--base", `${gameByShortId("cr").routePrefix}/`],
     },
   ];
   const children = processes.map((processConfig) => startProcess(processConfig, environment));

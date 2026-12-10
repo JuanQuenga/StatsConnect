@@ -3,6 +3,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { statsConnectTheme } from "@statsconnect/site-theme/vite-plugin";
+import { gameByShortId } from "../../packages/site-theme/src/games.ts";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 import { adsensePlugin } from "../../scripts/adsense-vite.ts";
@@ -64,12 +65,12 @@ export default defineConfig({
             }
           : {}),
         proxy: {
-          "/bs": {
+          [gameByShortId("bs").routePrefix]: {
             changeOrigin: true,
             target: requiredMobileDevValue("STATSCONNECT_BRAWL_DEV_ORIGIN"),
             ws: true,
           },
-          "/cr": {
+          [gameByShortId("cr").routePrefix]: {
             changeOrigin: true,
             target: requiredMobileDevValue("STATSCONNECT_CLASH_DEV_ORIGIN"),
             ws: true,

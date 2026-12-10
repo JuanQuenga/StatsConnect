@@ -4,6 +4,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 const worker = readFileSync(new URL("../../public/service-worker.js", import.meta.url), "utf8");
+const retired = readFileSync(new URL("../../public/retired-service-worker.js", import.meta.url), "utf8");
 
 function workerShell(hostname: string, scope: string): string[] {
   const value: unknown = runInNewContext(`${worker}\nAPP_SHELL`, {
@@ -16,27 +17,22 @@ function workerShell(hostname: string, scope: string): string[] {
   return Array.from(value);
 }
 
-test("subdomain worker precaches root shell and namespaced game assets", () => {
-  const paths = workerShell("bs.statsconnect.app", "https://bs.statsconnect.app/").map((url) => new URL(url).pathname);
-  assert.equal(paths[0], "/");
-  assert.equal(paths[1], "/manifest.webmanifest");
-  assert.ok(paths.slice(2).every((path) => path.startsWith("/bs/")));
+test("the worker precaches its shell and assets inside the Game Site path", () => {
+  const paths = workerShell("statsconnect.app", "https://statsconnect.app/brawl-stars/").map((url) => new URL(url).pathname);
+  assert.equal(paths[0], "/brawl-stars/");
+  assert.equal(paths[1], "/brawl-stars/manifest.webmanifest");
+  assert.ok(paths.every((path) => path.startsWith("/brawl-stars/")));
 });
 
-test("legacy worker retains its prefixed shell and assets", () => {
-  const paths = workerShell("preview.vercel.app", "https://preview.vercel.app/bs/").map((url) => new URL(url).pathname);
-  assert.equal(paths[0], "/bs/");
-  assert.ok(paths.every((path) => path.startsWith("/bs/")));
+test("the install manifest stays relative to the Game Site path", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8")) as { start_url: string; scope: string };
+  assert.equal(manifest.start_url, "./");
+  assert.equal(manifest.scope, "./");
 });
 
-test("root install manifest uses root routes and namespaced icons", () => {
-  const manifest: unknown = JSON.parse(readFileSync(new URL("../../public/subdomain.webmanifest", import.meta.url), "utf8"));
-  assert.ok(manifest && typeof manifest === "object" && "start_url" in manifest && "scope" in manifest && "icons" in manifest);
-  assert.equal(manifest.start_url, "/");
-  assert.equal(manifest.scope, "/");
-  assert.ok(Array.isArray(manifest.icons));
-  for (const icon of manifest.icons) {
-    assert.ok(icon && typeof icon === "object" && "src" in icon && typeof icon.src === "string");
-    assert.ok(icon.src.startsWith("/bs/"));
-  }
+test("the retired subdomain worker unregisters and moves windows to statsconnect.app/brawl-stars", () => {
+  assert.match(retired, /self\.registration\.unregister\(\)/);
+  assert.match(retired, /caches\.delete/);
+  assert.match(retired, /https:\/\/statsconnect\.app\/brawl-stars/);
+  assert.doesNotMatch(retired, /addEventListener\("fetch"/, "it must not intercept requests");
 });

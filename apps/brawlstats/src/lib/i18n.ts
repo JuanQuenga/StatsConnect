@@ -354,7 +354,7 @@ const baseEnglish = {
   "player.cardTitle": "STATSCONNECT BRAWL STARS PLAYER CARD",
   "player.cardTopBrawlers": "Top brawlers · by trophies",
   "player.cardWinRate": "{rate}% win rate",
-  "player.cardCta": "Get your own card · bs.statsconnect.app",
+  "player.cardCta": "Get your own card · statsconnect.app/brawl-stars",
   "player.cardDownloadFailed": "Could not create your card. Please try again.",
   "player.cardTracking": "Tracking",
   "player.cardBest": "Best trophies",

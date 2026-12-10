@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import {
   gameBasePath,
   gameByDeliveryAppId,
-  gameByHost,
+  gameByLegacyHost,
+  gameForPath,
+  gameUrl,
   gameById,
   gameByShellId,
   gameByShortId,
@@ -26,7 +28,7 @@ import { shellColors } from "./tokens.ts";
 const src = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
 test("registry IDs are unique in every scheme", () => {
-  for (const key of ["id", "shortId", "shellId", "deliveryAppId", "packageName", "routePrefix", "host", "origin"] as const) {
+  for (const key of ["id", "shortId", "shellId", "deliveryAppId", "packageName", "routePrefix"] as const) {
     const values = games.map((game) => game[key]);
     assert.equal(new Set(values).size, values.length, `duplicate ${key}`);
   }
@@ -41,22 +43,26 @@ test("lookups agree across all ID schemes and keep literal types", () => {
   assert.equal(delivery, "clashcrown");
   assert.equal(gameByShortId("bs").id, "brawl-stars");
   assert.equal(gameByShellId("statsconnect").id, "hub");
-  assert.equal(gameByDeliveryAppId("brawlstats").routePrefix, "/bs");
-  assert.equal(gameByHost("CR.statsconnect.app")?.id, "clash-royale");
-  assert.equal(gameByHost("example.com"), undefined);
+  assert.equal(gameByDeliveryAppId("brawlstats").routePrefix, "/brawl-stars");
+  assert.equal(gameByLegacyHost("CR.statsconnect.app")?.id, "clash-royale");
+  assert.equal(gameByLegacyHost("statsconnect.app"), undefined);
+  assert.equal(gameForPath("/clash-royale/cards").id, "clash-royale");
+  assert.equal(gameForPath("/connect").id, "hub");
   assert.throws(() => gameById("clash-of-clans" as GameId), /Unknown game id/);
   assert.deepEqual(gameIds, ["hub", "brawl-stars", "clash-royale"]);
   assert.deepEqual(gameSiteIds, ["brawl-stars", "clash-royale"]);
   assert.equal(isGameId("hub"), true);
   assert.equal(isGameSiteId("hub"), false);
   assert.equal(isGameSiteId("brawl-stars"), true);
-  assert.deepEqual(games.map(gameBasePath), ["/", "/bs/", "/cr/"]);
+  assert.deepEqual(games.map(gameBasePath), ["/", "/brawl-stars/", "/clash-royale/"]);
+  assert.deepEqual(games.map(gameUrl), ["https://statsconnect.app", "https://statsconnect.app/brawl-stars", "https://statsconnect.app/clash-royale"]);
 });
 
-test("registry origins match shared/site-routes.ts siteOrigins", async () => {
+test("every site lives on one origin, and shared/site-routes.ts uses each site's URL", async () => {
   const { siteOrigins } = await import("../../../shared/site-routes.ts");
   for (const game of games) {
-    assert.equal(siteOrigins[game.shortId as GameShortId], game.origin);
+    assert.equal(siteOrigins[game.shortId as GameShortId], gameUrl(game));
+    assert.equal(game.origin, "https://statsconnect.app");
     assert.equal(game.origin, `https://${game.host}`);
   }
 });

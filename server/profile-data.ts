@@ -4,6 +4,7 @@ import { mapPlayerBundle } from "../apps/clashcrown/src/lib/clash/mappers.ts";
 import type { Player } from "../apps/clashcrown/src/lib/clash/domain.ts";
 import type { PlayerProfile } from "../apps/brawlstats/src/lib/types.ts";
 import type { ProfileCardAnalytics } from "../apps/brawlstats/src/lib/profile-card.ts";
+import { siteOrigin } from "../shared/site-routes.ts";
 import { configuredBackend } from "./backend-config.ts";
 
 export { configuredBackend };
@@ -37,8 +38,8 @@ export function profileIdentity(url: URL): ProfileIdentity | undefined {
 
 export function profileUrl({ game, tag }: ProfileIdentity): string {
   return game === "cr"
-    ? `https://cr.statsconnect.app/players/${encodeURIComponent(tag)}`
-    : `https://bs.statsconnect.app/players?tag=${encodeURIComponent(`#${tag}`)}`;
+    ? `${siteOrigin("cr")}/players/${encodeURIComponent(tag)}`
+    : `${siteOrigin("bs")}/players?tag=${encodeURIComponent(`#${tag}`)}`;
 }
 
 export function profileImageUrl(identity: ProfileIdentity): string {

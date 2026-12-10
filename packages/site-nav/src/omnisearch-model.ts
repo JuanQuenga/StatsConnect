@@ -245,8 +245,8 @@ export type OmnisearchDestination =
 
 /**
  * Where a result goes. Results for the current Game Site stay inside its router;
- * every other result is a link to that game's canonical host (or `/bs`, `/cr`
- * path on previews), built by the Game Switcher's own URL rules.
+ * every other result is a link to that game's path on the Hub origin
+ * (`/brawl-stars`, `/clash-royale`), built by the Game Switcher's own URL rules.
  */
 export function omnisearchDestination(
   item: OmnisearchItem,

@@ -358,7 +358,7 @@ const jaBase: Record<BaseTranslationKey, string> = {
   "player.cardTitle": "STATSCONNECT BRAWL STARS プレイヤーカード",
   "player.cardTopBrawlers": "トップブロウラー · トロフィー順",
   "player.cardWinRate": "勝率 {rate}%",
-  "player.cardCta": "自分のカードを作ろう · bs.statsconnect.app",
+  "player.cardCta": "自分のカードを作ろう · statsconnect.app/brawl-stars",
   "player.cardDownloadFailed": "カードを作成できませんでした。もう一度お試しください。",
   "player.cardTracking": "追跡中",
   "player.cardBest": "最高トロフィー",

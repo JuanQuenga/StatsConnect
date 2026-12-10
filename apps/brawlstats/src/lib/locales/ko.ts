@@ -353,7 +353,7 @@ const koBase: Record<BaseTranslationKey, string> = {
   "player.cardTitle": "STATSCONNECT BRAWL STARS 플레이어 카드",
   "player.cardTopBrawlers": "최고 브롤러 · 트로피순",
   "player.cardWinRate": "승률 {rate}%",
-  "player.cardCta": "나만의 카드 만들기 · bs.statsconnect.app",
+  "player.cardCta": "나만의 카드 만들기 · statsconnect.app/brawl-stars",
   "player.cardDownloadFailed": "카드를 만들 수 없습니다. 다시 시도해 주세요.",
   "player.cardTracking": "추적 중",
   "player.cardBest": "최고 트로피",

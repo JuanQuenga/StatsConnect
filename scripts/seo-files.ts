@@ -7,15 +7,33 @@ const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
 export const seoDirectory = "seo";
 
+const sites: readonly SiteId[] = ["hub", "bs", "cr"];
+
+/** Path of a site's own sitemap: `/sitemap-hub.xml` for the Hub, `/<game>/sitemap.xml` for a Game Site. */
+export function siteSitemapUrl(site: SiteId): string {
+  return site === "hub" ? `${siteOrigin("hub")}/sitemap-hub.xml` : `${siteOrigin(site)}/sitemap.xml`;
+}
+
 /**
- * Per-host crawl-control files. One dist serves every host, so each variant
- * lives under dist/seo and vercel.json maps /robots.txt and /sitemap.xml per
- * host — no static file may exist at dist/robots.txt or dist/sitemap.xml.
+ * Crawl-control files for the one public origin. Every site lives under
+ * statsconnect.app, so there is one robots.txt and one sitemap index; each
+ * site's sitemap sits inside its own path so it may list that path's URLs.
+ * The files live under dist/seo and vercel.json maps the public paths to them
+ * — no static file may exist at dist/robots.txt or dist/sitemap.xml.
  */
-export function buildRobotsTxt(site: SiteId): string {
-  const sitemaps = ["/sitemap.xml", ...dynamicSitemapPaths[site]].map((path) => `Sitemap: ${siteOrigin(site)}${path}`);
-  const lines = ["User-agent: *", "Allow: /", ...robotsExcludedPaths.map((path) => `Disallow: ${path}`), "", ...sitemaps, ""];
+export function buildRobotsTxt(): string {
+  const disallow = sites.flatMap((site) => {
+    const prefix = siteOrigin(site).slice(siteOrigin("hub").length);
+    return robotsExcludedPaths.map((excluded) => `Disallow: ${prefix}${excluded}`);
+  });
+  const lines = ["User-agent: *", "Allow: /", ...disallow, "", `Sitemap: ${siteOrigin("hub")}/sitemap.xml`, ""];
   return lines.join("\n");
+}
+
+export function buildSitemapIndex(): string {
+  const sitemaps = sites.flatMap((site) => [siteSitemapUrl(site), ...dynamicSitemapPaths[site].map((entry) => `${siteOrigin(site)}${entry}`)]);
+  const entries = sitemaps.map((loc) => `  <sitemap><loc>${loc}</loc></sitemap>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>\n`;
 }
 
 export function buildSitemapXml(site: SiteId): string {
@@ -29,8 +47,9 @@ export function buildSitemapXml(site: SiteId): string {
 export function writeSeoFiles(rootDirectory = repositoryRoot): void {
   const target = path.join(rootDirectory, "dist", seoDirectory);
   mkdirSync(target, { recursive: true });
-  for (const site of ["hub", "cr", "bs"] as const) {
-    writeFileSync(path.join(target, `robots-${site}.txt`), buildRobotsTxt(site), "utf8");
+  writeFileSync(path.join(target, "robots.txt"), buildRobotsTxt(), "utf8");
+  writeFileSync(path.join(target, "sitemap-index.xml"), buildSitemapIndex(), "utf8");
+  for (const site of sites) {
     writeFileSync(path.join(target, `sitemap-${site}.xml`), buildSitemapXml(site), "utf8");
   }
 }

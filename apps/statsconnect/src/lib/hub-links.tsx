@@ -6,7 +6,7 @@ import { handleGameDestinationClick } from "./application-navigation";
 
 const gamePrefixes: readonly string[] = gameSites.map((game) => game.routePrefix);
 
-/** True for a same-origin Game Site path (`/bs/…`, `/cr/…`), which the Hub router does not own. */
+/** True for a Game Site path (`/brawl-stars/…`, `/clash-royale/…`), which the Hub router does not own. */
 function isGameSitePath(href: string): boolean {
   return gamePrefixes.some((prefix) => href === prefix || href.startsWith(`${prefix}/`) || href.startsWith(`${prefix}?`));
 }
@@ -18,8 +18,8 @@ function localHref(url: string): string {
 }
 
 /**
- * A Game Destination as a site-ui href: the canonical game host in production
- * (a plain document load), a `/bs` or `/cr` path on previews and local hosts.
+ * A Game Destination as a site-ui href: the game's path on this origin, which the
+ * application shell switches to in place.
  */
 export function gameHref(game: GameSiteId, tag?: string): string {
   return localHref(gameDestinationHref(game, tag, window.location.origin));

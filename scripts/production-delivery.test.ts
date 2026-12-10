@@ -87,22 +87,18 @@ test("unified delivery orders apps in one collision-free output tree", () => {
   }
 
   assert.equal(viteBasePath("statsconnect"), "/");
-  assert.equal(viteBasePath("brawlstats"), "/bs/");
-  assert.equal(viteBasePath("clashcrown"), "/cr/");
+  assert.equal(viteBasePath("brawlstats"), "/brawl-stars/");
+  assert.equal(viteBasePath("clashcrown"), "/clash-royale/");
   assert.equal(viteOutputDirectory("statsconnect"), "../../dist");
-  assert.equal(viteOutputDirectory("brawlstats"), "../../dist/bs");
-  assert.equal(viteOutputDirectory("clashcrown"), "../../dist/cr");
+  assert.equal(viteOutputDirectory("brawlstats"), "../../dist/brawl-stars");
+  assert.equal(viteOutputDirectory("clashcrown"), "../../dist/clash-royale");
 });
 
-test("public game origins use subdomains independently of build asset prefixes", () => {
+test("every experience is served from the one public origin", () => {
   assert.equal(publicOrigin, "https://statsconnect.app");
   assert.deepEqual(
     deliveryApps.map((app) => publicAppOrigin(app)),
-    [
-      "https://statsconnect.app",
-      "https://bs.statsconnect.app",
-      "https://cr.statsconnect.app",
-    ],
+    ["https://statsconnect.app", "https://statsconnect.app", "https://statsconnect.app"],
   );
   assert.deepEqual(unifiedPublicEnvironment, {
     VITE_STATSCONNECT_ORIGIN: "https://statsconnect.app",
@@ -192,50 +188,41 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     "{dist/profile-preview-config.json,apps/{clashcrown/public/fonts/*.ttf,brawlstats/public/fonts/TotalBlack-900.otf}}",
   );
 
+  const gameSites = games.slice(1);
+  const prefix = (shortId: "bs" | "cr") => games.find((game) => game.shortId === shortId)!.routePrefix;
+  const legacyHost = (shortId: "bs" | "cr"): string => games.find((game) => game.shortId === shortId)!.legacyHosts[0] ?? "";
+  const host = (value: string) => [{ type: "host", value }];
+
   assert.deepEqual(vercel.redirects, [
-    ...["cr", "bs"].flatMap((game) => [
+    ...["www.statsconnect.app", "stats.juanquenga.com"].flatMap((value) => [
+      { source: "/", has: host(value), destination: "https://statsconnect.app/", permanent: true },
+      { source: "/:path*", has: host(value), destination: "https://statsconnect.app/:path*", permanent: true },
+    ]),
+    ...["/guides", "/guides/:slug"].map((source) => ({
+      source,
+      has: host(legacyHost("cr")),
+      destination: "https://statsconnect.app/clash-royale/news",
+      permanent: true,
+    })),
+    ...(["bs", "cr"] as const).flatMap((site) => [
+      { source: "/", has: host(legacyHost(site)), destination: `https://statsconnect.app${prefix(site)}`, permanent: true },
       {
-        source: `/${game}`,
-        has: [{ type: "host", value: "statsconnect.app" }],
-        destination: `https://${game}.statsconnect.app/`,
-        permanent: true,
-      },
-      {
-        source: `/${game}/:path((?!assets/|images/|fonts/|.*\\.[^/]+$).*)`,
-        has: [{ type: "host", value: "statsconnect.app" }],
-        destination: `https://${game}.statsconnect.app/:path`,
+        source: "/:path((?!service-worker\\.js$).+)",
+        has: host(legacyHost(site)),
+        destination: `https://statsconnect.app${prefix(site)}/:path`,
         permanent: true,
       },
     ]),
-    ...["stats.juanquenga.com", "www.statsconnect.app"].flatMap((host) => [
-      {
-        source: "/",
-        has: [{ type: "host", value: host }],
-        destination: "https://statsconnect.app/",
-        permanent: true,
-      },
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: host }],
-        destination: "https://statsconnect.app/:path*",
-        permanent: true,
-      },
-    ]),
-    ...["/bs/assets/brawlers/3d", "/assets/brawlers/3d", "/api/brawlers-3d"].map((prefix) => ({
-      source: `${prefix}/:path*`,
+    ...["/brawl-stars/assets/brawlers/3d", "/bs/assets/brawlers/3d", "/assets/brawlers/3d", "/api/brawlers-3d"].map((source) => ({
+      source: `${source}/:path*`,
       destination: "https://statsconnect-brawl-assets.juanquenga.workers.dev/:path*",
       permanent: false,
     })),
-    { source: "/brawlstars", destination: "/bs", permanent: true },
-    { source: "/brawlstars/:path*", destination: "/bs/:path*", permanent: true },
-    { source: "/clashroyale", destination: "/cr", permanent: true },
-    { source: "/clashroyale/:path*", destination: "/cr/:path*", permanent: true },
-    ...["/guides", "/guides/:slug"].map((source) => ({
-      source,
-      has: [{ type: "host", value: "cr.statsconnect.app" }],
-      destination: "/news",
-      permanent: true,
-    })),
+    ...gameSites.flatMap((game) => game.legacyRoutePrefixes.flatMap((old) => [
+      { source: old, destination: game.routePrefix, permanent: true },
+      { source: `${old}/:path*`, destination: `${game.routePrefix}/:path*`, permanent: true },
+    ])),
+    ...["/clash-royale/guides", "/clash-royale/guides/:slug"].map((source) => ({ source, destination: "/clash-royale/news", permanent: true })),
   ]);
   for (const redirect of vercel.redirects) {
     // Vercel forwards the incoming query when the destination does not define one.
@@ -246,67 +233,47 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
   }
 
   const botHas = { type: "header", key: "user-agent", value: botUserAgentPattern };
-  const seoFileRewrites = [
-    { source: "/robots.txt", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/seo/robots-cr.txt" },
-    { source: "/robots.txt", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/seo/robots-bs.txt" },
-    { source: "/robots.txt", destination: "/seo/robots-hub.txt" },
-    { source: "/sitemap.xml", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/seo/sitemap-cr.xml" },
-    { source: "/sitemap.xml", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/seo/sitemap-bs.xml" },
-    { source: "/sitemap.xml", destination: "/seo/sitemap-hub.xml" },
-    { source: "/sitemap-brawlers.xml", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/api/brawler-sitemap" },
-  ];
   const staticPageRewrites = [
     ...(["cr", "bs"] as const).flatMap((site) =>
       siteShellRoutes(site).map((route) => ({
-        source: route.path,
-        has: [{ type: "host", value: new URL(siteOrigin(site)).host }],
+        source: `${prefix(site)}${route.path === "/" ? "" : route.path}`,
         destination: staticPageDestination(site, route.path),
       })),
     ),
-    { source: "/", has: [{ type: "host", value: "statsconnect.app" }], destination: staticPageDestination("hub", "/") },
-    ...siteShellRoutes("hub").map((route) => ({
-      source: route.path,
-      has: [{ type: "host", value: new URL(siteOrigin("hub")).host }],
-      destination: staticPageDestination("hub", route.path),
-    })),
-  ];
-  const fallbackRewrites = [
-    { source: "/bs", destination: "/pages/bs" },
-    { source: "/bs/:path*", destination: "/pages/bs" },
-    { source: "/cr", destination: "/pages/cr" },
-    { source: "/cr/:path*", destination: "/pages/cr" },
-    { source: "/:path*", has: [{ type: "host", value: "cr.statsconnect.app" }], destination: "/pages/cr" },
-    { source: "/:path*", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/pages/bs" },
-    { source: "/", destination: "/pages/hub" },
-    { source: "/:path*", destination: "/pages/hub" },
+    { source: "/", destination: staticPageDestination("hub", "/") },
+    ...siteShellRoutes("hub").map((route) => ({ source: route.path, destination: staticPageDestination("hub", route.path) })),
   ];
   assert.deepEqual(vercel.rewrites, [
     { source: "/api/profile-image", destination: "/api/profile-image" },
     { source: "/api/profile-preview", destination: "/api/profile-preview" },
     { source: "/api/club-preview", destination: "/api/club-preview" },
-    { source: "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})", has: [{ type: "host", value: "cr.statsconnect.app" }, botHas], destination: "/api/club-preview?game=cr&tag=:tag" },
-    { source: "/clubs", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/club-preview?game=bs&tag=:clubTag" },
-    { source: "/players/:tag", has: [{ type: "host", value: "cr.statsconnect.app" }, botHas], destination: "/api/profile-preview?game=cr&tag=:tag" },
-    { source: "/players", has: [{ type: "host", value: "bs.statsconnect.app" }, { type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
-    { source: "/cr/players/:tag", has: [botHas], destination: "/api/profile-preview?game=cr&tag=:tag" },
-    { source: "/bs/players", has: [{ type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
-    ...seoFileRewrites,
+    { source: "/clash-royale/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})", has: [botHas], destination: "/api/club-preview?game=cr&tag=:tag" },
+    { source: "/brawl-stars/clubs", has: [{ type: "query", key: "tag", value: "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/club-preview?game=bs&tag=:clubTag" },
+    { source: "/clash-royale/players/:tag", has: [botHas], destination: "/api/profile-preview?game=cr&tag=:tag" },
+    { source: "/brawl-stars/players", has: [{ type: "query", key: "tag", value: "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" }, botHas], destination: "/api/profile-preview?game=bs&tag=:playerTag" },
+    { source: "/robots.txt", destination: "/seo/robots.txt" },
+    { source: "/sitemap.xml", destination: "/seo/sitemap-index.xml" },
+    { source: "/sitemap-hub.xml", destination: "/seo/sitemap-hub.xml" },
+    { source: "/brawl-stars/sitemap.xml", destination: "/seo/sitemap-bs.xml" },
+    { source: "/clash-royale/sitemap.xml", destination: "/seo/sitemap-cr.xml" },
+    { source: "/brawl-stars/sitemap-brawlers.xml", destination: "/api/brawler-sitemap" },
+    { source: "/service-worker.js", has: host(legacyHost("bs")), destination: "/brawl-stars/retired-service-worker.js" },
     ...staticPageRewrites,
-    { source: "/brawlers/:brawlerId(\\d+)", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/api/site-shell?game=bs&route=/brawlers/:brawlerId" },
-    { source: "/service-worker.js", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/bs/service-worker.js" },
-    { source: "/manifest.webmanifest", has: [{ type: "host", value: "bs.statsconnect.app" }], destination: "/bs/subdomain.webmanifest" },
-    ...fallbackRewrites,
+    { source: "/brawl-stars/brawlers/:brawlerId(\\d+)", destination: "/api/site-shell?game=bs&route=/brawlers/:brawlerId" },
+    ...gameSites.flatMap((game) => [
+      { source: game.routePrefix, destination: `/pages/${game.shortId}` },
+      { source: `${game.routePrefix}/:path*`, destination: `/pages/${game.shortId}` },
+    ]),
+    { source: "/", destination: "/pages/hub" },
+    { source: "/:path*", destination: "/pages/hub" },
   ]);
   assert.deepEqual(vercel.headers.map((header) => header.source), [
-    "/beta",
-    "/beta",
     "/pages/:path*",
     "/application-shell-manifest.json",
-    "/:dir(assets|bs/assets|cr/assets)/:file([^/]+-[A-Za-z0-9_-]{8}\\.(?:js|css|woff2|webp|avif))",
+    "/:dir(assets|brawl-stars/assets|clash-royale/assets)/:file([^/]+-[A-Za-z0-9_-]{8}\\.(?:js|css|woff2|webp|avif))",
     ...deliveryApps.slice(1).map((app) => `${app.routePrefix}/beta`),
-    "/players/:tag",
-    "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
-    "/cr/players/:tag",
+    "/clash-royale/players/:tag",
+    "/clash-royale/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
   ]);
 });
 
@@ -414,14 +381,14 @@ test("the application shell manifest takes each Game Site's title and theme colo
     version: 1,
     applications: {
       "brawl-stars": {
-        entry: "/bs/assets/entry.js",
-        styles: ["/bs/assets/entry.css", "/bs/assets/chunk.css"],
+        entry: "/brawl-stars/assets/entry.js",
+        styles: ["/brawl-stars/assets/entry.css", "/brawl-stars/assets/chunk.css"],
         themeColor: "#0a101a",
         title: "StatsConnect · Brawl Stars statistics",
       },
       "clash-royale": {
-        entry: "/cr/assets/entry.js",
-        styles: ["/cr/assets/entry.css", "/cr/assets/chunk.css"],
+        entry: "/clash-royale/assets/entry.js",
+        styles: ["/clash-royale/assets/entry.css", "/clash-royale/assets/chunk.css"],
         themeColor: "#15102a",
         title: "StatsConnect · Clash Royale statistics",
       },

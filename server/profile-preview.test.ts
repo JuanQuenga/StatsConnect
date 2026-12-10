@@ -43,8 +43,8 @@ test("encoded and unprefixed query tags resolve to canonical game identities", (
       assert.deepEqual(identity, { game, tag: "2PP" });
     }
   }
-  assert.equal(profileUrl({ game: "cr", tag: "2PP" }), "https://cr.statsconnect.app/players/2PP");
-  assert.equal(profileUrl({ game: "bs", tag: "2PP" }), "https://bs.statsconnect.app/players?tag=%232PP");
+  assert.equal(profileUrl({ game: "cr", tag: "2PP" }), "https://statsconnect.app/clash-royale/players/2PP");
+  assert.equal(profileUrl({ game: "bs", tag: "2PP" }), "https://statsconnect.app/brawl-stars/players?tag=%232PP");
   assert.equal(profileIdentity(new URL("https://statsconnect.app/api/profile-image?game=bs&tag=https://localhost/secret")), undefined);
 });
 

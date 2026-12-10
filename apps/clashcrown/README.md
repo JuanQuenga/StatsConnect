@@ -1,6 +1,6 @@
 # StatsConnect Clash Royale Game Site
 
-The Clash Royale experience is a companion Game Site under StatsConnect, built with Vite, React, TypeScript, TanStack Router, TanStack Query, Tailwind CSS, and Convex. Its server implementation lives in the Platform Backend's `clash` namespace at `packages/backend/convex`. Its production host is `https://cr.statsconnect.app`.
+The Clash Royale experience is a companion Game Site under StatsConnect, built with Vite, React, TypeScript, TanStack Router, TanStack Query, Tailwind CSS, and Convex. Its server implementation lives in the Platform Backend's `clash` namespace at `packages/backend/convex`. It is served at `https://statsconnect.app/clash-royale`.
 
 ## Features
 
@@ -24,7 +24,7 @@ The official API returns 25 battles per player. `packages/backend/convex/crons.t
 
 Battles are deduped on a side-independent fingerprint, so crawling both participants counts a battle once. Draft, mirror, and 2v2 modes are excluded because the deck is not the player's own.
 
-Visit `https://cr.statsconnect.app/beta` to watch queue depth, ingest counters, API failure rate, recent cron runs, and the early meta preview. Local standalone development uses `/beta`; unified previews use `/cr/beta`. The page is `noindex` and stays out of the nav.
+Visit `https://statsconnect.app/clash-royale/beta` to watch queue depth, ingest counters, API failure rate, recent cron runs, and the early meta preview. Local standalone development uses `/beta`. The page is `noindex` and stays out of the nav.
 
 ## Local setup
 
@@ -72,7 +72,7 @@ See `.env-example`. The Clash Royale token belongs in the Convex environment, ne
 
 `VITE_STATSCONNECT_ORIGIN` identifies the Hub origin and defaults to `https://statsconnect.app`. The Games switcher uses canonical game hosts in production and loads a new document for cross-game navigation. Unified previews retain `/bs/*` and `/cr/*` paths.
 
-Old apex `/cr/*` and `/clashroyale/*` product URLs redirect to `https://cr.statsconnect.app`. Assets still use the `/cr` namespace in the root Vercel build and do not redirect. Auth, profile, and locale cookies share `.statsconnect.app`, with legacy `.juanquenga.com` support retained.
+The retired `cr.statsconnect.app` host and the old `/cr/*` and `/clashroyale/*` URLs redirect permanently to `https://statsconnect.app/clash-royale`. Built assets live under `/clash-royale/assets`. Auth, profile, and locale cookies share `.statsconnect.app`, with legacy `.juanquenga.com` support retained.
 
 The Platform Backend pipeline reads these optional Convex environment variables, so it can be tuned without a redeploy:
 

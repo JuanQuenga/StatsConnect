@@ -1,6 +1,6 @@
 /**
  * pnpm dev:local — the Hub and both Game Sites behind one plain-http origin,
- * http://localhost:5173, with /bs and /cr proxied to their own Vite servers.
+ * http://localhost:5173, with /brawl-stars and /clash-royale proxied to their own Vite servers.
  * Like pnpm dev:mobile but without certificates, a QR code or changing the
  * Convex deployment's SITE_URL (so Google sign-in is not set up).
  *
@@ -11,6 +11,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { gameByShortId } from "../packages/site-theme/src/games.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const gatewayPort = Number(process.env.STATSCONNECT_LOCAL_PORT || 5173);
@@ -39,12 +40,12 @@ delete environment.STATSCONNECT_MOBILE_KEY;
 
 const processes = [
   ["--filter", "statsconnect", "dev", "--port", String(gatewayPort), "--strictPort"],
-  ["--filter", "brawlstats.io", "dev", "--host", "127.0.0.1", "--port", String(brawlPort), "--strictPort", "--base", "/bs/"],
-  ["--filter", "clash-crown", "dev", "--host", "127.0.0.1", "--port", String(clashPort), "--strictPort", "--base", "/cr/"],
+  ["--filter", "brawlstats.io", "dev", "--host", "127.0.0.1", "--port", String(brawlPort), "--strictPort", "--base", `${gameByShortId("bs").routePrefix}/`],
+  ["--filter", "clash-crown", "dev", "--host", "127.0.0.1", "--port", String(clashPort), "--strictPort", "--base", `${gameByShortId("cr").routePrefix}/`],
 ];
 
 const children: ChildProcess[] = processes.map((args) => spawn("pnpm", args, { cwd: root, env: environment, stdio: "inherit" }));
-console.log(`\nStatsConnect local: ${origin}  (Brawl Stars ${origin}/bs/, Clash Royale ${origin}/cr/)\n`);
+console.log(`\nStatsConnect local: ${origin}  (Brawl Stars ${origin}${gameByShortId("bs").routePrefix}/, Clash Royale ${origin}${gameByShortId("cr").routePrefix}/)\n`);
 
 function stop() {
   for (const child of children) child.kill("SIGTERM");

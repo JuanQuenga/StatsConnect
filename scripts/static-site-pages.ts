@@ -155,8 +155,9 @@ function enhanceSiteShellHtml(
         ),
       );
       if (site === "bs" && routePath === "/") {
-        const bsAssetsDir = path.join(rootDirectory, "dist/bs/assets");
-        const heroAvif = collectAssets(bsAssetsDir, "/bs/assets", /^brawl-stars-hero-(\d+)w-[^.]+-[^.]+\.avif$/);
+        const brawlPrefix = gameByShortId("bs").routePrefix;
+        const bsAssetsDir = path.join(rootDirectory, `dist${brawlPrefix}/assets`);
+        const heroAvif = collectAssets(bsAssetsDir, `${brawlPrefix}/assets`, /^brawl-stars-hero-(\d+)w-[^.]+-[^.]+\.avif$/);
         const heroTag = imagePreloadTag(heroAvif, {
           sizes: "(min-width: 1280px) 900px, 70vw",
           type: "image/avif",

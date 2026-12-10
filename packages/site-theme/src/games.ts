@@ -24,9 +24,13 @@ export const games = [
     deliveryAppId: "statsconnect",
     packageName: "statsconnect",
     workspaceDirectory: "apps/statsconnect",
+    /** Path under the one public origin. Game Sites live at `/<id>`. */
     routePrefix: "/",
     host: "statsconnect.app",
     origin: "https://statsconnect.app",
+    /** Retired homes that now redirect permanently to this entry's `url`. */
+    legacyHosts: [],
+    legacyRoutePrefixes: [],
     label: "StatsConnect",
     shortLabel: "Hub",
     /** Game Switcher secondary line. */
@@ -45,9 +49,11 @@ export const games = [
     deliveryAppId: "brawlstats",
     packageName: "brawlstats.io",
     workspaceDirectory: "apps/brawlstats",
-    routePrefix: "/bs",
-    host: "bs.statsconnect.app",
-    origin: "https://bs.statsconnect.app",
+    routePrefix: "/brawl-stars",
+    host: "statsconnect.app",
+    origin: "https://statsconnect.app",
+    legacyHosts: ["bs.statsconnect.app"],
+    legacyRoutePrefixes: ["/bs", "/brawlstars"],
     label: "Brawl Stars",
     shortLabel: "BS",
     switcherDetail: "Open Brawl Stars statistics",
@@ -62,9 +68,11 @@ export const games = [
     deliveryAppId: "clashcrown",
     packageName: "clash-crown",
     workspaceDirectory: "apps/clashcrown",
-    routePrefix: "/cr",
-    host: "cr.statsconnect.app",
-    origin: "https://cr.statsconnect.app",
+    routePrefix: "/clash-royale",
+    host: "statsconnect.app",
+    origin: "https://statsconnect.app",
+    legacyHosts: ["cr.statsconnect.app"],
+    legacyRoutePrefixes: ["/cr", "/clashroyale"],
     label: "Clash Royale",
     shortLabel: "CR",
     switcherDetail: "Open Clash Royale statistics",
@@ -84,6 +92,8 @@ type GameEntryShape = Readonly<{
   routePrefix: `/${string}`;
   host: string;
   origin: `https://${string}`;
+  legacyHosts: readonly string[];
+  legacyRoutePrefixes: readonly `/${string}`[];
   label: string;
   shortLabel: string;
   switcherDetail: string;
@@ -140,8 +150,23 @@ export function gameByDeliveryAppId<Id extends GameDeliveryAppId>(id: Id): GameB
   return required(find("deliveryAppId", id), "delivery app id", id) as GameByDeliveryAppId<Id>;
 }
 
-export function gameByHost(host: string): GameEntry | undefined {
-  return find("host", host.toLowerCase().replace(/\.$/, ""));
+/** The Game Site whose retired subdomain this is (`bs.statsconnect.app`), if any. */
+export function gameByLegacyHost(host: string): GameEntry | undefined {
+  const value = host.toLowerCase().replace(/\.$/, "");
+  return games.find((game) => (game.legacyHosts as readonly string[]).includes(value));
+}
+
+/**
+ * The entry that owns a path on the public origin: the Game Site whose route
+ * prefix the path starts with, otherwise the Hub.
+ */
+export function gameForPath(pathname: string): GameEntry {
+  return games.find((game) => game.routePrefix !== "/" && (pathname === game.routePrefix || pathname.startsWith(`${game.routePrefix}/`))) ?? games[0];
+}
+
+/** Canonical public URL of an entry, without a trailing slash: `https://statsconnect.app/brawl-stars`. */
+export function gameUrl(game: GameEntry): string {
+  return game.routePrefix === "/" ? game.origin : `${game.origin}${game.routePrefix}`;
 }
 
 export function isGameId(value: unknown): value is GameId {
@@ -164,7 +189,7 @@ export function isGameDeliveryAppId(value: unknown): value is GameDeliveryAppId 
   return find("deliveryAppId", value) !== undefined;
 }
 
-/** `/` for the Hub, `/bs/` and `/cr/` for Game Sites: the Vite `base` in the unified build. */
+/** `/` for the Hub, `/brawl-stars/` and `/clash-royale/` for Game Sites: the Vite `base`. */
 export function gameBasePath(game: GameEntry): string {
   return game.routePrefix === "/" ? "/" : `${game.routePrefix}/`;
 }

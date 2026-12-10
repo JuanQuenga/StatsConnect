@@ -26,16 +26,9 @@ const basePath = gameRouteBase("brawl-stars", import.meta.env.BASE_URL, window.l
 
 initializePwa();
 
-const isBrawlSubdomain = window.location.hostname === "bs.statsconnect.app";
-if (isBrawlSubdomain) {
-  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]') ?? document.createElement("link");
-  manifest.rel = "manifest";
-  manifest.href = "/manifest.webmanifest";
-  if (!manifest.isConnected) document.head.append(manifest);
-}
-
 if ("serviceWorker" in navigator) {
-  const workerBase = isBrawlSubdomain ? "/" : import.meta.env.BASE_URL;
+  // Scoped to the Game Site's own path (/brawl-stars/ in production).
+  const workerBase = import.meta.env.BASE_URL;
   const registerWorker = () => {
     void navigator.serviceWorker.register(`${workerBase}service-worker.js`, { scope: workerBase }).catch(() => undefined);
   };

@@ -106,7 +106,7 @@ test("Brawl Stars entry JS/CSS stay within budget and exclude Three.js", (contex
     return;
   }
 
-  const bsDir = path.join(distDirectory, "bs");
+  const bsDir = path.join(distDirectory, "brawl-stars");
   const entry = collectEntryGraph(bsDir, "index.html");
   assertUnderBudget("Brawl Stars entry JS (gzip)", sumGzip(bsDir, entry.jsFiles), BUDGETS.brawlEntryJsGzip);
   assertUnderBudget("Brawl Stars entry CSS (gzip)", sumGzip(bsDir, entry.cssFiles), BUDGETS.brawlEntryCssGzip);
@@ -123,7 +123,7 @@ test("Clash Royale entry JS/CSS stay within migration budget", (context) => {
     return;
   }
 
-  const crDir = path.join(distDirectory, "cr");
+  const crDir = path.join(distDirectory, "clash-royale");
   const entry = collectEntryGraph(crDir, "index.html");
   assertUnderBudget("Clash Royale entry JS (gzip)", sumGzip(crDir, entry.jsFiles), BUDGETS.clashEntryJsGzip);
   assertUnderBudget("Clash Royale entry CSS (gzip)", sumGzip(crDir, entry.cssFiles), BUDGETS.clashEntryCssGzip);
@@ -136,7 +136,7 @@ test("Hero images stay within byte budgets and apps only emit scoped theme asset
   }
 
   const hubAssets = readdirSync(path.join(distDirectory, "assets"));
-  const bsAssets = readdirSync(path.join(distDirectory, "bs/assets"));
+  const bsAssets = readdirSync(path.join(distDirectory, "brawl-stars/assets"));
 
   const hubMobileAvifs = hubAssets.filter((name) => /^hub-hero-mobile-\d+w-.*\.avif$/.test(name));
   const hubWideAvifs = hubAssets.filter((name) => /^hub-hero-wide-\d+w-.*\.avif$/.test(name));
@@ -158,8 +158,8 @@ test("Hero images stay within byte budgets and apps only emit scoped theme asset
   const bsHero1280 = bsAssets.find((name) => /^brawl-stars-hero-1280w-.*\.avif$/.test(name));
   assert.ok(bsHero800, "Brawl Stars 800w hero AVIF must be emitted");
   assert.ok(bsHero1280, "Brawl Stars 1280w hero AVIF must be emitted");
-  assertUnderBudget(`Brawl ${bsHero800}`, statSync(path.join(distDirectory, "bs/assets", bsHero800)).size, BUDGETS.brawlHero800Avif);
-  assertUnderBudget(`Brawl ${bsHero1280}`, statSync(path.join(distDirectory, "bs/assets", bsHero1280)).size, BUDGETS.brawlHero1280Avif);
+  assertUnderBudget(`Brawl ${bsHero800}`, statSync(path.join(distDirectory, "brawl-stars/assets", bsHero800)).size, BUDGETS.brawlHero800Avif);
+  assertUnderBudget(`Brawl ${bsHero1280}`, statSync(path.join(distDirectory, "brawl-stars/assets", bsHero1280)).size, BUDGETS.brawlHero1280Avif);
 
   const forbiddenInBs = bsAssets.filter((name) =>
     /^(?:hub-hero|clash-royale-|supercell-webfont)/.test(name),

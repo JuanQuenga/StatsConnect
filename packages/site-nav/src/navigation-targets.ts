@@ -17,7 +17,8 @@ export type GameProfileDestination = {
 export type GameEntity = "player" | "group";
 
 const DEFAULT_HUB_ORIGIN: string = hubGame.origin;
-const gameSiteOrigins: readonly string[] = gameSites.map((game) => game.origin);
+/** Retired game subdomains: a link built from one of them goes to the Hub origin instead. */
+const legacyGameOrigins: readonly string[] = gameSites.flatMap((game) => game.legacyHosts.map((host) => `https://${host}`));
 
 /**
  * Where each Game Site serves a player or group by tag, relative to its route
@@ -37,7 +38,7 @@ const entityRoutes: { readonly [Id in GameSiteShellId]: Readonly<Record<GameEnti
 
 function normalizeOrigin(origin: string | undefined): string {
   const value = (origin?.trim() || DEFAULT_HUB_ORIGIN).replace(/\/$/, "");
-  return gameSiteOrigins.includes(value) ? DEFAULT_HUB_ORIGIN : value;
+  return legacyGameOrigins.includes(value) ? DEFAULT_HUB_ORIGIN : value;
 }
 
 type GameAssetHrefOptions = {
@@ -54,7 +55,7 @@ function normalizeTag(tag: string): string {
 
 /**
  * The in-app path of a player or group page, as the Game Site's own router sees
- * it (no `/bs` or `/cr` prefix). Use it for same-game links through the app's
+ * it (no `/brawl-stars` or `/clash-royale` prefix). Use it for same-game links through the app's
  * link adapter.
  */
 export function gameEntityPath(game: GameSiteShellId, entity: GameEntity, tag: string): string {
@@ -62,15 +63,16 @@ export function gameEntityPath(game: GameSiteShellId, entity: GameEntity, tag: s
 }
 
 /**
- * Absolute URL of a Game Site page from another site: the canonical game host
- * in production, the `/bs` or `/cr` path on any other origin (previews, local).
+ * Absolute URL of a Game Site page from another site: the game's route prefix
+ * (`/brawl-stars`, `/clash-royale`) on the Hub origin — production, previews and
+ * local alike, so every switch stays on one origin and the shell swaps in place.
  * `path` is the in-app path, as {@link gameEntityPath} returns it.
  */
 export function gameSiteHref(game: GameSiteShellId, path: string, hubOrigin?: string): string {
   const origin = normalizeOrigin(hubOrigin);
   const site = gameByShellId(game);
   const local = path.startsWith("/") ? path : `/${path}`;
-  return origin === DEFAULT_HUB_ORIGIN ? `${site.origin}${local}` : `${origin}${site.routePrefix}${local}`;
+  return `${origin}${site.routePrefix}${local}`;
 }
 
 function gameHref(game: GameSiteShellId, entity: GameEntity, tag: string | undefined, hubOrigin?: string): string {
@@ -112,23 +114,15 @@ export function gameAssetHref(
 ): string {
   const root = gameByShellId(game).routePrefix;
 
-  // Build assets retain their namespace even when game pages live at host root.
-  const assetOrigin = options.applicationOrigin ?? options.hubOrigin;
-  if (assetOrigin && normalizeOrigin(assetOrigin) === DEFAULT_HUB_ORIGIN) {
-    return `${gameSwitcherHref(game)}${root.slice(1)}/`;
-  }
-
   if (options.currentSite === game) {
     if (options.applicationShell && options.applicationOrigin) {
       return `${normalizeOrigin(options.applicationOrigin)}${root}/`;
     }
-
     const pathname = options.currentPathname ?? "";
     return pathname === root || pathname.startsWith(`${root}/`) ? `${root}/` : "/";
   }
 
-  const origin = normalizeOrigin(options.hubOrigin);
-  return origin === DEFAULT_HUB_ORIGIN
-    ? `${gameSwitcherHref(game)}${root.slice(1)}/`
-    : `${origin}${root}/`;
+  // Every Game Site's build lives under its route prefix on the one origin.
+  const origin = normalizeOrigin(options.applicationOrigin ?? options.hubOrigin);
+  return `${origin}${root}/`;
 }

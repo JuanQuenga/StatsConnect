@@ -8,7 +8,7 @@
  * function bundler load it without path aliases or `node_modules`.
  */
 
-import { games, type GameEntry, type GameShortId } from "../packages/site-theme/src/games.ts";
+import { gameUrl, games, type GameShortId } from "../packages/site-theme/src/games.ts";
 
 /** Short site IDs (`hub`, `bs`, `cr`) from the game registry. */
 export type SiteId = GameShortId;
@@ -19,8 +19,13 @@ export type StaticRoute = Readonly<{
   title: string;
 }>;
 
-export const siteOrigins = Object.fromEntries(games.map((game) => [game.shortId, game.origin])) as {
-  readonly [Game in GameEntry as Game["shortId"]]: Game["origin"];
+/**
+ * Canonical base URL of each site, without a trailing slash: the Hub at
+ * `https://statsconnect.app`, Game Sites under their route prefix
+ * (`https://statsconnect.app/clash-royale`). Append a route path to it.
+ */
+export const siteOrigins = Object.fromEntries(games.map((game) => [game.shortId, gameUrl(game)])) as {
+  readonly [Site in SiteId]: string;
 };
 
 export function siteOrigin(site: SiteId): string {
