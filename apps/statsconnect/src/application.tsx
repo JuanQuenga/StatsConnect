@@ -1,4 +1,5 @@
 import "./instrumentation";
+import "@statsconnect/site-theme/fonts.css";
 import "virtual:statsconnect-skins.css";
 import "./index.css";
 import "@statsconnect/site-ui/styles.css";
