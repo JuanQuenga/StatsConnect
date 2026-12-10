@@ -9,12 +9,24 @@
  */
 export const NETWORK_SHELL_ROUTE_IDS = [
   "/",
+  "/beta",
+  "/cards/",
+  "/cards/$slug",
+  "/clans/$tag",
+  "/clans/$tag_/manage",
+  "/clans/$tag_/war",
+  "/clans/search",
+  "/decks",
   "/leaderboards",
   "/meta",
+  "/news",
   "/players/",
   "/players/$tag",
   "/players/$tag_/history",
   "/players/$tag_/upgrades",
+  "/players/compare",
+  "/tools",
+  "/tournaments",
 ] as const;
 
 export type NetworkShellRouteId = (typeof NETWORK_SHELL_ROUTE_IDS)[number];

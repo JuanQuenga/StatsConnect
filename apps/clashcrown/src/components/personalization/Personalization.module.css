@@ -1,5 +1,0 @@
-/* Legacy layer: loses to unlayered site-ui CSS; see src/styles/app.css. */
-@layer legacy {
-.trackingControls { width: min(1280px, calc(100% - 48px)); margin: 12px auto 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }.trackingControls button { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 1px solid #c9d3dd; border-radius: 8px; background: #fff; color: #17324f; font-weight: 650; }.trackingControls button:disabled { cursor: wait; opacity: .62; }.trackingControls span { color: #5b6b80; font-size: 12px; }
-@media (max-width: 620px) { .trackingControls { width: min(100% - 28px, 1280px); } }
-}

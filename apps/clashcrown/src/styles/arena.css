@@ -450,36 +450,6 @@
 
 /* Clan hero stat tiles: steel chips with navy values (the legacy rules left
    the value white on a white tile). */
-.site-frame-clash .summary-tile {
-  min-height: 60px;
-  height: auto;
-  padding: 8px 16px;
-  border: 2px solid var(--cr-ink);
-  border-radius: 12px;
-  background: var(--cr-body);
-  box-shadow: 0 3px 0 var(--cr-ink);
-  text-shadow: none;
-}
-
-.site-frame-clash .summary-tile strong { display: block; color: var(--cr-ink); font: 400 18px/1.1 var(--font-display); text-shadow: none; }
-.site-frame-clash .summary-tile span { color: var(--cr-copy); font: 650 12px/1.3 var(--font-ui); text-shadow: none; }
-.site-frame-clash .summary-tile > div,
-.site-frame-clash .summary-tile { justify-content: flex-start; }
-
-.site-frame-clash .clan-progress .progress-item strong { color: var(--cr-ink); }
-.site-frame-clash .clan-progress .progress-item strong span { color: var(--cr-copy); font: 650 13px/1.3 var(--font-ui); }
-.site-frame-clash .summary-tile {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  row-gap: 2px;
-  align-content: center;
-  align-items: center;
-}
-.site-frame-clash .summary-tile > img { grid-row: 1 / span 2; }
-.site-frame-clash .summary-tile > strong { align-self: end; }
-.site-frame-clash .summary-tile > span { align-self: start; }
 
 /* Remaining white cards that sit straight on the stone become game panels. */
 
@@ -490,14 +460,7 @@
   background: var(--cr-body);
   box-shadow: 0 5px 0 var(--cr-ink), 0 18px 30px rgba(40, 24, 60, .22);
 }
-
-.site-frame-clash .news-card { overflow: hidden; transition: transform .14s ease; }
-.site-frame-clash .news-card:hover { transform: translateY(-3px); }
 .site-frame-clash .news-card :is(h2, h3) { color: var(--cr-ink); font-family: var(--font-display); font-weight: 400; letter-spacing: .01em; }
-.site-frame-clash .news-card img { border-bottom: 3px solid var(--cr-ink); }
-
-.site-frame-clash .utility-links > a { transition: transform .14s ease; }
-.site-frame-clash .utility-links > a:hover { transform: translateY(-3px); }
 .site-frame-clash :is(.tool-card, .tool-explainer, .utility-links > a, .discovery-filter-panel) :is(h2, h3) {
   color: var(--cr-ink);
   font-family: var(--font-display);
@@ -505,19 +468,7 @@
   letter-spacing: .01em;
 }
 
-.site-frame-clash .tool-icon {
-  border: 2px solid var(--cr-ink);
-  background: linear-gradient(180deg, var(--cr-blue-top), var(--cr-blue-bottom));
-  box-shadow: inset 0 -3px 0 var(--cr-blue-lip);
-}
-
 /* Deck results: each deck is a white card inside the results panel. */
-.site-frame-clash .observed-deck-card {
-  border: 2px solid var(--cr-rule);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 3px 0 var(--cr-rule);
-}
 
 /* Secondary buttons (Use in builder, Matchups, Copy, Share…) get the game's
    steel button so they read as buttons next to the gold ones. */
@@ -548,20 +499,6 @@
    reads title-first, left aligned. */
 .site-frame-clash .profile-section > .section-heading:first-child { display: flex; }
 .site-frame-clash .profile-section > .section-heading:first-child > h2 { order: -1; text-align: left; }
-.site-frame-clash .profile-section:not(.profile-section .profile-section) > .section-heading:first-child > .filter-button.static {
-  margin-left: auto;
-  width: auto;
-  height: 32px;
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  border: 2px solid var(--cr-ink);
-  border-radius: 9px;
-  color: var(--cr-ink);
-  background: var(--cr-body);
-  font: 750 13px/1 var(--font-ui);
-  text-shadow: none;
-}
 .site-frame-clash .profile-section > .section-heading:first-child > .update-tools { display: flex; align-items: center; gap: 10px; }
 
 /* Copy sitting directly on the stone needs the hero treatment to read. */
@@ -583,19 +520,6 @@
 /* Card detail mode switch: legacy CSS forced five equal grid columns, so
    longer labels ("Path of Legends") spilled out. Size tabs to their labels
    and let the tray scroll if a bar is narrower than all five. */
-.site-frame-clash .card-mode-switch.cr-tabs {
-  width: auto;
-  max-width: 100%;
-  display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.site-frame-clash .card-mode-switch.cr-tabs > button {
-  flex: none;
-  min-height: 38px;
-  padding: 0 14px;
-  border-bottom: 0;
-}
 
 /* --- Player profile ------------------------------------------------------ */
 

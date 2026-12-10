@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import ClanPage from "@/pages/clans/[tag]";
+import ClanPage from "@/features/clans/ClanPage";
 
 export const Route = createFileRoute("/clans/$tag")({ component: ClanPage });

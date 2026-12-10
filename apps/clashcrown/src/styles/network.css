@@ -1216,3 +1216,169 @@ button.cr-pulse:focus-visible {
   flex: 1 1 20rem;
   max-width: 32rem;
 }
+
+/* --- Clans and player comparison (clans/*, players/compare) ---------------- */
+.cr-subpage-title {
+  align-items: flex-end;
+}
+
+.cr-subpage-title__heading {
+  color: var(--sc-fg-1);
+  font-size: var(--sc-text-title-lg);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.cr-subpage-title .sc-caption {
+  max-width: 72ch;
+}
+
+.cr-clan-description {
+  margin: 0;
+  color: var(--sc-fg-2);
+  overflow-wrap: anywhere;
+}
+
+.cr-pulse-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  margin: 0;
+}
+
+.cr-pulse-bars > div {
+  display: grid;
+  gap: var(--sc-space-1);
+}
+
+.cr-pulse-bars dt {
+  color: var(--sc-fg-3);
+  font-size: var(--sc-text-label);
+  font-weight: 600;
+  letter-spacing: var(--sc-text-label-tracking);
+  text-transform: uppercase;
+}
+
+.cr-pulse-bars dd {
+  margin: 0;
+}
+
+.cr-icon-muted {
+  width: 16px;
+  height: 16px;
+  color: var(--sc-fg-3);
+}
+
+.cr-stacked {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cr-stacked__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cr-stacked__note {
+  white-space: normal;
+}
+
+.cr-management-table td {
+  vertical-align: top;
+}
+
+.cr-reasons summary {
+  cursor: pointer;
+  color: var(--sc-fg-3);
+  font-size: var(--sc-text-caption);
+}
+
+.cr-reasons ul {
+  margin: var(--sc-space-1) 0 0;
+  padding-left: var(--sc-space-4);
+  color: var(--sc-fg-2);
+  font-size: var(--sc-text-caption);
+  line-height: var(--sc-text-caption-line);
+  white-space: normal;
+}
+
+.cr-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cr-timeline > li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sc-space-1) var(--sc-space-3);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-bottom: 1px solid var(--sc-line-1);
+}
+
+.cr-timeline > li:last-child { border-bottom: 0; }
+
+.cr-timeline > li > :first-child { justify-self: start; }
+
+.cr-timeline p { margin: 0; }
+
+.cr-timeline time {
+  grid-column: 2;
+}
+
+@media (min-width: 768px) {
+  .cr-timeline > li { grid-template-columns: 88px minmax(0, 1fr) auto; }
+  .cr-timeline time { grid-column: auto; text-align: right; }
+}
+
+.cr-search-form {
+  display: contents;
+}
+
+.cr-compare__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sc-space-2);
+  max-width: 44rem;
+}
+
+@media (min-width: 640px) {
+  .cr-compare__form { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+}
+
+.cr-compare__vs {
+  justify-self: center;
+  text-transform: uppercase;
+}
+
+.cr-compare__label {
+  color: var(--sc-fg-2);
+}
+
+.cr-compare__text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cr-compare__lead {
+  color: var(--sc-fg-1);
+  font-weight: 700;
+}
+
+.cr-compare__mark {
+  color: var(--sc-positive);
+  font-size: 0.75em;
+}
+
+.cr-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}

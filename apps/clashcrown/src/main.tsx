@@ -22,6 +22,7 @@ import "virtual:statsconnect-skins.css";
 import "./styles/app.css";
 import "@statsconnect/site-ui/styles.css";
 import "./styles/network.css";
+import "./features/library.css";
 
 const APP_NAME = "StatsConnect Clash Royale";
 const basePath = gameRouteBase("clash-royale", import.meta.env.BASE_URL, window.location.hostname);
