@@ -136,6 +136,14 @@ pnpm dev:local
 
 It serves `http://localhost:5173`, with `/brawl-stars/*` and `/clash-royale/*` proxied to their own Vite servers on the next two ports, and uses `CONVEX_URL` from `packages/backend/.env.local` for `VITE_CONVEX_URL`. It needs no certificates and does not change the Convex deployment's `SITE_URL`, so Google sign-in is not set up. Set `VITE_CONVEX_SITE_URL` to point the Brawl Stars HTTP API at another deployment.
 
+Each game is a separate document in `pnpm dev:local`, so switching games there reloads the page. To try the production behaviour, where the application shell switches games in place, build and serve the unified site locally:
+
+```sh
+pnpm preview:local
+```
+
+It runs the unified build with `VITE_CONVEX_URL` from `packages/backend/.env.local`, then serves `dist/` on `http://localhost:4173` with the same page, path and legacy-prefix rules as `vercel.json`. Pass `--no-build` to serve the existing `dist/`. It has no live reload; rerun it after changes.
+
 To publish the exact current checkout for phone review, run:
 
 ```sh
