@@ -302,6 +302,7 @@ test("the root Vercel Adapter matches the executable delivery topology", async (
     "/beta",
     "/pages/:path*",
     "/application-shell-manifest.json",
+    "/:dir(assets|bs/assets|cr/assets)/:file([^/]+-[A-Za-z0-9_-]{8}\\.(?:js|css|woff2|webp|avif))",
     ...deliveryApps.slice(1).map((app) => `${app.routePrefix}/beta`),
     "/players/:tag",
     "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
@@ -356,6 +357,15 @@ test("the root Vercel Adapter never caches pre-rendered shell documents or the a
       source,
     });
   }
+
+  const immutableRule = vercel.headers.find((header) =>
+    header.headers.some((entry) => entry.key === "Cache-Control" && entry.value.includes("immutable")),
+  );
+  assert.ok(immutableRule, "hashed Vite assets must carry an immutable Cache-Control rule");
+  assert.ok(immutableRule.source.length <= 256);
+  assert.deepEqual(immutableRule.headers, [
+    { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+  ]);
 });
 
 test("the unified build owns a generated application-shell manifest", () => {
