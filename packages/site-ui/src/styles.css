@@ -17,6 +17,16 @@
  */
 @import "@statsconnect/site-theme/tokens.css";
 
+/* Continuous, iOS-style corners wherever the browser supports corner-shape:
+   superellipse(1.5) sits between round (1) and the full squircle (2), close to
+   Apple's smooth corners. Elsewhere the same radii render as round corners.
+   Zero specificity, so any component can opt back to round. */
+@supports (corner-shape: superellipse(1.5)) {
+  :where(*, ::before, ::after) {
+    corner-shape: superellipse(1.5);
+  }
+}
+
 /* Motion, layering, hero, backdrop and focus tokens (--sc-duration, --sc-z-*,
    --sc-sticky-top, --sc-hero-height*, …) come from site-theme tokens.css. */
 

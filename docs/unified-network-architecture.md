@@ -289,7 +289,7 @@ No text-stroke and no text-shadow anywhere in the shell. Every number uses `font
 | Scale | Values |
 | --- | --- |
 | Spacing (4px base) | 4, 8, 12, 16, 24, 32, 48, 64 |
-| Radius | 4 badges and chips, 6 controls, 8 cards and tables, 12 hero and dialogs, 999 pills |
+| Radius | 8 badges and chips, 12 controls, 22 cards and tables, 32 hero and dialogs, 999 pills; continuous (squircle) corners via `corner-shape` where supported |
 | Page width | 1280px, the one value all four stylesheets already agree on |
 | Gutters | 16 mobile, 24 tablet, 32 desktop |
 | Row heights | 40 table row, 36 control, 28 compact control |

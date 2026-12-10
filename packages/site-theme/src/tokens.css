@@ -76,10 +76,10 @@
   --sc-space-8: 64px;
 
   /* Radius */
-  --sc-radius-badge: 4px;
-  --sc-radius-control: 6px;
-  --sc-radius-card: 8px;
-  --sc-radius-hero: 12px;
+  --sc-radius-badge: 8px;
+  --sc-radius-control: 12px;
+  --sc-radius-card: 22px;
+  --sc-radius-hero: 32px;
   --sc-radius-pill: 999px;
 
   /* Layout */

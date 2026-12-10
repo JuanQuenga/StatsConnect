@@ -125,6 +125,11 @@
   --radius-card: var(--sc-radius-card);
   --radius-hero: var(--sc-radius-hero);
   --radius-pill: var(--sc-radius-pill);
+  /* Tailwind's stock rounded-sm/md/lg/xl follow the shell scale too. */
+  --radius-sm: var(--sc-radius-badge);
+  --radius-md: var(--sc-radius-control);
+  --radius-lg: var(--sc-radius-card);
+  --radius-xl: var(--sc-radius-hero);
 
   --shadow-floating: var(--sc-elevation-3-shadow);
   --container-page: var(--sc-page-width);
