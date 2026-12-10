@@ -42,8 +42,8 @@ export function useBrawlOmnisearchProviders(): readonly OmnisearchProvider[] {
   const queryClient = useQueryClient();
   return useMemo(() => [{
     game: "brawl-stars",
-    search: async (query) => {
-      const response = await queryClient.fetchQuery(brawlData.playerSearch(query, 8));
+    search: async (query, signal) => {
+      const response = await queryClient.fetchQuery(brawlData.playerSearch(query, 8, signal));
       return (response.players ?? []).map((player): OmnisearchItem => ({
         game: "brawl-stars",
         entity: "player",

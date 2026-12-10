@@ -12,17 +12,56 @@ import { gameByShellId } from "@statsconnect/site-theme/games";
 import { ApplicationLink } from "./ApplicationLink";
 import { gameIcon } from "./nav-art";
 import {
+  createOmnisearchCache,
   flattenSections,
   nextActiveIndex,
+  omnisearchCacheKey,
+  omnisearchDefaultDebounceMs,
   omnisearchDestination,
-  omnisearchMinQuery,
   omnisearchSections,
+  shouldRunOmnisearchProviders,
   type OmnisearchItem,
   type OmnisearchKey,
   type OmnisearchProvider,
   type OmnisearchResult,
 } from "./omnisearch-model";
 import { defaultOmnisearchLabels, SearchGlyph, type OmnisearchProps } from "./Omnisearch";
+
+const SESSION_CACHE_PREFIX = "statsconnect.omnisearch.v1:";
+const CACHE_TTL_MS = 5 * 60_000;
+const memoryCache = createOmnisearchCache({ maxEntries: 50, ttlMs: CACHE_TTL_MS });
+
+function readCachedResults(key: string): readonly OmnisearchItem[] | null {
+  const hit = memoryCache.get(key);
+  if (hit) return hit;
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { items?: OmnisearchItem[]; expiresAt?: number };
+    if (!Array.isArray(parsed.items) || typeof parsed.expiresAt !== "number" || parsed.expiresAt <= Date.now()) {
+      sessionStorage.removeItem(`${SESSION_CACHE_PREFIX}${key}`);
+      return null;
+    }
+    memoryCache.set(key, parsed.items);
+    return parsed.items;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedResults(key: string, items: readonly OmnisearchItem[]): void {
+  memoryCache.set(key, items);
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(
+      `${SESSION_CACHE_PREFIX}${key}`,
+      JSON.stringify({ items, expiresAt: Date.now() + CACHE_TTL_MS }),
+    );
+  } catch {
+    // Quota or private browsing errors must never break search.
+  }
+}
 
 type SearchState =
   | { status: "idle" }
@@ -37,8 +76,14 @@ function useProviderSearch(query: string, providers: readonly OmnisearchProvider
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!enabled || !providerKey || trimmed.length < omnisearchMinQuery) {
+    if (!enabled || !shouldRunOmnisearchProviders(trimmed, providersRef.current.length)) {
       setState({ status: "idle" });
+      return;
+    }
+    const key = omnisearchCacheKey(providerKey, trimmed);
+    const cached = readCachedResults(key);
+    if (cached) {
+      setState({ status: "done", query: trimmed, items: cached, failed: false });
       return;
     }
     const controller = new AbortController();
@@ -48,6 +93,7 @@ function useProviderSearch(query: string, providers: readonly OmnisearchProvider
         if (controller.signal.aborted) return;
         const items = settled.flatMap((outcome) => outcome.status === "fulfilled" ? outcome.value : []);
         const failed = settled.some((outcome) => outcome.status === "rejected");
+        if (!failed) writeCachedResults(key, items);
         setState({ status: "done", query: trimmed, items, failed });
       });
     }, debounceMs);
@@ -93,7 +139,7 @@ export default function OmnisearchDialog({
   recent = [],
   labels: labelOverrides,
   onNavigate,
-  debounceMs = 200,
+  debounceMs = omnisearchDefaultDebounceMs,
 }: OmnisearchProps) {
   const labels = useMemo(() => ({ ...defaultOmnisearchLabels(currentSite), ...labelOverrides }), [currentSite, labelOverrides]);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -199,7 +245,7 @@ export default function OmnisearchDialog({
   } else if (search.status === "done" && search.failed && !results.length) {
     status = labels.error;
   } else if (!results.length) {
-    status = providers.length && trimmed.length >= omnisearchMinQuery ? labels.noResults(trimmed) : labels.tagHint;
+    status = shouldRunOmnisearchProviders(trimmed, providers.length) ? labels.noResults(trimmed) : labels.tagHint;
   } else if (!providers.length && !sections.some((section) => section.id === "results")) {
     status = labels.tagHint;
   }
