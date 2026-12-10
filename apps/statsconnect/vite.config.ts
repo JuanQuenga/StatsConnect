@@ -76,6 +76,7 @@ export default defineConfig({
       ? {
         outDir: viteOutputDirectory(delivery.id),
         emptyOutDir: delivery.clearsUnifiedOutput,
+        manifest: true,
       }
       : {}),
     rolldownOptions: { output: vendorRolldownOutput },

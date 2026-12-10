@@ -9,7 +9,7 @@ export function FooterNotice() {
         <div className="hub-footer__top">
           <div className="hub-footer__brand">
             <Link to="/" className="hub-footer__logo" aria-label="StatsConnect home">
-              <img src="/brand/statsconnect-mark.png?v=2" alt="" width={28} height={28} />
+              <img src="/brand/statsconnect-mark.png?v=2" alt="" width={28} height={28} loading="lazy" decoding="async" />
               <span>StatsConnect</span>
             </Link>
             <p>Your Clash Royale and Brawl Stars stats, one tap apart.</p>
