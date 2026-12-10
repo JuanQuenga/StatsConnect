@@ -1,3 +1,5 @@
+/* Legacy layer: loses to unlayered site-ui CSS; see src/styles/app.css. */
+@layer legacy {
 .workspace {
   display: grid;
   gap: 26px;
@@ -275,4 +277,5 @@
   .deckHeads {
     grid-template-columns: 1fr;
   }
+}
 }

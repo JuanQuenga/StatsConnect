@@ -18,8 +18,10 @@ import {
 import { PersonalizationProvider } from "@/components/personalization/PersonalizationProvider";
 import { routeTree } from "./routeTree.gen";
 import "virtual:statsconnect-skins.css";
-import "./styles/globals.css";
-import "./styles/arena.css";
+// Tailwind + every legacy stylesheet in `@layer legacy`, then the unlayered Network Shell.
+import "./styles/app.css";
+import "@statsconnect/site-ui/styles.css";
+import "./styles/network.css";
 
 const APP_NAME = "StatsConnect Clash Royale";
 const basePath = gameRouteBase("clash-royale", import.meta.env.BASE_URL, window.location.hostname);

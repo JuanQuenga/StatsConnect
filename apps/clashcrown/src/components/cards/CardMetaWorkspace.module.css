@@ -1,3 +1,5 @@
+/* Legacy layer: loses to unlayered site-ui CSS; see src/styles/app.css. */
+@layer legacy {
 /* Cards page: one toolbar, then one view of every card — a collection grid
  * styled after the in-game card collection, or a tier list. Panel chrome
  * (outline, title bar) comes from styles/arena.css. */
@@ -362,4 +364,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile:hover, .tierCards a:hover { transform: none; }
+}
 }

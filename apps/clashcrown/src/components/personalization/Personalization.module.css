@@ -1,30 +1,5 @@
-.dashboard { margin-top: 20px; padding: 24px; border: 1px solid #d5dce4; border-radius: 8px; background: #fff; }
-.dashboardHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.dashboardHeader h2 { margin: 0 0 4px; font-size: clamp(25px, 3vw, 34px); }
-.dashboardHeader p { margin: 0; max-width: 670px; color: #425b72; line-height: 1.55; }
-.syncBadge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 0; color: #5b6b80; font-size: 12px; font-weight: 650; }
-.synced { color: #147a46; }.connecting { color: #8a5a08; }.error { color: #b03a4a; }.local { color: #5b6b80; }
-p.error { margin: 16px 0 0; padding: 10px 12px; border: 1px solid #f0c8ce; border-radius: 8px; background: #fdeef0; color: #8c2f3d; }
-.defaultCard { margin-top: 22px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 16px; border: 1px solid rgba(217, 160, 40, .5); border-radius: 10px; background: #fdf3e0; }
-.defaultIcon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #d9a028; color: #fff; }
-.defaultCard div:nth-child(2) { display: grid; gap: 2px; }.defaultCard span,.defaultCard small { color: #8a6410; }.defaultCard strong { font-size: 18px; }
-.empty { margin-top: 22px; padding: 22px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; border: 1px dashed #b9c6d4; border-radius: 12px; color: #5b6b80; }
-.empty strong { color: #0b223d; }.empty p { margin: 4px 0 0; line-height: 1.5; }
-.profileColumns { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.savedList { min-width: 0; border: 1px solid #dfe6ec; border-radius: 11px; overflow: hidden; background: #f6f9fb; }
-.savedList h3 { margin: 0; padding: 13px 15px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #dfe6ec; font-size: 15px; }.savedList h3 span { margin-left: auto; color: #5b6b80; }
-.savedList article { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #e9eef3; }.savedList article:last-child { border: 0; }
-.savedList article > a { min-width: 0; flex: 1; display: grid; gap: 2px; }.savedList strong,.savedList small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.savedList small,.listEmpty { color: #5b6b80; }.savedList article > div { display: flex; gap: 6px; }
-.iconButton,.selectedIconButton { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #c9d3dd; border-radius: 7px; background: #fff; color: #17324f; }.selectedIconButton { border-color: #d9a028; background: #fdf3e0; color: #8a6410; }
-.listEmpty { margin: 0; padding: 18px 14px; }
-.settings { margin-top: 20px; border-top: 1px solid #e3e9ef; }.settings summary { padding: 18px 2px 0; display: flex; align-items: center; gap: 9px; color: #0b223d; font-weight: 700; cursor: pointer; }.settings summary::marker { color: #07569f; }
-.settingsGrid { margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.settingCard { padding: 17px; border: 1px solid #dfe6ec; border-radius: 10px; background: #f6f9fb; }.settingCard h3 { margin: 0 0 9px; display: flex; align-items: center; gap: 8px; font-size: 16px; }.settingCard p { margin: 0 0 14px; color: #425b72; font-size: 13px; line-height: 1.5; }.settingCard > small { display: block; margin-top: 11px; color: #5b6b80; line-height: 1.4; }
-.preference { min-height: 38px; display: flex; align-items: center; gap: 9px; color: #17324f; font-size: 13px; }.preference input { width: 17px; height: 17px; accent-color: #07569f; }
-.secondaryButton,.dangerButton,.pairForm button { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #c9d3dd; border-radius: 7px; background: #fff; color: #17324f; font-size: 12px; font-weight: 650; }.dangerButton { border-color: #e5b3bc; background: #fdeef0; color: #8c2f3d; }.secondaryButton:disabled,.dangerButton:disabled,.pairForm button:disabled { opacity: .55; cursor: not-allowed; }
-.pairCode { margin-top: 12px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }.pairCode code { padding: 9px; border-radius: 6px; background: #fdf3e0; color: #8a5a08; font-size: 11px; overflow-wrap: anywhere; }.pairCode button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #c9d3dd; border-radius: 6px; background: #fff; color: #17324f; }.pairCode small { grid-column: 1 / -1; color: #5b6b80; }
-.pairForm { margin-top: 14px; }.pairForm label { display: block; margin-bottom: 6px; color: #5b6b80; font-size: 12px; font-weight: 650; }.pairForm div { display: grid; grid-template-columns: minmax(0, 1fr) auto; }.pairForm input { min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #c9d3dd; border-radius: 7px 0 0 7px; background: #fff; color: #14233a; font-size: 12px; }.pairForm button { border-radius: 0 7px 7px 0; }.pairMessage { margin-top: 10px !important; color: #147a46 !important; }
-.privacyActions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Legacy layer: loses to unlayered site-ui CSS; see src/styles/app.css. */
+@layer legacy {
 .trackingControls { width: min(1280px, calc(100% - 48px)); margin: 12px auto 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }.trackingControls button { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 1px solid #c9d3dd; border-radius: 8px; background: #fff; color: #17324f; font-weight: 650; }.trackingControls button:disabled { cursor: wait; opacity: .62; }.trackingControls span { color: #5b6b80; font-size: 12px; }
-@media (max-width: 900px) { .settingsGrid { grid-template-columns: 1fr; }.profileColumns { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .dashboard { padding: 20px 15px; }.dashboardHeader { display: grid; }.defaultCard,.empty { grid-template-columns: auto 1fr; }.defaultCard > a,.empty > a { grid-column: 1 / -1; text-align: center; }.syncBadge { justify-self: start; }.trackingControls { width: min(100% - 28px, 1280px); } }
+@media (max-width: 620px) { .trackingControls { width: min(100% - 28px, 1280px); } }
+}

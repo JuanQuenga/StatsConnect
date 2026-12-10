@@ -1,9 +1,14 @@
-import { Outlet, createRootRoute, useLocation } from "@tanstack/react-router";
+import { Outlet, createRootRoute, useLocation, useMatches } from "@tanstack/react-router";
+import { SiteUiLinkProvider } from "@statsconnect/site-ui";
 import { gameRouteBase } from "@statsconnect/site-nav";
 import { ArenaRouteHero } from "@/components/portfolio/ArenaRouteHero";
 import Head from "@/components/Head";
 import Link from "@/components/Link";
 import { Layout } from "@/components/portfolio/Layout";
+import { ClashLink } from "@/components/network/ClashLink";
+import { NetworkFrame } from "@/components/network/NetworkFrame";
+import { useDocumentHead } from "@/lib/documentHead";
+import { usesNetworkShell } from "@/lib/networkShell";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -17,14 +22,22 @@ function RootLayout() {
     ? pathname.slice(base.length) || "/"
     : pathname || "/";
 
+  // One switch per route (src/lib/networkShell.ts): migrated routes render in
+  // the Network Shell frame; every other page renders its own legacy <Layout>.
+  const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
+  const shell = usesNetworkShell(routeId);
+
   return (
-    <>
-      <Head>
-        <link rel="canonical" href={canonicalPath} />
-      </Head>
-      <Outlet />
-    </>
+    <SiteUiLinkProvider component={ClashLink}>
+      <Canonical path={canonicalPath} />
+      {shell ? <NetworkFrame><Outlet /></NetworkFrame> : <Outlet />}
+    </SiteUiLinkProvider>
   );
+}
+
+function Canonical({ path }: { path: string }) {
+  useDocumentHead({ canonical: path });
+  return null;
 }
 
 function NotFoundPage() {

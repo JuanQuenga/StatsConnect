@@ -48,8 +48,11 @@ export type PlayerHeaderProps = {
   compact?: boolean;
   /** Link for the whole compact row's name. */
   href?: string;
-  /** Heading level of the name. Default 1 (2 when compact). */
-  headingLevel?: 1 | 2 | 3;
+  /**
+   * Heading level of the name. Default 1 (2 when compact). `"none"` renders
+   * the name as a paragraph, for a profile sub-page whose own title is the h1.
+   */
+  headingLevel?: 1 | 2 | 3 | "none";
   className?: string;
 };
 
@@ -79,7 +82,7 @@ export function PlayerHeader({
   className,
 }: PlayerHeaderProps) {
   const names = entityNames ?? (game ? entityNamesFor(game) : null);
-  const Heading = `h${headingLevel ?? (compact ? 2 : 1)}` as ElementType;
+  const Heading = (headingLevel === "none" ? "p" : `h${headingLevel ?? (compact ? 2 : 1)}`) as ElementType;
   const shownStats = stats.slice(0, compact ? 3 : 6);
   const avatarNode = typeof avatar === "string" ? <Avatar src={avatar} /> : avatar;
   const actions = [trackAction, refreshAction, shareAction].filter(Boolean);

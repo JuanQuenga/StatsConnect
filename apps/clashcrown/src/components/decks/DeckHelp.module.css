@@ -1,3 +1,5 @@
+/* Legacy layer: loses to unlayered site-ui CSS; see src/styles/app.css. */
+@layer legacy {
 .help h2 { scroll-margin-top: 12rem; }
 .help h3 { margin: 0 0 .5rem; font: 700 1rem/1.4 var(--font-ui); }
 .help p { max-width: 52rem; margin: 0; color: var(--copy); font: .9375rem/1.65 var(--font-ui); }
@@ -9,4 +11,5 @@
 @media (max-width: 760px) {
   .steps { grid-template-columns: 1fr; }
   .help h2 { scroll-margin-top: 6rem; }
+}
 }

@@ -126,6 +126,12 @@ test("PlayerHeader labels the group from the skin's entity names, caps stats at 
   assert.match(brawl, /Club: /);
 });
 
+test("PlayerHeader can render the name as a paragraph for a sub-page whose own title is the h1", () => {
+  const html = renderToStaticMarkup(h(PlayerHeader, { name: "juanq", headingLevel: "none" }));
+  assert.match(html, /<p class="sc-player__name">juanq<\/p>/);
+  assert.ok(!/<h[1-6]/.test(html));
+});
+
 test("GameHero art is decorative CSS and the season label falls back to the skin variable", () => {
   const html = renderToStaticMarkup(h(GameHero, { title: "Clash Royale stats", tagline: "Track it", search: h("input", { "aria-label": "Search" }) }));
   assert.match(html, /<div class="sc-hero__art" aria-hidden="true"><\/div>/);

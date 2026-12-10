@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import PlayersPage from "@/pages/players/index";
+import PlayersPage from "@/features/players/PlayerSearchPage";
 
 export const Route = createFileRoute("/players/")({
   validateSearch: (search: Record<string, unknown>): { q?: string } => ({
