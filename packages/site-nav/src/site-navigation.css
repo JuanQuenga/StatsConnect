@@ -1006,7 +1006,7 @@
     font-weight: 600;
   }
   .sc-nav__mobile-link[aria-current="page"],
-  .sc-nav__mobile-game[aria-current="page"] { box-shadow: inset 2px 0 0 var(--sc-nav-accent); padding-left: var(--sc-space-3); }
+  .sc-nav__mobile-game[aria-current="page"] { background: var(--sc-bg-2); color: var(--sc-fg-1); }
   .sc-nav__mobile-game .sc-nav__game-icon { width: 24px; height: 24px; }
   .sc-nav__mobile-game-arrow { margin-left: auto; color: var(--sc-fg-3); font-weight: 400; }
   .sc-nav__mobile-profile {

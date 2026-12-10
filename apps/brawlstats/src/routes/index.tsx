@@ -31,7 +31,6 @@ import {
   mapImageUrl,
   profileIconUrl,
 } from "@/lib/artwork";
-import { eventModeColor } from "@/lib/content-colors";
 import { brawlData } from "@/lib/game-data";
 import { readableMode, relativeEnd, trophies } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -244,7 +243,7 @@ function HomePage() {
   );
 }
 
-/** An event slot: the mode's in-game colour marks the edge, the map preview beside it. */
+/** An event slot: mode icon and name, the map preview beside it. */
 function EventSlot({ item }: { item: EventItem }) {
   const { t } = useI18n();
   const mode = item.event?.mode || "unknown";
@@ -254,8 +253,7 @@ function EventSlot({ item }: { item: EventItem }) {
     <Link
       to={mapId ? "/maps/$mapId" : "/maps"}
       params={mapId ? { mapId: String(mapId) } : undefined}
-      className="flex items-center gap-3 overflow-hidden rounded-card border border-border border-l-2 bg-card p-2.5 transition-colors hover:border-input hover:bg-secondary"
-      style={{ borderLeftColor: eventModeColor(mode) }}
+      className="flex items-center gap-3 overflow-hidden rounded-card border border-border bg-card p-2.5 transition-colors hover:border-input hover:bg-secondary"
     >
       {mapId ? (
         <img src={mapImageUrl(mapId)} alt="" loading="lazy" className="h-16 w-11 shrink-0 rounded-badge bg-secondary object-cover object-top" />

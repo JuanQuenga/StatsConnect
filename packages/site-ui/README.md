@@ -60,8 +60,9 @@ links are plain anchors. This mirrors `linkAdapter` in `@statsconnect/site-nav`.
 - **Disabled** controls (every `Button` variant, inputs, selects, tabs, menu
   items, chips) are a neutral `bg-2` / `line-2` control with `fg-3` text
   (4.7:1). Never an opacity fade, never a faded accent fill.
-- **Accent top line** (`PlayerHeader`, `GameHero`, Hub game tiles): a straight
-  2px rule over the top border, inset by the card's corner radius.
+- **No accent stripes.** Cards keep an even 1px hairline on every side; game
+  identity comes from the season art and the 10% ambient tint. A tile's hover
+  border mixes in the accent on all four sides.
 - **`StatGrid`** plans its column count from the values and labels it is given
   (`lib/stat-grid.ts`) and applies it with container queries: two across on a
   phone-width card, more only when the widest value fits a 132px card (104px

@@ -400,7 +400,7 @@ Game tiles are a uniform grid of identical cards, each tinted by its own `data-g
 ```
 
 - `PlayerHeader` takes an avatar, name, tag, a group link (clan or club, labelled from the skin's `entityNames`), up to six `StatCard`s and tab definitions. Clash and Brawl pass different stats into the same slots.
-- The top edge has a 2px accent line and a 10% ambient tint, the only game colour on the page.
+- A 10% ambient tint is the only game colour on the card; no accent stripe on any edge.
 - The Track button is the shared Profile Tracking contract, in the same position on every game.
 - Tabs map to routes that already exist (`players/$tag`, `players/$tag_.history`, `players/$tag_.upgrades`), so no URL changes.
 

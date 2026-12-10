@@ -158,7 +158,7 @@ function MetaBoardPage() {
       <section aria-labelledby="meta-pulse">
         <SectionHeader id="meta-pulse" title={t("meta.pulseTitle")} />
         {ready ? <MetaPulse highlights={highlights} lookups={lookups} onSelect={select} /> : <MetaPulseSkeleton />}
-        <div className="mt-3 max-w-4xl border-l-2 border-primary pl-4">
+        <div className="mt-3 max-w-4xl">
           {ready ? (
             <p className="text-body-lg text-sc-fg-2">{summary.join(" ")}</p>
           ) : (

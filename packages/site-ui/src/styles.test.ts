@@ -110,17 +110,15 @@ test("disabled controls stay legible: no opacity trick and never an accent fill"
   assert.match(button, /color:\s*var\(--sc-fg-3\)/);
 });
 
-test("accent top lines: a straight 2px rule over the top border, inset by the card's radius, the same on every card", () => {
+test("cards carry no one-sided accent stripes", () => {
   for (const block of ["sc-player", "sc-hero", "sc-tile"]) {
+    assert.deepEqual(rulesFor(new RegExp(`^\\.${block}::before$`)), [], `${block} has no accent stripe pseudo-element`);
     const card = rulesFor(new RegExp(`^\\.${block}$`)).join("");
-    const line = rulesFor(new RegExp(`^\\.${block}::before$`)).join("");
-    assert.match(card, /--_radius:\s*var\(--sc-radius-(card|hero)\)/, `${block} names its radius`);
-    assert.match(card, /border-radius:\s*var\(--_radius\)/);
-    assert.match(card, /clip-path:\s*inset\(0 round var\(--_radius\)\)/, `${block} clips with its outer radius`);
-    assert.ok(!/overflow:\s*clip/.test(card), `${block} must not clip inside its border (overflow: clip)`);
-    assert.match(line, /inset:\s*-1px var\(--_radius\) auto/, `${block}::before runs between the corner arcs`);
-    assert.match(line, /height:\s*2px/);
-    assert.ok(!/border-radius/.test(line), `${block}::before has square ends`);
+    assert.match(card, /border:\s*1px solid var\(--sc-line-1\)/, `${block} keeps an even hairline border`);
+  }
+  for (const entry of css) {
+    assert.ok(!/inset\s+[1-9]px\s+0\s+0\s+var\(--(game-accent|sc-rank|sc-info|sc-positive|sc-negative|sc-warning)/.test(entry.text), `${entry.file}: coloured inset edge stripe`);
+    assert.ok(!/border-(left|right|top|inline-start|block-start):\s*[2-9]px solid/.test(entry.text), `${entry.file}: thick one-sided border`);
   }
 });
 

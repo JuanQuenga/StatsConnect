@@ -866,7 +866,6 @@
   gap: var(--sc-space-3);
   padding: var(--sc-space-3) var(--sc-space-4);
   border: 1px solid color-mix(in oklab, var(--_tone) 40%, var(--sc-line-1));
-  border-left: 3px solid var(--_tone);
   border-radius: var(--sc-radius-card);
   background: color-mix(in oklab, var(--_tone) 6%, var(--sc-bg-1));
   color: var(--sc-fg-2);
@@ -1885,7 +1884,7 @@
   padding-inline: var(--sc-space-2);
 }
 
-/* Podium rows: a quiet tint plus a 2px rank-coloured edge. */
+/* Podium rows: a quiet tint; the rank number carries the podium colour. */
 .sc-tr--rank-1 > .sc-td {
   background: color-mix(in oklab, var(--sc-rank-1) 7%, var(--sc-bg-1));
 }
@@ -1896,18 +1895,6 @@
 
 .sc-tr--rank-3 > .sc-td {
   background: color-mix(in oklab, var(--sc-rank-3) 6%, var(--sc-bg-1));
-}
-
-.sc-tr--rank-1 > .sc-td:first-child {
-  box-shadow: inset 2px 0 0 var(--sc-rank-1);
-}
-
-.sc-tr--rank-2 > .sc-td:first-child {
-  box-shadow: inset 2px 0 0 var(--sc-rank-2);
-}
-
-.sc-tr--rank-3 > .sc-td:first-child {
-  box-shadow: inset 2px 0 0 var(--sc-rank-3);
 }
 
 .sc-table__empty {
@@ -2396,22 +2383,6 @@
   --_pad-end: var(--sc-space-5);
 }
 
-/* Accent top line (identical on .sc-player, .sc-hero and .sc-tile): a straight,
-   full-strength 2px rule laid over the top border and inset by the card's own
-   corner radius, so it runs exactly between the two corner arcs. It never
-   bends round a corner (a curved band thins to a sliver there) and its ends
-   are square at every DPR. Each card sets --_radius for its border-radius,
-   clip-path and this inset. */
-.sc-player::before {
-  content: "";
-  position: absolute;
-  inset: -1px var(--_radius) auto;
-  z-index: 2;
-  height: 2px;
-  background: var(--game-accent);
-  pointer-events: none;
-}
-
 .sc-player__identity {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2644,15 +2615,6 @@
   overflow-x: clip;
 }
 
-.sc-hero::before {
-  content: "";
-  position: absolute;
-  inset: -1px var(--_radius) auto;
-  z-index: 2;
-  height: 2px;
-  background: var(--game-accent);
-  pointer-events: none;
-}
 
 .sc-hero__art {
   position: absolute;
@@ -3168,18 +3130,9 @@
   transition-duration: var(--sc-duration);
 }
 
-.sc-tile::before {
-  content: "";
-  position: absolute;
-  inset: -1px var(--_radius) auto;
-  z-index: 1;
-  height: 2px;
-  background: var(--game-accent);
-  pointer-events: none;
-}
 
 .sc-tile:hover {
-  border-color: var(--sc-line-2);
+  border-color: color-mix(in oklab, var(--game-accent) 45%, var(--sc-line-2));
 }
 
 .sc-tile__art {
@@ -3317,10 +3270,6 @@
   border-color: var(--sc-line-2);
   background: transparent;
   color: var(--sc-fg-3);
-}
-
-.sc-tile--placeholder::before {
-  display: none;
 }
 
 @media (max-width: 639px) {
