@@ -25,7 +25,7 @@ export const season = {
       // .royale-hero .arena-hero-frame-art: background-position center 35%
       heroFocus: "50% 35%",
       // scene-wide: the 2172×724 crop used by the mobile nav bar and the profile hero
-      art: ["hero", "scene", "bust", "scene-wide"],
+      art: ["hero", "scene", "scene-wide"],
     },
     "brawl-stars": {
       label: "Toyland",
@@ -37,7 +37,7 @@ export const season = {
       // .brawl-hero::before: background center top
       heroFocus: "50% 0%",
       // hero-subject: the transparent Rey & Ruby cutout layered over the hero
-      art: ["hero", "scene", "bust", "hero-subject"],
+      art: ["hero", "scene", "hero-subject"],
     },
   },
 } as const satisfies Season;

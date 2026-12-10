@@ -751,7 +751,7 @@
   .sc-nav__site { display: none; }
 
   /* The portal bar: the Season's wide scene behind a neutral scrim, the
-     Season's character bust in the portal, the site label in its wordmark. */
+     StatsConnect mark in the portal tile, the site label in its wordmark. */
   .sc-nav__mobile-bar {
     position: relative;
     isolation: isolate;
@@ -827,14 +827,6 @@
     height: 26px;
     display: block;
     color: var(--sc-fg-1);
-  }
-
-  .sc-nav__mobile-portal-character {
-    position: absolute;
-    inset: 3px 3px 0;
-    display: block;
-    background: var(--game-art-bust) center bottom / contain no-repeat;
-    animation: sc-nav-character-rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   .sc-nav__mobile-identity-copy { min-width: 0; display: grid; gap: 2px; }
@@ -1046,11 +1038,6 @@
 @keyframes sc-nav-sheet-in {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes sc-nav-character-rise {
-  from { opacity: 0.5; transform: translateY(7px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes sc-nav-label-rise {

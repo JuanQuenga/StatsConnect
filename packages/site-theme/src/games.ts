@@ -59,7 +59,7 @@ export const games = [
     switcherDetail: "Open Brawl Stars statistics",
     title: "StatsConnect · Brawl Stars statistics",
     themeColor: "#0a101a",
-    requiredArt: ["hero", "scene", "bust"],
+    requiredArt: ["hero", "scene"],
   },
   {
     id: "clash-royale",
@@ -78,7 +78,7 @@ export const games = [
     switcherDetail: "Open Clash Royale statistics",
     title: "StatsConnect · Clash Royale statistics",
     themeColor: "#15102a",
-    requiredArt: ["hero", "scene", "bust"],
+    requiredArt: ["hero", "scene"],
   },
 ] as const satisfies readonly GameEntryShape[];
 

@@ -36,8 +36,8 @@ Each app sets `data-game` on `<html>`, statically in `index.html` and again in `
 ## Seasonal refresh
 
 1. Copy `src/seasons/2026-12/` to `src/seasons/<YYYY-MM>/`.
-2. Replace the images. Keep the slot file names (`hero.webp`, `scene.webp`, `bust.webp`; Hub `hero-wide.webp`, `hero-mobile.webp`). File names carry no year; Vite's content hash busts caches.
-   - `hero`: 2400×1000, subject in the right 55%. `scene`: 1200×1090. `bust`: 512×512, transparent.
+2. Replace the images. Keep the slot file names (`hero.webp`, `scene.webp`; Hub `hero-wide.webp`, `hero-mobile.webp`). File names carry no year; Vite's content hash busts caches.
+   - `hero`: 2400×1000, subject in the right 55%. `scene`: 1200×1090.
    - Hub `hero-wide`: 2400×1000. `hero-mobile`: 1080×1350.
    - `hero-subject` (optional): a transparent character cutout layered over the hero.
    - `scene-wide` (optional, about 3:1): a wide crop for the mobile nav bar and the Clash profile hero. Without it, `scene` is used.
@@ -53,5 +53,5 @@ In TSX, use `seasonArt[gameId][slot]` from `virtual:statsconnect-season-art` for
 
 1. Add an entry to `games` in `src/games.ts`. Every field is required, and tests check that IDs are unique.
 2. Add `src/skins/<id>.ts` and register it in `src/skins/index.ts`. Typecheck fails until every registered game has a skin.
-3. Add the game to the live `season.ts` with its `hero.webp`, `scene.webp` and `bust.webp`. Put its icon (and wordmark font, if self-hosted) under `src/brand/`.
+3. Add the game to the live `season.ts` with its `hero.webp` and `scene.webp`. Put its icon (and wordmark font, if self-hosted) under `src/brand/`.
 4. Create `apps/<game>` and add host rules to `vercel.json`, which cannot import the registry.

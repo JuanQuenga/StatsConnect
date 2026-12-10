@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Componen
 import { gameByShellId, games, hubGame, type GameShellId, type GameSiteShellId } from "@statsconnect/site-theme/games";
 import { ApplicationLink } from "./ApplicationLink";
 import { gameSwitcherHref } from "./navigation-targets";
-import { gameIcon, hasCharacterBust } from "./nav-art";
+import { gameIcon } from "./nav-art";
 import { StatsConnectMark, StatsConnectWordmark } from "./StatsConnectBrand";
 import { defaultOmnisearchLabels, Omnisearch, OmnisearchTrigger, SearchGlyph, useOmnisearchShortcut, type OmnisearchLabels } from "./Omnisearch";
 import type { OmnisearchItem, OmnisearchProvider } from "./omnisearch-model";
@@ -414,7 +414,6 @@ export function SiteNavigation({
   const current = gameByShellId(currentSite);
   const isHub = currentSite === hubGame.shellId;
   const currentGameLabel = isHub ? hubGame.switcherDetail : current.label;
-  const showBust = hasCharacterBust(currentSite);
   const searchEnabled = omnisearch !== false;
   const searchConfig = omnisearch === false ? {} : omnisearch;
   const tracked = useMemo(() => searchConfig.tracked ?? profileItems(profiles), [searchConfig.tracked, profiles]);
@@ -524,11 +523,7 @@ export function SiteNavigation({
       <div className="sc-nav__mobile-bar">
         <button type="button" className="sc-nav__mobile-identity" aria-label={`Switch game. Current site: ${current.label}. ${currentGameLabel}`} aria-expanded={open && openedSection === "games"} aria-controls={mobileMenuId} onClick={() => openSheet("games")}>
           <span className="sc-nav__mobile-portal" aria-hidden="true">
-            {showBust ? (
-              <span className="sc-nav__mobile-portal-character" key={currentSite} />
-            ) : (
-              <StatsConnectMark className="sc-nav__mobile-portal-mark" />
-            )}
+            <StatsConnectMark className="sc-nav__mobile-portal-mark" />
           </span>
           <span className="sc-nav__mobile-identity-copy">
             <StatsConnectWordmark className="sc-nav__mobile-wordmark" />
