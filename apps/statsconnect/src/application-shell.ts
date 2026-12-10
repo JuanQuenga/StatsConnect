@@ -175,6 +175,40 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     return loading;
   }
 
+  /**
+   * Resolves once a freshly mounted app has drawn its page (a <main> with
+   * content), or after a short cap so a slow route never blocks the switch.
+   */
+  function whenRendered(container: HTMLElement): Promise<void> {
+    const drawn = () => Boolean(container.querySelector("main")?.childElementCount);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        observer.disconnect();
+        window.clearTimeout(timeout);
+        // Two frames so React commits and the browser lays the page out.
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      };
+      const observer = new MutationObserver(() => { if (drawn()) finish(); });
+      const timeout = window.setTimeout(finish, 1500);
+      observer.observe(container, { childList: true, subtree: true });
+      if (drawn()) finish();
+    });
+  }
+
+  /** Swap in one painted step, cross-faded where the browser supports View Transitions. */
+  function commitSwap(swap: () => void): Promise<void> {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const start = (document as Document & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } }).startViewTransition;
+    if (!start || reduceMotion) {
+      swap();
+      return Promise.resolve();
+    }
+    return start.call(document, swap).finished.catch(() => undefined);
+  }
+
   async function switchApplication(id: ApplicationId, destinationHref?: string): Promise<void> {
     const request = ++transition;
     if (current?.id === id) {
@@ -202,12 +236,40 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       }
 
       if (request !== transition) return;
-      previous?.application.unmount();
+      // The new router reads the URL when it is created, so move history first.
       if (destinationHref) window.history.pushState(null, "", destinationHref);
-      rootElement.replaceChildren();
-      activateStyles(id);
-      applyMetadata(id, assets);
-      current = { id, application: mount(rootElement) };
+
+      // Build the next app off-screen while the current one stays visible. Each
+      // app sets <html data-game> as it mounts; keep the current skin until the swap.
+      const container = document.createElement("div");
+      container.dataset.statsConnectApp = id;
+      container.style.display = previous ? "none" : "contents";
+      rootElement.append(container);
+      const visibleGame = document.documentElement.dataset.game;
+      const application = mount(container);
+      const nextGame = document.documentElement.dataset.game;
+      if (previous && visibleGame) document.documentElement.dataset.game = visibleGame;
+      if (previous) await whenRendered(container);
+
+      if (request !== transition) {
+        application.unmount();
+        container.remove();
+        return;
+      }
+
+      await commitSwap(() => {
+        if (nextGame) document.documentElement.dataset.game = nextGame;
+        activateStyles(id);
+        applyMetadata(id, assets);
+        container.style.display = "contents";
+        for (const child of Array.from(rootElement.children)) {
+          if (child !== container) (child as HTMLElement).style.display = "none";
+        }
+        window.scrollTo({ top: 0 });
+      });
+      previous?.application.unmount();
+      for (const child of Array.from(rootElement.children)) if (child !== container) child.remove();
+      current = { id, application };
       rootElement.removeAttribute("aria-busy");
     } catch (error) {
       if (request !== transition) return;
@@ -233,7 +295,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       return;
     }
 
-    void switchApplication(id, destination.href).then(() => window.scrollTo({ top: 0 }));
+    void switchApplication(id, destination.href);
   };
 
   window.addEventListener("popstate", () => {

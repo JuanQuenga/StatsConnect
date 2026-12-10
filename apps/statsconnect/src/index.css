@@ -6,7 +6,8 @@
   html { overflow-x: clip; scroll-padding-top: var(--sc-sticky-top); }
   body { min-height: 100vh; background: var(--sc-bg-0); color: var(--sc-fg-1); font: var(--sc-text-body) / var(--sc-text-body-line) var(--sc-font-sans); -webkit-font-smoothing: antialiased; }
   #root { min-height: 100vh; display: flex; flex-direction: column; }
-  #root > .sc-frame { flex: 1; }
+  /* The application shell mounts each app in a display: contents wrapper. */
+  #root > .sc-frame, #root > [data-stats-connect-app] > .sc-frame { flex: 1; }
 }
 
 /* Vertical rhythm and simple grids around site-ui components */
