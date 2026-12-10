@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useAction } from "convex/react";
+import { useConvex } from "convex/react";
 import { makeFunctionReference } from "convex/server";
 import { AdSenseUnit } from "@statsconnect/monetization";
+import { seasonArtSources } from "virtual:statsconnect-season-art";
 import { Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -52,10 +53,11 @@ const officialNewsAction = makeFunctionReference<"action", Record<string, never>
 
 /** Supercell's Brawl Stars blog. A news outage (or a backend without this action) simply hides the panel. */
 function useOfficialNews() {
-  const getOfficialNews = useAction(officialNewsAction);
+  const convex = useConvex();
   return useQuery({
     queryKey: ["brawl-official-news"],
-    queryFn: () => getOfficialNews({}),
+    queryFn: () => convex.action(officialNewsAction, {}),
+    enabled: Boolean(convex),
     retry: false,
     staleTime: 10 * 60 * 1000,
   });
@@ -122,6 +124,10 @@ function HomePage() {
       hero={{
         title: "Brawl Stars",
         tagline: t("home.description"),
+        heroArt: {
+          base: seasonArtSources["brawl-stars"].hero,
+          subject: seasonArtSources["brawl-stars"]["hero-subject"],
+        },
         search: <HeroSearch />,
         searchContexts: [
           { label: t("common.players"), href: "/players" },

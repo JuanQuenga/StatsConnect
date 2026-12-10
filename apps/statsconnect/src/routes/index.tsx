@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useStatsConnectAuth, type ConnectedProfile } from "@statsconnect/auth";
 import { gameById } from "@statsconnect/site-theme/games";
 import { Button, Card, CardBody, CardHeader, HubHome, Notice, PlayerHeader, Skeleton, type HubGameTile } from "@statsconnect/site-ui";
-import { gameIcons, seasonArt } from "virtual:statsconnect-season-art";
+import { gameIcons, seasonArt, seasonArtSources } from "virtual:statsconnect-season-art";
 import { HubSearch } from "@/components/HubSearch";
 import { games, type StatsConnectPlusOffer } from "@/lib/contracts";
 import { gameHref, gameSectionHref } from "@/lib/hub-links";
@@ -25,6 +25,7 @@ const gameTiles: readonly HubGameTile[] = games.map((game) => ({
   label: game.name,
   href: gameHref(game.id),
   icon: gameIcons[game.id],
+  sceneArt: seasonArt[game.id].scene,
   description: game.description,
   links: [
     { label: "Connect your player", href: `/connect/${game.id}` },
@@ -56,7 +57,14 @@ function HomePage() {
         ? "Open a saved player or connect another game below."
         : `${games.map((game) => game.name).join(". ")}. Your players, battles, and progress, together.`}
       search={<HubSearch />}
-      heroArt={{ wide: seasonArt.hub["hero-wide"], mobile: seasonArt.hub["hero-mobile"] }}
+      heroArt={{
+        wide: seasonArtSources.hub["hero-wide"]?.src ?? seasonArt.hub["hero-wide"],
+        wideSrcSet: seasonArtSources.hub["hero-wide"]?.srcSet,
+        wideAvifSrcSet: seasonArtSources.hub["hero-wide"]?.avifSrcSet,
+        mobile: seasonArtSources.hub["hero-mobile"]?.src ?? seasonArt.hub["hero-mobile"],
+        mobileSrcSet: seasonArtSources.hub["hero-mobile"]?.srcSet,
+        mobileAvifSrcSet: seasonArtSources.hub["hero-mobile"]?.avifSrcSet,
+      }}
       trackedLabel="Tracked"
       tracked={auth.profiles.map((profile) => ({
         label: profile.name,

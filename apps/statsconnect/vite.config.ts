@@ -33,7 +33,7 @@ function requiredMobileDevValue(name: string): string {
 export default defineConfig({
   base: unifiedBuild ? viteBasePath(delivery.id) : "/",
   plugins: [
-    statsConnectTheme(),
+    statsConnectTheme({ app: "hub" }),
     TanStackRouterVite({
       target: "react",
       autoCodeSplitting: true,

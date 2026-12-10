@@ -330,7 +330,7 @@ function LanguageSelector({ language }: { language?: SiteNavigationLanguage }) {
 function GameIcon({ site, className = "sc-nav__game-icon" }: { site: SiteId; className?: string }) {
   return (
     <span className={className} aria-hidden="true">
-      <img src={gameIcon(site)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+      <img src={gameIcon(site)} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />
       <span className="sc-nav__game-icon-fallback">{gameByShellId(site).shortLabel}</span>
     </span>
   );
@@ -344,7 +344,7 @@ function NetworkBrand({ currentSite, hubOrigin }: { currentSite: SiteId; hubOrig
       aria-label={`${hubGame.label} hub`}
       aria-current={currentSite === hubGame.shellId ? "page" : undefined}
     >
-      <img className="sc-nav__network-mark" src={networkMarkUrl} alt="" aria-hidden="true" />
+      <img className="sc-nav__network-mark" src={networkMarkUrl} alt="" aria-hidden="true" decoding="async" />
       <strong>{hubGame.label}</strong>
     </ApplicationLink>
   );

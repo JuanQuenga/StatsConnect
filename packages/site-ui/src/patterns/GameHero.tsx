@@ -13,6 +13,12 @@ export type SearchContext = {
 
 export type HeroRecent = { label: ReactNode; href: string; icon?: EntityIcon };
 
+export type GameHeroArtSource = Readonly<{
+  src: string;
+  srcSet?: string;
+  avifSrcSet?: string;
+}>;
+
 export type GameHeroProps = {
   /** The page's h1 text, e.g. "Clash Royale stats". Display-xl, uppercase. */
   title: ReactNode;
@@ -21,6 +27,14 @@ export type GameHeroProps = {
   seasonLabel?: ReactNode;
   /** Wordmark (the only place a game font is used in page content). Optional image or text. */
   wordmark?: ReactNode;
+  /**
+   * Optional responsive hero art rendered via `<picture>` with `fetchPriority="high"`
+   * so the LCP image is discoverable. Omit to fall back to the CSS `--game-art-hero` tokens.
+   */
+  heroArt?: Readonly<{
+    base?: GameHeroArtSource;
+    subject?: GameHeroArtSource;
+  }>;
   /** Search box slot (Omnisearch from `@statsconnect/site-nav`). */
   search?: ReactNode;
   /** Search scope chips under the box: Players, Clans… */
@@ -47,6 +61,7 @@ export function GameHero({
   tagline,
   seasonLabel,
   wordmark,
+  heroArt,
   search,
   searchContexts,
   recent,
@@ -57,10 +72,46 @@ export function GameHero({
   className,
 }: GameHeroProps) {
   const Heading = `h${headingLevel}` as ElementType;
+  const hasExplicitArt = Boolean(heroArt?.base || heroArt?.subject);
   return (
     <div className={cx("sc-game-hero", className)}>
       <div className="sc-hero">
-        <div className="sc-hero__art" aria-hidden="true" />
+        {hasExplicitArt ? (
+          <div className="sc-hero__art sc-hero__art--img" aria-hidden="true">
+            {heroArt?.base ? (
+              <picture className="sc-hero__layer">
+                {heroArt.base.avifSrcSet ? (
+                  <source type="image/avif" srcSet={heroArt.base.avifSrcSet} sizes="(min-width: 1280px) 900px, 70vw" />
+                ) : null}
+                <img
+                  src={heroArt.base.src}
+                  srcSet={heroArt.base.srcSet}
+                  sizes="(min-width: 1280px) 900px, 70vw"
+                  alt=""
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </picture>
+            ) : null}
+            {heroArt?.subject ? (
+              <picture className="sc-hero__layer">
+                {heroArt.subject.avifSrcSet ? (
+                  <source type="image/avif" srcSet={heroArt.subject.avifSrcSet} sizes="(min-width: 1280px) 640px, 70vw" />
+                ) : null}
+                <img
+                  src={heroArt.subject.src}
+                  srcSet={heroArt.subject.srcSet}
+                  sizes="(min-width: 1280px) 640px, 70vw"
+                  alt=""
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </picture>
+            ) : null}
+          </div>
+        ) : (
+          <div className="sc-hero__art" aria-hidden="true" />
+        )}
         <div className="sc-hero__scrim" aria-hidden="true" />
         <div className="sc-hero__content">
           <p className="sc-hero__eyebrow">

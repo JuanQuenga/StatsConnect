@@ -37,7 +37,7 @@ export { TabNav, Tabs, TabsList, TabsPanel, TabsTab, type TabNavItem } from "./p
 
 // Patterns
 export { FilterBar, type FilterBarProps } from "./patterns/FilterBar.tsx";
-export { GameHero, type GameHeroProps, type HeroRecent, type SearchContext } from "./patterns/GameHero.tsx";
+export { GameHero, type GameHeroArtSource, type GameHeroProps, type HeroRecent, type SearchContext } from "./patterns/GameHero.tsx";
 export { HeroNews, type HeroNewsProps, type NewsArticle } from "./patterns/HeroNews.tsx";
 export { LeaderboardTable, type LeaderboardColumn, type LeaderboardMetric, type LeaderboardTableProps } from "./patterns/LeaderboardTable.tsx";
 export { entityNamesFor, PlayerHeader, type EntityNames, type PlayerHeaderGroup, type PlayerHeaderProps } from "./patterns/PlayerHeader.tsx";
