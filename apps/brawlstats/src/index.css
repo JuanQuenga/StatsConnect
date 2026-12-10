@@ -1,441 +1,72 @@
+/* Brawl Stars on the Network Shell: Tailwind lays out around site-ui; tokens only (--sc-*, --game-*). */
 @import "tailwindcss";
-@import "tw-animate-css";
-
-@font-face {
-  font-family: "TotalBlack VF";
-  src: url("/fonts/TotalBlackVF.otf") format("opentype");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-@custom-variant dark (&:is(.dark *));
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --font-sans: ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Lilita One", "TotalBlack VF", ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
-}
-
-:root {
-  /* Brawl Stars menu blues: saturated cobalt panels on a night-sky ground,
-     outlined in near-black ink the way the in-game UI is. */
-  --radius: 0.75rem;
-  --background: #0b1838;
-  --foreground: #ffffff;
-  --card: #15306b;
-  --card-foreground: #ffffff;
-  --popover: #15306b;
-  --popover-foreground: #ffffff;
-  --primary: #ffd21f;
-  --primary-foreground: #1c1400;
-  --secondary: #1d3f86;
-  --secondary-foreground: #ffffff;
-  --muted: #112654;
-  --muted-foreground: #b4c6ee;
-  --accent: #3ad6ff;
-  --accent-foreground: #03263a;
-  --destructive: #ff4f6d;
-  --border: #29498f;
-  --input: #2f57a8;
-  --ring: #ffd21f;
-  --ink: #050c22;
-  --panel-top: #1a3a80;
-  --chart-1: #ffd21f;
-  --chart-2: #3ad6ff;
-  --chart-3: #b26bff;
-  --chart-4: #ff7a3d;
-  --chart-5: #7dff6b;
-}
+@import "@statsconnect/site-theme/shell.css";
+@import "@statsconnect/site-ui/styles.css";
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
   html {
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: var(--font-sans);
-    background: var(--background);
     min-height: 100vh;
     overflow-x: clip;
+    background: var(--sc-bg-0);
+    color: var(--sc-fg-1);
+    font-family: var(--sc-font-sans);
+    font-size: var(--sc-text-body);
+    line-height: var(--sc-text-body-line);
+    -webkit-font-smoothing: antialiased;
   }
 
-  h1,
-  h2,
-  h3,
-  .font-display,
-  .game-label,
-  .game-rank,
-  .game-stat {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-synthesis: none;
-    letter-spacing: 0.005em;
+  /* Anchored sections land below the sticky Site Navigation. */
+  [id] {
+    scroll-margin-top: calc(var(--sc-nav-sticky-height, 88px) + var(--sc-space-4));
   }
 
-  /* Page and section titles carry the game's outlined lettering — but not
-     inside Clerk's sign-in modal, which keeps its own typography. */
-  :is(h1, h2):not([class*="cl-"] *, [class^="cl-"]) {
-    -webkit-text-stroke: 0.14em var(--ink);
-    paint-order: stroke fill;
-    text-shadow: 0 0.09em 0 var(--ink);
-  }
-
-  .game-rank,
-  .game-stat {
-    font-variant-numeric: tabular-nums;
-  }
-
-  ::selection {
-    background: color-mix(in oklab, var(--primary) 35%, transparent);
-    color: var(--foreground);
-  }
+  ::selection { background: color-mix(in oklab, var(--game-accent) 35%, transparent); color: var(--sc-fg-1); }
 }
 
 @layer components {
-  .brawl-site-frame {
-    background:
-      linear-gradient(180deg, rgba(11, 24, 56, 0.2) 0, rgba(11, 24, 56, 0.55) 16rem, rgba(11, 24, 56, 0.92) 34rem, var(--background) 48rem),
-      var(--brawl-arena-image) top center / 1920px auto no-repeat,
-      var(--background);
+  /* Brawler detail: the 3D stage sits in the page's content column. */
+  .brawl-stage {
+    background: radial-gradient(ellipse 60% 60% at 50% 55%, color-mix(in oklab, var(--game-accent) 12%, var(--sc-bg-1)), var(--sc-bg-1) 70%);
   }
 
-  /* Hero: the night arena behind the brawler lineup, graded to cobalt so it
-     hands off to the page instead of to a grey slab. */
-  .brawl-hero {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-bottom: 3px solid var(--ink);
-    background: var(--background);
+  /* Meta brawler sheet: slides from the bottom on phones, from the right above 640px. */
+  .brawl-sheet,
+  .brawl-sheet-backdrop {
+    transition: transform var(--sc-duration) var(--sc-ease), opacity var(--sc-duration) ease;
   }
 
-  .brawl-hero::before {
-    position: absolute;
-    z-index: -2;
-    inset: 0;
-    content: "";
-    background: var(--brawl-arena-image) center top / cover no-repeat;
-  }
-
-  .brawl-hero::after {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    content: "";
-    background:
-      linear-gradient(90deg, rgba(8, 20, 50, 0.94) 0%, rgba(8, 20, 50, 0.8) 32%, rgba(8, 20, 50, 0.3) 62%, rgba(8, 20, 50, 0.08) 100%),
-      linear-gradient(180deg, transparent 55%, rgba(11, 24, 56, 0.85) 100%);
-  }
-
-  .brawl-hero-art {
-    filter: drop-shadow(0 24px 28px rgba(2, 6, 20, 0.5));
-  }
-
-  .brawl-hero-title {
-    color: var(--primary);
-    font-size: clamp(3.4rem, 8vw, 6.5rem);
-    line-height: 0.92;
-    -webkit-text-stroke: 0.12em var(--ink);
-    text-shadow: 0 0.07em 0 var(--ink);
-    transform: rotate(-2deg);
-    transform-origin: left bottom;
-  }
-
-  .brawl-eyebrow {
-    color: var(--muted-foreground);
-    font-size: 0.8125rem;
-    font-weight: 650;
-    line-height: 1.5;
-  }
-
-  /* Panels: cobalt, ink-outlined, with the hard drop the game's menus use. */
-  .brawl-panel,
-  .data-surface {
-    border: 2px solid var(--ink);
-    border-radius: var(--radius-xl);
-    background: linear-gradient(180deg, var(--panel-top), var(--card) 3.5rem);
-    box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.08);
-  }
-
-  .brawl-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: 2.25rem;
-    padding: 0 0.875rem;
-    border: 2px solid var(--ink);
-    border-radius: 0.625rem;
-    color: #fff;
-    background: var(--secondary);
-    box-shadow: 0 3px 0 var(--ink);
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    letter-spacing: 0.01em;
-    transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
-  }
-
-  .brawl-chip:hover {
-    background: #2650a6;
-  }
-
-  .brawl-chip:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 var(--ink);
-  }
-
-  /* Roster tiles read like the in-game brawler cards: rarity-coloured backing,
-     portrait on top, name on an ink strip. */
-  .brawler-roster-card {
-    --rarity: #b9eaff;
-    position: relative;
-    display: block;
-    overflow: hidden;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius-xl);
-    background: var(--rarity);
-    box-shadow: 0 4px 0 var(--ink);
-    transition: transform 140ms ease, box-shadow 140ms ease;
-  }
-
-  .brawler-roster-card::before {
-    position: absolute;
-    inset: 0;
-    content: "";
-    background:
-      radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.45), transparent 60%),
-      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 10px, transparent 10px 20px);
-    pointer-events: none;
-  }
-
-  .brawler-roster-card:is(:hover, :focus-visible) {
-    transform: translateY(-3px);
-    box-shadow: 0 7px 0 var(--ink);
-  }
-
-  .brawler-roster-card img {
-    position: relative;
-  }
-
-  .brawler-roster-card figcaption {
-    position: relative;
-    border-top: 2px solid var(--ink);
-    background: var(--ink);
-  }
-
-  /* Small outlined labels: mode banners and roster names. */
-  .event-slot-mode,
-  .brawler-roster-card figcaption > span:first-child {
-    -webkit-text-stroke: 0.16em var(--ink);
-    paint-order: stroke fill;
-    text-shadow: 0 2px 0 var(--ink);
-  }
-
-  a:focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 3px;
-  }
-
-  .page-shell {
-    @apply mx-auto w-full max-w-7xl space-y-10 px-4 py-8 md:px-6 md:py-12;
-  }
-
-  .page-intro .text-muted-foreground,
-  .brawl-hero-copy .text-muted-foreground {
-    color: #dbe5ff;
-    text-shadow: 0 2px 10px rgba(5, 12, 34, 0.9);
-  }
-
-  .page-intro h1 {
-    color: #fff;
-  }
-
-  .section-title {
-    @apply font-display text-[1.75rem] leading-tight md:text-[2.125rem];
-  }
-
-  .player-profile-shell {
-    --player-accent: var(--primary);
-    position: relative;
-    isolation: isolate;
-    min-height: 100%;
-    background:
-      radial-gradient(circle at 12% 22%, color-mix(in srgb, var(--player-accent) 8%, transparent), transparent 28rem),
-      linear-gradient(180deg, transparent, rgba(10, 16, 26, 0.82) 36rem, var(--background) 62rem);
-  }
-
-  .player-identity {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-bottom: 3px solid var(--ink);
-    background:
-      linear-gradient(90deg, rgba(8, 20, 50, 0.95) 0%, rgba(10, 24, 58, 0.84) 52%, rgba(10, 24, 58, 0.5) 100%),
-      var(--brawl-arena-image) center 38% / cover no-repeat;
-  }
-
-  .player-identity::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    content: "";
-    background:
-      radial-gradient(circle at 82% 62%, color-mix(in srgb, var(--player-accent) 24%, transparent), transparent 25rem),
-      linear-gradient(115deg, transparent 56%, color-mix(in srgb, var(--player-accent) 8%, transparent));
-  }
-
-  .player-identity::after {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    content: "";
-    opacity: 0.14;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-    background-size: 42px 42px;
-    mask-image: linear-gradient(90deg, transparent, black 68%);
-  }
-
-  /* Meta board: chunky game-UI panels with a hard bottom shadow. */
-  .meta-panel {
-    @apply rounded-xl border border-border bg-card;
-    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28);
-  }
-
-  .meta-press {
-    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
-  }
-
-  .meta-press:hover {
-    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
-  }
-
-  .meta-press:active {
-    transform: translateY(2px);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
-  }
-
-  .meta-controls {
-    top: var(--sc-nav-sticky-height, 0px);
-  }
-
-  .meta-scroll {
-    scrollbar-width: none;
-  }
-
-  .meta-scroll::-webkit-scrollbar {
-    display: none;
-  }
-
-  .meta-tier-letter,
-  .meta-tier-chip {
-    color: #10151f;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
-  }
-
-  .meta-tier-chip {
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22);
-  }
-
-  .meta-portrait-button {
-    transition: transform 140ms ease;
-  }
-
-  .meta-point {
-    transition: scale 140ms ease;
-  }
-
-  .meta-portrait-button:hover {
-    transform: translateY(-2px);
-  }
-
-  .meta-point:hover {
-    position: relative;
-    z-index: 10;
-    scale: 1.3;
-  }
-
-  .meta-sheet,
-  .meta-sheet-backdrop {
-    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease;
-  }
-
-  .meta-sheet:is([data-starting-style], [data-ending-style]) {
+  .brawl-sheet:is([data-starting-style], [data-ending-style]) {
     transform: translateY(100%);
   }
 
-  .meta-sheet-backdrop:is([data-starting-style], [data-ending-style]) {
+  .brawl-sheet-backdrop:is([data-starting-style], [data-ending-style]) {
     opacity: 0;
   }
 
   @media (min-width: 40rem) {
-    .meta-sheet:is([data-starting-style], [data-ending-style]) {
+    .brawl-sheet:is([data-starting-style], [data-ending-style]) {
       transform: translateX(100%);
     }
   }
 
-  .activity-calendar {
-    --activity-cell: clamp(1.5rem, 2.2vw, 2.25rem);
+  /* Player activity calendar: 13–14 week columns sized to the card. */
+  .brawl-calendar {
+    --cell: clamp(0.75rem, 1.6vw, 1.25rem);
   }
 
-  /* Phones: size 14 week columns to the space left after page/card padding,
-     the day labels and the gaps, so the newest weeks stay on screen. */
   @media (max-width: 39.999rem) {
-    .activity-calendar {
-      --activity-cell: max(0.625rem, calc((100vw - 10.5rem) / 14));
+    .brawl-calendar {
+      --cell: max(0.5rem, calc((100vw - 8rem) / 14));
     }
   }
 
-  .activity-calendar-months {
-    padding-inline-start: 2.75rem;
-  }
-
-  .activity-calendar-month,
-  .activity-calendar-cell {
-    width: var(--activity-cell);
-  }
-
-  .activity-calendar-cell {
-    height: var(--activity-cell);
-  }
-
-  .activity-calendar-days {
-    grid-template-rows: repeat(7, var(--activity-cell));
-  }
-
-  .activity-calendar-grid {
-    grid-auto-columns: var(--activity-cell);
+  .brawl-calendar-grid {
+    grid-template-rows: repeat(7, var(--cell));
+    grid-auto-columns: var(--cell);
   }
 }
 
@@ -443,6 +74,8 @@
   display: none;
 }
 
+/* Unlayered on purpose. Reduced motion must beat every component animation,
+   and iOS Safari zooms the page when a focused field is under 16px. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -455,350 +88,8 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
-  .brawler-roster-card:is(:hover, :focus-visible),
-  .brawl-chip:active,
-  .meta-press:active,
-  .meta-portrait-button:hover {
-    transform: none;
-  }
-
-  .meta-point:hover {
-    scale: 1;
-  }
 }
 
-@media (max-width: 63.999rem) {
-  .brawl-hero::after {
-    background:
-      linear-gradient(180deg, rgba(8, 20, 50, 0.82) 0%, rgba(8, 20, 50, 0.55) 54%, var(--background) 100%);
-  }
-}
-
-/* Outside the layers on purpose: the shared Site Navigation stylesheet is
-   unlayered, so layered rules could never restyle its search bar. */
-/* The search bar is the one thing the hero asks visitors to do, so it gets
-   the game's chunky treatment: white field, ink outline, yellow button. */
-.brawl-search-panel .sc-search__bar {
-  min-height: 56px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 5px 0 var(--ink);
-}
-
-.brawl-search-panel .sc-search__bar input {
-  color: #10204a;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.brawl-search-panel .sc-search__bar input::placeholder {
-  color: #6b7aa3;
-}
-
-.brawl-search-panel .sc-search__picker {
-  padding-inline: 16px 34px;
-  border-right: 3px solid var(--ink);
-  color: #10204a;
-  background-color: #e8eeff;
-  background-position: right 13px center;
-  font-family: var(--font-display);
-  font-size: 1.02rem;
-  font-weight: 400;
-}
-
-.brawl-search-panel .sc-search__bar button {
-  margin: 0;
-  border-left: 3px solid var(--ink);
-  border-radius: 0;
-  color: var(--primary-foreground);
-  background: var(--primary);
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 400;
-}
-
-.brawl-search-panel .sc-search__bar button:hover {
-  background: #ffe04f;
-  filter: none;
-}
-
-/* On phones the label squeezes the field to a few characters; the icon
-   (and the button's aria-label) carry the action instead. */
-@media (max-width: 480px) {
-  .brawl-search-panel .sc-search__picker { padding-inline: 12px 28px; background-position: right 9px center; }
-  .brawl-search-panel .sc-search__bar button { min-width: 56px; padding-inline: 16px; }
-  .brawl-search-panel .sc-search__bar button > span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* Home hero: latest news card, drawn like the game's event panels. */
-.brawl-hero-news {
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 16px;
-  background: var(--card);
-  box-shadow: 0 5px 0 var(--ink), 0 22px 40px rgba(2, 6, 20, .45);
-}
-.brawl-hero-news a { display: grid; gap: 8px; padding-bottom: 14px; color: var(--foreground); }
-.brawl-hero-news img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 3px solid var(--ink); }
-.brawl-hero-news a > :not(img) { margin-inline: 16px; }
-.brawl-hero-news a:not(:has(img)) { padding-top: 14px; }
-.brawl-hero-news-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
-.brawl-hero-news-meta span {
-  padding: 3px 10px 4px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  color: var(--primary-foreground);
-  background: var(--primary);
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-}
-.brawl-hero-news-meta time { color: var(--muted-foreground); font-size: 0.8rem; font-weight: 700; }
-.brawl-hero-news strong {
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 400;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.brawl-hero-news a:hover strong { color: var(--primary); }
-.brawl-hero-news-read { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.85rem; font-weight: 700; }
-
-/* Map detail: the full map, framed like an in-game event card. */
-.brawl-map-frame {
-  position: relative;
-  overflow: hidden;
-  padding: 10px;
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  box-shadow: 0 5px 0 var(--ink), 0 24px 40px rgba(2, 6, 20, .45);
-}
-.brawl-map-frame img { border-radius: 10px; }
-.brawl-map-zoom {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  padding: 4px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  color: var(--primary-foreground);
-  background: var(--primary);
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  opacity: 0;
-  transition: opacity 140ms ease;
-}
-.brawl-map-frame:is(:hover, :focus-visible) .brawl-map-zoom { opacity: 1; }
-@media (hover: none) { .brawl-map-zoom { opacity: 1; } }
-
-/* --- Brawler detail hero --------------------------------------------------
-   Character-select stage: rarity-coloured light rays behind the model, a lit
-   floor disc under its feet, and the name/kit on the left. */
-.brawler-hero {
-  --rarity: #ffd21f;
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  grid-template-areas: "head stage" "body stage";
-  grid-template-rows: auto 1fr;
-  align-items: start;
-  column-gap: 1.5rem;
-  min-height: 560px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 22px;
-  padding: 2rem 2rem 0 2.5rem;
-  background:
-    radial-gradient(ellipse 60% 70% at 72% 45%, color-mix(in srgb, var(--rarity) 34%, transparent), transparent 70%),
-    linear-gradient(160deg, #1a3a80 0%, #0e2150 55%, #0a1838 100%);
-  box-shadow: 0 6px 0 var(--ink), 0 30px 60px rgba(2, 6, 20, .45);
-}
-
-.brawler-hero::before {
-  position: absolute;
-  z-index: -1;
-  inset: -40% -20% -40% 30%;
-  content: "";
-  background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--rarity) 22%, transparent) 0deg 7deg, transparent 7deg 18deg);
-  mask-image: radial-gradient(circle at 50% 50%, black 0, transparent 62%);
-  opacity: .55;
-}
-
-.brawler-hero-head { grid-area: head; align-self: end; padding-top: 3rem; }
-.brawler-hero-body { grid-area: body; padding-bottom: 2rem; }
-
-.brawler-hero-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 1.9rem;
-  padding: 0 .75rem;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  color: #0b1838;
-  font-family: var(--font-display);
-  font-size: .95rem;
-  box-shadow: 0 2px 0 var(--ink);
-}
-.brawler-hero-chip-role { color: #fff; background: var(--secondary); }
-
-.brawler-hero-name {
-  margin-top: .75rem;
-  color: #fff;
-  font-size: clamp(3.2rem, 7vw, 5.75rem);
-  line-height: .95;
-}
-
-.brawler-hero-description {
-  max-width: 34rem;
-  margin-top: 1rem;
-  color: #dbe5ff;
-  font-size: 1.05rem;
-  line-height: 1.6;
-}
-
-.brawler-hero-kit { display: grid; gap: .9rem; margin-top: 1.5rem; }
-.brawler-hero-kit dt { margin-bottom: .4rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 700; }
-.brawler-hero-kit dd { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
-.brawler-hero-ability {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  padding: .25rem .7rem .25rem .3rem;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: rgba(10, 24, 56, .75);
-  font-size: .82rem;
-  font-weight: 650;
-}
-.brawler-hero-ability img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
-
-.brawler-hero-stage { grid-area: stage; position: relative; align-self: stretch; }
-.brawler-hero-stage::after {
-  position: absolute;
-  z-index: -1;
-  left: 15%;
-  right: 15%;
-  bottom: 5.5rem;
-  height: 3.5rem;
-  content: "";
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--rarity) 45%, rgba(255, 255, 255, .25)) 0%, rgba(5, 12, 34, .55) 55%, transparent 72%);
-}
-
-/* Viewer chrome */
-.brawl-viewer-status {
-  position: absolute;
-  top: .75rem;
-  right: .75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  padding: .3rem .7rem;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  color: #fff;
-  background: rgba(10, 24, 56, .85);
-  font-size: .75rem;
-  font-weight: 700;
-}
-.brawl-viewer-status::before {
-  width: .5rem;
-  height: .5rem;
-  content: "";
-  border-radius: 50%;
-  background: var(--primary);
-  animation: brawl-viewer-pulse 1s ease-in-out infinite;
-}
-@keyframes brawl-viewer-pulse { 50% { opacity: .25; } }
-
-.brawl-viewer-controls {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  gap: .55rem;
-  margin: 0 .5rem 1rem;
-  padding: .6rem;
-  border: 2px solid var(--ink);
-  border-radius: 16px;
-  background: rgba(10, 24, 56, .82);
-  box-shadow: 0 3px 0 var(--ink);
-  backdrop-filter: blur(8px);
-}
-
-.brawl-viewer-icon {
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: none;
-  place-items: center;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  color: #fff;
-  background: var(--secondary);
-  box-shadow: 0 2px 0 var(--ink);
-}
-.brawl-viewer-icon:first-child { color: var(--primary-foreground); background: var(--primary); }
-.brawl-viewer-icon[aria-pressed="true"] { color: var(--accent-foreground); background: var(--accent); }
-.brawl-viewer-icon:disabled { opacity: .5; }
-
-.brawl-viewer-skin {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  align-items: center;
-}
-.brawl-viewer-skin select {
-  width: 100%;
-  height: 2.25rem;
-  padding: 0 3.2rem 0 .75rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  color: #fff;
-  background-color: var(--secondary);
-  font-family: var(--font-display);
-  font-size: .95rem;
-  appearance: none;
-  cursor: pointer;
-}
-.brawl-viewer-skin small { position: absolute; right: .7rem; color: var(--muted-foreground); font-size: .72rem; font-weight: 700; pointer-events: none; }
-.brawl-viewer-skin-name { font-family: var(--font-display); font-size: 1rem; }
-
-.brawl-viewer-chips { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; }
-.brawl-viewer-chips button {
-  flex: none;
-  padding: .3rem .75rem;
-  border: 2px solid transparent;
-  border-radius: 999px;
-  color: var(--muted-foreground);
-  background: rgba(255, 255, 255, .06);
-  font-size: .8rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.brawl-viewer-chips button:hover { color: #fff; }
-.brawl-viewer-chips button[aria-pressed="true"] { border-color: var(--ink); color: var(--primary-foreground); background: var(--primary); }
-
-@media (max-width: 900px) {
-  .brawler-hero { grid-template-columns: 1fr; grid-template-areas: "head" "stage" "body"; grid-template-rows: auto auto auto; padding: 1.5rem 1rem 0; }
-  .brawler-hero::before { inset: 0 -40% 20% -40%; }
-  .brawler-hero-head { padding-top: 0; }
-  .brawler-hero-body { padding-bottom: 1.5rem; }
-  .brawler-hero-description { font-size: .95rem; }
-}
-
-
-/* iOS Safari zooms the page when a focused field is under 16px. */
 @media (pointer: coarse) {
   input:not([type="checkbox"], [type="radio"], [type="range"]),
   select,

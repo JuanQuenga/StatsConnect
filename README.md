@@ -4,7 +4,7 @@ StatsConnect brings Brawl Stars and Clash Royale statistics into one platform. S
 
 Development of [BrawlStars](https://github.com/JuanQuenga/BrawlStars) and [ClashCrown](https://github.com/JuanQuenga/ClashCrown) continues here. Both experiences share navigation, account connections, and a Convex backend.
 
-[Open StatsConnect](https://statsconnect.app/) · [Brawl Stars](https://bs.statsconnect.app/) · [Clash Royale](https://cr.statsconnect.app/)
+[Open StatsConnect](https://statsconnect.app/) · [Brawl Stars](https://statsconnect.app/brawl-stars) · [Clash Royale](https://statsconnect.app/clash-royale)
 
 ## Contributing
 
@@ -23,7 +23,7 @@ Read [making and verifying changes](./CONTRIBUTING.md#making-a-change) before su
 - `packages/auth`: shared authentication and saved-profile synchronization
 - `packages/site-nav`: shared Site Navigation Module used by all three apps
 
-Each game keeps its own design, routes, and search experience. One Vercel deployment serves all three apps. The shared Game Switcher loads the destination host as a new document in production. All apps use the Convex backend in `packages/backend`.
+Each game keeps its own routes and search experience and supplies a Game Skin and Season art to the shared Network Shell. One Vercel deployment serves all three apps. Every game is served from `statsconnect.app` under its own path, and the shared Game Switcher switches between them in place. All apps use the Convex backend in `packages/backend`.
 
 `scripts/production-delivery.ts` defines route prefixes, public origins, output locations, build order, and release ownership.
 
@@ -32,13 +32,13 @@ For local setup, architecture, environment variables, contribution rules, deploy
 ## Production topology
 
 - `apps/statsconnect`: `statsconnect.app/`
-- `apps/brawlstats`: `bs.statsconnect.app/*`
-- `apps/clashcrown`: `cr.statsconnect.app/*`
+- `apps/brawlstats`: `statsconnect.app/brawl-stars/*`
+- `apps/clashcrown`: `statsconnect.app/clash-royale/*`
 - `packages/backend`: the shared Convex production deployment
 
-Old apex game paths, including `/bs/*`, `/cr/*`, `/brawlstars/*`, and `/clashroyale/*`, redirect to the matching game host. Namespaced static assets stay under `/bs` and `/cr` and do not redirect.
+The retired `bs.statsconnect.app` and `cr.statsconnect.app` hosts and the old `/bs/*`, `/cr/*`, `/brawlstars/*` and `/clashroyale/*` paths redirect permanently to the matching game path. Built assets live under `/brawl-stars/assets` and `/clash-royale/assets`.
 
-The shared Game Switcher links directly to the game hosts. Preview hosts retain path-based `/bs/*` and `/cr/*` switching. `/launch/:game` is retained only for old bookmarks and is not part of canonical navigation.
+The shared Game Switcher links to the game paths on the current origin, in production and on previews alike. `/launch/:game` is retained only for old bookmarks and is not part of canonical navigation.
 
 Production delivery uses one root Vercel project and one Convex deployment. Follow the release procedure in [CONTRIBUTING.md](./CONTRIBUTING.md#production-deployment) before releasing.
 

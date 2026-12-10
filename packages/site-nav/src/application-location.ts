@@ -1,22 +1,25 @@
-export type ApplicationId = "statsconnect" | "brawl-stars" | "clash-royale";
-type GameId = Exclude<ApplicationId, "statsconnect">;
+import {
+  gameForPath,
+  type GameShellId,
+  type GameSiteShellId,
+} from "@statsconnect/site-theme/games";
 
-const gameHosts: Record<GameId, string> = {
-  "brawl-stars": "bs.statsconnect.app",
-  "clash-royale": "cr.statsconnect.app",
-};
+/** The Hub or a Game Site, by the shell ID the registry gives it. */
+export type ApplicationId = GameShellId;
+type GameId = GameSiteShellId;
 
-export function applicationForLocation(hostname: string, pathname: string): ApplicationId {
-  if (hostname === gameHosts["brawl-stars"]) return "brawl-stars";
-  if (hostname === gameHosts["clash-royale"]) return "clash-royale";
-  if (pathname === "/bs" || pathname.startsWith("/bs/")) return "brawl-stars";
-  if (pathname === "/cr" || pathname.startsWith("/cr/")) return "clash-royale";
-  return "statsconnect";
+/**
+ * Which experience owns a path. Every experience lives on one origin, so the
+ * path alone decides: `/brawl-stars/*` and `/clash-royale/*` are Game Sites,
+ * everything else is the Hub. `_hostname` is kept for callers and ignored.
+ */
+export function applicationForLocation(_hostname: string, pathname: string): ApplicationId {
+  return gameForPath(pathname).shellId;
 }
 
-// Asset namespaces remain stable even when a game owns its hostname's root.
-export function gameRouteBase(game: GameId, assetBase: string, hostname: string): string {
-  return hostname === gameHosts[game] ? "/" : assetBase.replace(/\/$/, "") || "/";
+/** The router base of a Game Site: its asset base (`/brawl-stars`), or `/` when built standalone. */
+export function gameRouteBase(_game: GameId, assetBase: string, _hostname: string): string {
+  return assetBase.replace(/\/$/, "") || "/";
 }
 
 export function gameRoutePath(game: GameId, assetBase: string, hostname: string, path: string): string {

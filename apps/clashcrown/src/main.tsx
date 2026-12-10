@@ -17,8 +17,13 @@ import {
 } from "@/components/AppErrorPage";
 import { PersonalizationProvider } from "@/components/personalization/PersonalizationProvider";
 import { routeTree } from "./routeTree.gen";
-import "./styles/globals.css";
-import "./styles/arena.css";
+import "@statsconnect/site-theme/fonts.css";
+import "virtual:statsconnect-skins.css";
+// Tailwind + every legacy stylesheet in `@layer legacy`, then the unlayered Network Shell.
+import "./styles/app.css";
+import "@statsconnect/site-ui/styles.css";
+import "./styles/network.css";
+import "./features/library.css";
 
 const APP_NAME = "StatsConnect Clash Royale";
 const basePath = gameRouteBase("clash-royale", import.meta.env.BASE_URL, window.location.hostname);
@@ -72,6 +77,10 @@ function Providers({ children, queryClient }: { children: ReactNode; queryClient
 }
 
 export function mountApplication(rootElement: HTMLElement): MountedStatsConnectApplication {
+  // Selects this site's Game Skin from virtual:statsconnect-skins.css. Set on <html>
+  // so `:root` tokens derived from --game-* resolve against this game, both
+  // standalone and when the hub's application shell mounts this app.
+  document.documentElement.dataset.game = "clash-royale";
   const removeGlobalErrorHandlers = installGlobalErrorHandlers(APP_NAME);
   const queryClient = new QueryClient({
     defaultOptions: {

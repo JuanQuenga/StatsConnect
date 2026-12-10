@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { statsConnectTheme } from "@statsconnect/site-theme/vite-plugin";
+import { gameByShortId } from "../../packages/site-theme/src/games.ts";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 import { adsensePlugin } from "../../scripts/adsense-vite.ts";
@@ -32,6 +34,7 @@ function requiredMobileDevValue(name: string): string {
 export default defineConfig({
   base: unifiedBuild ? viteBasePath(delivery.id) : "/",
   plugins: [
+    statsConnectTheme({ app: "hub" }),
     TanStackRouterVite({
       target: "react",
       autoCodeSplitting: true,
@@ -51,17 +54,23 @@ export default defineConfig({
   publicDir: "public",
   server: mobileDev
     ? {
-        https: {
-          cert: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_CERT")),
-          key: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_KEY")),
-        },
+        // HTTPS for the phone gateway (pnpm dev:mobile); plain http for the
+        // local gateway (pnpm dev:local), which sets no certificate.
+        ...(process.env.STATSCONNECT_MOBILE_CERT
+          ? {
+              https: {
+                cert: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_CERT")),
+                key: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_KEY")),
+              },
+            }
+          : {}),
         proxy: {
-          "/bs": {
+          [gameByShortId("bs").routePrefix]: {
             changeOrigin: true,
             target: requiredMobileDevValue("STATSCONNECT_BRAWL_DEV_ORIGIN"),
             ws: true,
           },
-          "/cr": {
+          [gameByShortId("cr").routePrefix]: {
             changeOrigin: true,
             target: requiredMobileDevValue("STATSCONNECT_CLASH_DEV_ORIGIN"),
             ws: true,
@@ -74,6 +83,7 @@ export default defineConfig({
       ? {
         outDir: viteOutputDirectory(delivery.id),
         emptyOutDir: delivery.clearsUnifiedOutput,
+        manifest: true,
       }
       : {}),
     rolldownOptions: { output: vendorRolldownOutput },

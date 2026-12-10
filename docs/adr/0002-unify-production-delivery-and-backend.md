@@ -13,3 +13,7 @@ The Platform Backend Module owns the shared Convex deployment. Hub, Brawl Stars,
 Releases, identity, connected profiles, and shared navigation are consistent across the product. Auth, profile, and locale cookies share `.statsconnect.app`, with legacy `.juanquenga.com` compatibility retained. Cross-game production navigation reloads the document, while separate build outputs preserve each Game Site's assets and visual system. A shared backend increases blast radius and creates possible crawler contention, so game-owned data and functions must not directly reference another game's tables. If deploy coupling or noisy-neighbor pressure becomes material, the existing namespaces become separate deployment Adapters without splitting the monorepo.
 
 This supersedes the backend and deployment consequence in ADR-0001. ADR-0001 still governs the shared Site Navigation Module.
+
+ADR-0003 supersedes the design-system, assets, and fonts consequence above. This ADR still governs delivery topology, hosts, the Platform Backend, asset namespacing, and cross-game navigation.
+
+ADR-0004 supersedes the game hosts and the cross-game document load: every game is now served from `statsconnect.app` under its own path.

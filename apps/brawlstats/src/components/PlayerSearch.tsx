@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { SiteSearch } from "@statsconnect/site-nav";
-import { Button } from "@/components/ui/button";
 import { profileIconUrl } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
 import { normalizeTag, trophies } from "@/lib/format";
@@ -179,31 +178,30 @@ export function PlayerSearch({
           role="listbox"
           aria-label={t("search.aria")}
           aria-busy={searchQuery.isLoading}
-          className="absolute top-full right-0 left-0 z-50 mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover shadow-xl"
+          className="absolute top-full right-0 left-0 z-50 mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-card border border-input bg-popover shadow-floating"
         >
             {searchQuery.isLoading ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">{t("search.searching")}</p>
             ) : null}
             {choices.tag ? (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
                 id={`${suggestionsId}-0`}
                 role="option"
                 aria-selected={activeIndex === 0}
                 tabIndex={-1}
                 onMouseDown={() => choose(0)}
                 className={cn(
-                  "h-auto w-full justify-start gap-3 rounded-none border-b border-border px-3 py-2.5 text-left hover:bg-secondary",
-                  activeIndex === 0 && "bg-secondary",
+                  "flex w-full items-center gap-3 border-b border-border px-3 py-2 text-left hover:bg-[var(--sc-bg-3-hover)]",
+                  activeIndex === 0 && "bg-[var(--sc-bg-3-hover)]",
                 )}
               >
-                <span className="grid size-9 place-items-center rounded-lg bg-primary/15 text-sm font-semibold text-primary">#</span>
+                <span className="grid size-8 place-items-center rounded-md border border-input text-sm font-semibold text-muted-foreground">#</span>
                 <span>
                   <span className="block text-sm font-medium">{t("search.openTag", { tag: choices.tag })}</span>
                   <span className="block text-xs text-muted-foreground">{t("search.exactTag")}</span>
                 </span>
-              </Button>
+              </button>
             ) : null}
             {choices.players.map((player, index) => (
               <PlayerChoice
@@ -238,26 +236,25 @@ function PlayerChoice({
   noClubLabel: string;
 }) {
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
       id={id}
       role="option"
       aria-selected={active}
       tabIndex={-1}
       onMouseDown={onChoose}
-      className={cn("h-auto w-full justify-start gap-3 rounded-none px-3 py-2.5 text-left hover:bg-secondary", active && "bg-secondary")}
+      className={cn("flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--sc-bg-3-hover)]", active && "bg-[var(--sc-bg-3-hover)]")}
     >
-      <img src={profileIconUrl(player.iconId)} alt="" className="size-9 object-contain" />
+      <img src={profileIconUrl(player.iconId)} alt="" className="size-8 rounded-md object-contain" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-display text-sm">{player.name}</span>
+        <span className="block truncate text-sm font-semibold">{player.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
           #{player.tag} · {player.clubName || noClubLabel}
         </span>
       </span>
       {typeof player.trophies === "number" ? (
-        <span className="font-display text-xs text-primary">{trophies(player.trophies)}</span>
+        <span className="text-caption tabular-nums text-muted-foreground">{trophies(player.trophies)}</span>
       ) : null}
-    </Button>
+    </button>
   );
 }

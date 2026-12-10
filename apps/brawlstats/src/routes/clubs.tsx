@@ -13,19 +13,27 @@ import {
   Users,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  FilterBar,
+  Input,
+  Page,
+  PageHeader,
+  PlayerHeader,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+  type DataTableColumn,
+} from "@statsconnect/site-ui";
+import { profileHref } from "@/components/shell/RouterLink";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
 import { clubBadgeUrl, profileIconUrl } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
@@ -37,10 +45,12 @@ import type {
   ClubActivityType,
   ClubCommunityResponse,
   ClubHistoryResponse,
+  ClubProfile,
 } from "@/lib/types";
 import { useI18n, type Translator } from "@/lib/i18n";
 
 type ClubSearch = { tag?: string };
+type ClubMember = NonNullable<ClubProfile["members"]>[number];
 type RosterSort = "trophies" | "name" | "role" | "activity" | "change";
 
 export const Route = createFileRoute("/clubs")({
@@ -91,10 +101,10 @@ function eventText(event: ClubActivityEvent, t: Translator) {
 }
 
 function eventIcon(type: ClubActivityType) {
-  if (type === "join") return <UserPlus className="size-4 text-accent" />;
-  if (type === "leave") return <UserMinus className="size-4 text-destructive" />;
-  if (type === "role_change") return <ShieldCheck className="size-4 text-chart-3" />;
-  return <Activity className="size-4 text-primary" />;
+  if (type === "join") return <UserPlus className="size-4 text-positive" />;
+  if (type === "leave") return <UserMinus className="size-4 text-negative" />;
+  if (type === "role_change") return <ShieldCheck className="size-4 text-info" />;
+  return <Activity className="size-4 text-muted-foreground" />;
 }
 
 function HistoryChart({ history }: { history: ClubHistoryResponse }) {
@@ -127,26 +137,29 @@ function HistoryChart({ history }: { history: ClubHistoryResponse }) {
   }).join(" ");
 
   return (
-    <Card className="p-5">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="font-display text-2xl">{t("club.trajectory")}</h3>
+    <Card>
+      <CardHeader
+        level={3}
+        title={t("club.trajectory")}
+        action={
+          <span className="flex gap-3 text-caption text-muted-foreground">
+            <span><i className="mr-1 inline-block size-2 rounded-full bg-chart-1" />{t("common.trophies")}</span>
+            <span><i className="mr-1 inline-block size-2 rounded-full bg-chart-2" />{t("common.members")}</span>
+          </span>
+        }
+      />
+      <CardBody>
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label={t("club.historyAria")}>
+          <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} className="stroke-border" />
+          <polyline points={points} fill="none" className="stroke-chart-1" strokeWidth="3" strokeLinejoin="round" />
+          <polyline points={memberPoints} fill="none" className="stroke-chart-2" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+        <div className="flex justify-between gap-3 text-caption text-sc-fg-3 tabular-nums">
+          <span>{date(snapshots[0].recordedAt)}</span>
+          <span className="text-center">{trophies(min)}–{trophies(max)} {t("common.trophies").toLocaleLowerCase()}</span>
+          <span>{date(snapshots.at(-1)!.recordedAt)}</span>
         </div>
-        <div className="flex gap-4 text-xs text-muted-foreground">
-          <span><i className="mr-1.5 inline-block size-2 rounded-full bg-primary" />{t("common.trophies")}</span>
-          <span><i className="mr-1.5 inline-block size-2 rounded-full bg-accent" />{t("common.members")}</span>
-        </div>
-      </div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full" role="img" aria-label={t("club.historyAria")}>
-        <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} className="stroke-border" />
-        <polyline points={points} fill="none" className="stroke-primary" strokeWidth="4" strokeLinejoin="round" />
-        <polyline points={memberPoints} fill="none" className="stroke-accent" strokeWidth="3" strokeLinejoin="round" />
-      </svg>
-      <div className="flex justify-between gap-3 text-xs text-muted-foreground">
-        <span>{date(snapshots[0].recordedAt)}</span>
-        <span className="text-center">{trophies(min)}–{trophies(max)} {t("common.trophies").toLocaleLowerCase()}</span>
-        <span>{date(snapshots.at(-1)!.recordedAt)}</span>
-      </div>
+      </CardBody>
     </Card>
   );
 }
@@ -155,27 +168,27 @@ function CommunityActivity({ data }: { data?: ClubCommunityResponse }) {
   const { t } = useI18n();
   if (!data?.clubs.length) return null;
   return (
-    <section>
-      <div className="mb-4">
-        <h2 className="font-display text-3xl">{t("club.recent")}</h2>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <section aria-labelledby="club-recent">
+      <h2 id="club-recent" className="mb-3 text-title-lg font-semibold">{t("club.recent")}</h2>
+      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {data.clubs.slice(0, 6).map((club) => (
-          <Link key={club.tag} to="/clubs" search={{ tag: club.tag }} className="data-surface flex items-center gap-4 p-4 transition hover:border-primary/60">
-            <img src={clubBadgeUrl(club.badgeId)} alt="" className="size-12 object-contain" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{club.name}</p>
-              <p className="text-xs text-muted-foreground">{club.memberCount}/30 · {trophies(club.trophies)} {t("common.trophies").toLocaleLowerCase()}</p>
-            </div>
-            <div className="text-right text-xs">
-              <p className="text-accent">{t("club.changes", { count: club.activity7d })}</p>
-              <p className={club.trophyChange7d >= 0 ? "text-primary" : "text-destructive"}>
-                {club.trophyChange7d >= 0 ? "+" : ""}{trophies(club.trophyChange7d)}
-              </p>
-            </div>
-          </Link>
+          <li key={club.tag}>
+            <Link to="/clubs" search={{ tag: club.tag }} className="flex items-center gap-3 rounded-card border border-border bg-card p-3 transition-colors hover:border-input hover:bg-secondary">
+              <img src={clubBadgeUrl(club.badgeId)} alt="" className="size-10 object-contain" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{club.name}</p>
+                <p className="text-caption text-muted-foreground tabular-nums">{club.memberCount}/30 · {trophies(club.trophies)} {t("common.trophies").toLocaleLowerCase()}</p>
+              </div>
+              <div className="text-right text-caption tabular-nums">
+                <p className="text-muted-foreground">{t("club.changes", { count: club.activity7d })}</p>
+                <p className={club.trophyChange7d >= 0 ? "text-positive" : "text-negative"}>
+                  {club.trophyChange7d >= 0 ? "+" : ""}{trophies(club.trophyChange7d)}
+                </p>
+              </div>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -268,16 +281,64 @@ function ClubsPage() {
     ]);
   }
 
+  const roleLabel = (member: ClubMember) => readableMode(member.role || "member");
+  const rosterColumns: DataTableColumn<ClubMember>[] = [
+    {
+      key: "member",
+      header: t("club.member"),
+      role: "entity",
+      cell: (member) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <img src={profileIconUrl(member.icon?.id)} alt="" className="size-6 shrink-0 rounded-sm object-contain" />
+          <span className="min-w-0">
+            <Link to="/players" search={{ tag: member.tag }} className="block truncate font-medium hover:text-primary">{member.name}</Link>
+            <span className="block truncate text-caption text-muted-foreground">{member.tag}</span>
+          </span>
+        </span>
+      ),
+    },
+    { key: "role", header: t("common.role"), role: "text", width: "120px", cell: roleLabel },
+    {
+      key: "last",
+      header: t("club.lastProfile"),
+      role: "text",
+      width: "200px",
+      cell: (member) => {
+        const tracked = trackedByTag.get(member.tag);
+        const staleDays = tracked?.lastProfileAt ? Math.floor((Date.now() - tracked.lastProfileAt) / 86_400_000) : null;
+        return (
+          <span className="inline-flex items-center gap-2">
+            <span className={staleDays !== null && staleDays >= 7 ? "text-negative" : "text-muted-foreground"}>{relativeAge(tracked?.lastProfileAt, t)}</span>
+            {staleDays !== null && staleDays >= 7 ? <Badge tone="negative">{t("club.inactive")}</Badge> : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: "change",
+      header: t("club.trackedChange"),
+      role: "metric",
+      width: "144px",
+      cell: (member) => {
+        const change = trophyChangeByTag.get(member.tag) || 0;
+        return <span className={change > 0 ? "text-positive" : change < 0 ? "text-negative" : "text-muted-foreground"}>{change > 0 ? "+" : ""}{trophies(change)}</span>;
+      },
+    },
+    { key: "trophies", header: t("common.trophies"), role: "metric", primary: true, width: "112px", cell: (member) => trophies(member.trophies) },
+  ];
+
   return (
-    <div className="page-shell">
-      <div className="page-intro">
-        <h1 className="font-display text-4xl">{t("club.title")}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t("club.description")}</p>
-        <form onSubmit={onSearch} className="mt-4 flex max-w-lg gap-2">
-          <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="#CLUB_TAG" aria-label={t("club.enter")} className="h-10" />
-          <Button type="submit">{t("common.load")}</Button>
-        </form>
-      </div>
+    <Page className="flex flex-col gap-5">
+      <PageHeader
+        title={t("club.title")}
+        description={t("club.description")}
+        meta={
+          <form onSubmit={onSearch} className="flex w-full max-w-md gap-2 sm:w-96">
+            <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="#CLUB_TAG" aria-label={t("club.enter")} className="flex-1" />
+            <Button type="submit" variant="primary">{t("common.load")}</Button>
+          </form>
+        }
+      />
 
       {!tag ? <EmptyState title={t("club.enter")} detail={t("club.enterDetail")} /> : null}
       {tag && clubQuery.isLoading ? <PageStatus tone="loading">{t("club.loading")}</PageStatus> : null}
@@ -285,105 +346,142 @@ function ClubsPage() {
 
       {club ? (
         <>
-          <Card className="grid gap-6 p-6 py-6 md:grid-cols-[auto_1fr]">
-            <img src={clubBadgeUrl(club.badgeId)} alt="" className="size-24 object-contain" />
-            <div>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-4xl">{club.name}</h2>
-                  <p className="text-muted-foreground">{club.tag} · {readableMode(club.type || "unknown")}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {history?.trackedSinceAt ? <Badge variant="outline"><Clock3 /> {t("club.trackingSince", { date: date(history.trackedSinceAt) })}</Badge> : null}
-                  <ClubShareButton name={club.name} tag={club.tag} t={t} />
-                </div>
-              </div>
-              <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{club.description || t("club.noDescription")}</p>
-              <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
-                {[
-                  [t("common.trophies"), trophies(club.trophies || 0)],
-                  [t("common.required"), trophies(club.requiredTrophies || 0)],
-                  [t("common.members"), `${liveMembers.length}/30`],
-                  [t("common.average"), trophies(average)],
-                ].map(([label, value]) => (
-                  <div key={label} className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-display text-2xl text-primary">{value}</p></div>
-                ))}
-              </div>
-            </div>
-          </Card>
+          <PlayerHeader
+            headingLevel={2}
+            game="brawl-stars"
+            name={club.name}
+            tag={club.tag}
+            avatar={<Avatar src={clubBadgeUrl(club.badgeId)} />}
+            meta={[
+              readableMode(club.type || "unknown"),
+              ...(history?.trackedSinceAt ? [<span key="since" className="inline-flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden />{t("club.trackingSince", { date: date(history.trackedSinceAt) })}</span>] : []),
+            ]}
+            shareAction={<ClubShareButton name={club.name} tag={club.tag} t={t} />}
+            stats={[
+              { label: t("common.trophies"), value: trophies(club.trophies || 0) },
+              { label: t("common.required"), value: trophies(club.requiredTrophies || 0) },
+              { label: t("common.members"), value: `${liveMembers.length}/30` },
+              { label: t("common.average"), value: trophies(average) },
+              { label: t("club.activeRoster"), value: history ? String(history.summary.activeMembers) : "—" },
+              {
+                label: t("club.memberMovement"),
+                value: history ? `${history.summary.trophyChange >= 0 ? "+" : ""}${trophies(history.summary.trophyChange)}` : "—",
+                delta: history && history.summary.trophyChange !== 0 ? { value: "", direction: history.summary.trophyChange > 0 ? "up" : "down" } : undefined,
+              },
+            ]}
+          />
+          <p className="-mt-2 max-w-3xl text-sm text-muted-foreground">{club.description || t("club.noDescription")}</p>
 
           {historyQuery.isLoading ? <PageStatus tone="loading">{t("club.loadingActivity")}</PageStatus> : null}
           {historyQuery.error ? <PageStatus tone="error">{t("club.activityUnavailable")}</PageStatus> : null}
 
-          {history ? (
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-              {[
-                { Icon: Users, label: t("club.activeRoster"), value: history.summary.activeMembers, color: "text-chart-3" },
-                { Icon: UserPlus, label: t("club.joins"), value: history.summary.joins, color: "text-accent" },
-                { Icon: UserMinus, label: t("club.leaves"), value: history.summary.leaves, color: "text-destructive" },
-                { Icon: ShieldCheck, label: t("club.roleMoves"), value: history.summary.roleChanges, color: "text-chart-3" },
-                { Icon: history.summary.trophyChange >= 0 ? TrendingUp : TrendingDown, label: t("club.memberMovement"), value: `${history.summary.trophyChange >= 0 ? "+" : ""}${trophies(history.summary.trophyChange)}`, color: history.summary.trophyChange >= 0 ? "text-primary" : "text-destructive" },
-              ].map(({ Icon, label, value, color }) => (
-                <Card key={label} className="min-w-0 p-3 sm:p-4"><Icon className={`mb-3 size-5 ${color}`} /><p className="text-xs text-muted-foreground">{label}</p><p className="font-display text-xl break-words sm:text-2xl">{value}</p></Card>
-              ))}
-            </div>
-          ) : null}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <Tabs defaultValue="roster" className="min-w-0">
+              <TabsList>
+                <TabsTab value="roster">{t("club.roster")}</TabsTab>
+                <TabsTab value="activity">{t("club.activity")} {history?.events.length ? <span className="sc-tab__count sc-num">{history.events.length}</span> : null}</TabsTab>
+              </TabsList>
+              <TabsPanel value="roster" className="flex flex-col gap-3 pt-3">
+                <FilterBar
+                  label={t("club.roster")}
+                  filters={
+                    <>
+                      <Select
+                        size="sm"
+                        label={t("common.role")}
+                        value={roleFilter}
+                        onValueChange={(value) => setRoleFilter(value || "all")}
+                        options={[{ value: "all", label: t("club.allRoles") }, ...roles.map((role) => ({ value: role, label: readableMode(role) }))]}
+                      />
+                      <Select
+                        size="sm"
+                        label={t("club.sortTrophies").split(":")[0] || t("club.sortTrophies")}
+                        showLabel={false}
+                        value={rosterSort}
+                        onValueChange={(value) => setRosterSort((value || "trophies") as RosterSort)}
+                        options={[
+                          { value: "trophies", label: t("club.sortTrophies") },
+                          { value: "change", label: t("club.sortChange") },
+                          { value: "activity", label: t("club.sortActivity") },
+                          { value: "name", label: t("club.sortName") },
+                          { value: "role", label: t("club.sortRole") },
+                        ]}
+                      />
+                    </>
+                  }
+                  search={<Input size="sm" type="search" value={rosterSearch} onChange={(event) => setRosterSearch(event.target.value)} placeholder={t("club.filterRoster")} aria-label={t("club.filterRoster")} />}
+                  actions={<Button size="sm" variant="secondary" onClick={exportRoster} icon={<Download />}>{t("club.exportRoster")}</Button>}
+                />
+                <DataTable
+                  caption={t("club.roster")}
+                  columns={rosterColumns}
+                  rows={members}
+                  getRowKey={(member) => member.tag}
+                  empty={<EmptyState title={t("club.noMatches")} detail={t("club.noMatchesDetail")} compact />}
+                  expandLabel={(member) => t("common.showDetails", { name: member.name })}
+                  detailsLabel={t("common.details")}
+                />
+                <p className="text-caption text-sc-fg-3">{t("club.inactiveDetail")}</p>
+              </TabsPanel>
+              <TabsPanel value="activity" className="flex flex-col gap-3 pt-3">
+                <FilterBar
+                  label={t("club.activity")}
+                  filters={
+                    <Select
+                      size="sm"
+                      label={t("club.activity")}
+                      value={eventFilter}
+                      onValueChange={(value) => setEventFilter(value as ClubActivityType | "all")}
+                      options={(["all", "join", "leave", "role_change", "trophy_change"] as const).map((type) => ({ value: type, label: type === "all" ? t("club.allChanges") : readableMode(type) }))}
+                    />
+                  }
+                  actions={<Button size="sm" variant="secondary" onClick={exportActivity} icon={<Download />}>{t("club.exportActivity")}</Button>}
+                />
+                {filteredEvents.length ? (
+                  <Card as="ul" className="divide-y divide-border">
+                    {filteredEvents.map((event, index) => (
+                      <li key={`${event.recordedAt}-${event.playerTag}-${event.type}-${index}`} className="flex gap-3 px-4 py-2.5">
+                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary">{eventIcon(event.type)}</span>
+                        <div className="min-w-0 flex-1">
+                          <p><Link to="/players" search={{ tag: event.playerTag }} className="font-medium hover:text-primary">{event.playerName}</Link> <span className="text-muted-foreground">{eventText(event, t)}</span></p>
+                          <p className="text-caption text-sc-fg-3">{formatDate(event.recordedAt, locale, t)} · {event.playerTag}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </Card>
+                ) : <EmptyState title={t("club.noChanges")} detail={t("club.noChangesDetail")} />}
+              </TabsPanel>
+            </Tabs>
 
-          {history ? <HistoryChart history={history} /> : null}
-
-          <Tabs defaultValue="roster">
-            <TabsList>
-              <TabsTrigger value="roster">{t("club.roster")}</TabsTrigger>
-              <TabsTrigger value="activity">{t("club.activity")} {history?.events.length ? `(${history.events.length})` : ""}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="roster" className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-col lg:flex-row lg:items-center">
-                <Input value={rosterSearch} onChange={(event) => setRosterSearch(event.target.value)} placeholder={t("club.filterRoster")} aria-label={t("club.filterRoster")} className="col-span-2 lg:max-w-xs" />
-                <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value || "all")}><SelectTrigger aria-label={t("club.allRoles")} className="max-sm:w-full"><SelectValue placeholder={t("club.allRoles")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("club.allRoles")}</SelectItem>{roles.map((role) => <SelectItem key={role} value={role}>{readableMode(role)}</SelectItem>)}</SelectContent></Select>
-                <Select value={rosterSort} onValueChange={(value) => setRosterSort((value || "trophies") as RosterSort)}><SelectTrigger aria-label={t("club.sortTrophies")} className="max-sm:w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="trophies">{t("club.sortTrophies")}</SelectItem><SelectItem value="change">{t("club.sortChange")}</SelectItem><SelectItem value="activity">{t("club.sortActivity")}</SelectItem><SelectItem value="name">{t("club.sortName")}</SelectItem><SelectItem value="role">{t("club.sortRole")}</SelectItem></SelectContent></Select>
-                <Button type="button" variant="outline" className="col-span-2 lg:ml-auto" onClick={exportRoster}><Download /> {t("club.exportRoster")}</Button>
-              </div>
-              <div className="data-surface overflow-x-auto">
-                <Table>
-                  <TableHeader><TableRow><TableHead>{t("club.member")}</TableHead><TableHead className="hidden sm:table-cell">{t("common.role")}</TableHead><TableHead className="hidden sm:table-cell">{t("club.lastProfile")}</TableHead><TableHead className="hidden text-right sm:table-cell">{t("club.trackedChange")}</TableHead><TableHead className="text-right">{t("common.trophies")}</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {members.map((member) => {
-                      const tracked = trackedByTag.get(member.tag);
-                      const change = trophyChangeByTag.get(member.tag) || 0;
-                      const changeTone = change > 0 ? "text-accent" : change < 0 ? "text-destructive" : "text-muted-foreground";
-                      const staleDays = tracked?.lastProfileAt ? Math.floor((Date.now() - tracked.lastProfileAt) / 86_400_000) : null;
-                      return (
-                        <TableRow key={member.tag}>
-                          <TableCell className="max-sm:whitespace-normal"><div className="flex items-center gap-3"><img src={profileIconUrl(member.icon?.id)} alt="" className="size-9 shrink-0 object-contain" /><div className="min-w-0"><Link to="/players" search={{ tag: member.tag }} className="font-display break-words hover:text-primary">{member.name}</Link><p className="text-xs text-muted-foreground">{member.tag}<span className="sm:hidden"> · {readableMode(member.role || "member")}</span></p></div></div></TableCell>
-                          <TableCell className="hidden sm:table-cell">{readableMode(member.role || "member")}</TableCell>
-                          <TableCell className="hidden sm:table-cell"><span className={staleDays !== null && staleDays >= 7 ? "text-destructive" : "text-muted-foreground"}>{relativeAge(tracked?.lastProfileAt, t)}</span>{staleDays !== null && staleDays >= 7 ? <Badge variant="destructive" className="ml-2">{t("club.inactive")}</Badge> : null}</TableCell>
-                          <TableCell className={`hidden text-right sm:table-cell ${changeTone}`}>{change > 0 ? "+" : ""}{trophies(change)}</TableCell>
-                          <TableCell className="text-right font-display text-primary">{trophies(member.trophies)}<p className={`font-sans text-xs sm:hidden ${changeTone}`}>{change > 0 ? "+" : ""}{trophies(change)}</p></TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {!members.length ? <EmptyState title={t("club.noMatches")} detail={t("club.noMatchesDetail")} /> : null}
-              <p className="text-xs text-muted-foreground">{t("club.inactiveDetail")}</p>
-            </TabsContent>
-            <TabsContent value="activity" className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {(["all", "join", "leave", "role_change", "trophy_change"] as const).map((type) => <Button key={type} type="button" variant={eventFilter === type ? "default" : "outline"} size="sm" onClick={() => setEventFilter(type)}>{type === "all" ? t("club.allChanges") : readableMode(type)}</Button>)}
-                <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={exportActivity}><Download /> {t("club.exportActivity")}</Button>
-              </div>
-              <div className="space-y-2">
-                {filteredEvents.map((event, index) => <div key={`${event.recordedAt}-${event.playerTag}-${event.type}-${index}`} className="data-surface flex gap-3 p-4"><div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">{eventIcon(event.type)}</div><div className="min-w-0 flex-1"><p><Link to="/players" search={{ tag: event.playerTag }} className="font-medium hover:text-primary">{event.playerName}</Link> <span className="text-muted-foreground">{eventText(event, t)}</span></p><p className="mt-1 text-xs text-muted-foreground">{formatDate(event.recordedAt, locale, t)} · {event.playerTag}</p></div></div>)}
-              </div>
-              {!filteredEvents.length ? <EmptyState title={t("club.noChanges")} detail={t("club.noChangesDetail")} /> : null}
-            </TabsContent>
-          </Tabs>
+            <aside className="flex min-w-0 flex-col gap-4">
+              {history ? (
+                <Card>
+                  <CardBody>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                      {[
+                        { Icon: Users, label: t("club.activeRoster"), value: history.summary.activeMembers, tone: "text-info" },
+                        { Icon: UserPlus, label: t("club.joins"), value: history.summary.joins, tone: "text-positive" },
+                        { Icon: UserMinus, label: t("club.leaves"), value: history.summary.leaves, tone: "text-negative" },
+                        { Icon: ShieldCheck, label: t("club.roleMoves"), value: history.summary.roleChanges, tone: "text-info" },
+                        { Icon: history.summary.trophyChange >= 0 ? TrendingUp : TrendingDown, label: t("club.memberMovement"), value: `${history.summary.trophyChange >= 0 ? "+" : ""}${trophies(history.summary.trophyChange)}`, tone: history.summary.trophyChange >= 0 ? "text-positive" : "text-negative" },
+                      ].map(({ Icon, label, value, tone }) => (
+                        <div key={label} className="min-w-0">
+                          <p className="flex items-center gap-1.5 text-label uppercase text-muted-foreground"><Icon className={`size-3.5 ${tone}`} aria-hidden />{label}</p>
+                          <p className="text-stat tabular-nums">{value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </CardBody>
+                </Card>
+              ) : null}
+              {history ? <HistoryChart history={history} /> : null}
+            </aside>
+          </div>
         </>
       ) : null}
 
       <CommunityActivity data={communityQuery.data} />
-    </div>
+    </Page>
   );
 }
 
@@ -399,5 +497,5 @@ function ClubShareButton({ name, tag, t }: { name: string; tag: string; t: Trans
     }
     window.setTimeout(() => setLabel(null), 1800);
   }
-  return <Button type="button" size="sm" variant="outline" onClick={() => void share()}><Share2 /> {label || t("common.share")}</Button>;
+  return <Button variant="secondary" onClick={() => void share()} icon={<Share2 />}>{label || t("common.share")}</Button>;
 }

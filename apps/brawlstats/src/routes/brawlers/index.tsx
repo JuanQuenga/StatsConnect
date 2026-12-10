@@ -1,11 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button, FilterBar, Input, Page, PageHeader, Select } from "@statsconnect/site-ui";
+import { Search } from "lucide-react";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { brawlerBorderUrl, brawlerPortraitUrl } from "@/lib/artwork";
@@ -76,26 +73,26 @@ function BrawlersPage() {
   const update = (patch: Partial<BrawlersSearch>) => void navigate({ search: { ...search, ...patch }, replace: true });
 
   return (
-    <div className="page-shell">
-      <header className="page-intro">
-        <h1 className="font-display text-4xl md:text-5xl">{t("brawlers.title")}</h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">
-          {t("brawlers.description")}
-        </p>
-      </header>
+    <Page className="flex flex-col gap-4">
+      <PageHeader title={t("brawlers.title")} description={t("brawlers.description")} />
 
-      <div className="data-surface grid grid-cols-2 gap-3 p-3 lg:grid-cols-5">
-        <Input value={search.q || ""} onChange={(event) => update({ q: event.target.value || undefined })} placeholder={t("brawlers.search")} aria-label={t("brawlers.search")} className="col-span-2 md:col-span-1 lg:col-span-2" />
-        <FilterSelect label={t("brawlers.allRoles")} value={search.role || "all"} options={roles} onChange={(role) => update({ role: role === "all" ? undefined : role })} />
-        <FilterSelect label={t("brawlers.allRarities")} value={search.rarity || "all"} options={rarities} onChange={(rarity) => update({ rarity: rarity === "all" ? undefined : rarity })} />
-        <FilterSelect label={t("brawlers.sortName")} value={search.sort || "name"} options={["win", "use", "picks"]} labels={{ win: t("brawlers.sortWin"), use: t("brawlers.sortUse"), picks: t("brawlers.sortSamples") }} onChange={(sort) => update({ sort: sort as BrawlersSearch["sort"] })} />
-        <FilterSelect label={t("common.allTrophies")} value={trophyBucket} options={["0-499", "500-999", "1000+"]} labels={{ "0-499": t("common.trophyRange", { range: "0–499" }), "500-999": t("common.trophyRange", { range: "500–999" }), "1000+": t("common.trophyRange", { range: "1,000+" }) }} onChange={(trophy) => update({ trophy: trophy as TrophyBucket })} />
-      </div>
+      <FilterBar
+        label={t("brawlers.search")}
+        filters={
+          <>
+            <FilterSelect label={t("brawlers.allRoles")} value={search.role || "all"} options={roles} onChange={(role) => update({ role: role === "all" ? undefined : role })} />
+            <FilterSelect label={t("brawlers.allRarities")} value={search.rarity || "all"} options={rarities} onChange={(rarity) => update({ rarity: rarity === "all" ? undefined : rarity })} />
+            <FilterSelect label={t("brawlers.sortName")} value={search.sort || "name"} allValue="name" options={["win", "use", "picks"]} labels={{ win: t("brawlers.sortWin"), use: t("brawlers.sortUse"), picks: t("brawlers.sortSamples") }} onChange={(sort) => update({ sort: sort as BrawlersSearch["sort"] })} />
+            <FilterSelect label={t("common.allTrophies")} value={trophyBucket} options={["0-499", "500-999", "1000+"]} labels={{ "0-499": t("common.trophyRange", { range: "0–499" }), "500-999": t("common.trophyRange", { range: "500–999" }), "1000+": t("common.trophyRange", { range: "1,000+" }) }} onChange={(trophy) => update({ trophy: trophy as TrophyBucket })} />
+          </>
+        }
+        search={<Input size="sm" type="search" icon={<Search />} value={search.q || ""} onChange={(event) => update({ q: event.target.value || undefined })} placeholder={t("brawlers.search")} aria-label={t("brawlers.search")} />}
+      />
 
       {catalogQuery.isLoading || metaQuery.isLoading ? <PageStatus tone="loading">{t("brawlers.loading")}</PageStatus> : null}
       {catalogQuery.error || metaQuery.error ? <PageStatus tone="error">{(catalogQuery.error || metaQuery.error) instanceof Error ? (catalogQuery.error || metaQuery.error)?.message : t("brawlers.loadFailed")}</PageStatus> : null}
 
-      <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-caption text-muted-foreground">
         <p>{t("brawlers.released", { count: rows.length })}</p>
         <p>{t("brawlers.observed", { samples: trophies(metaQuery.data?.sampleSize || 0), minimum: metaQuery.data?.minPicks || 25 })}</p>
       </div>
@@ -107,54 +104,58 @@ function BrawlersPage() {
         className="mx-auto max-w-4xl px-4 text-muted-foreground sm:px-6"
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {visibleRows.map((brawler) => {
           const stat = stats.get(brawler.id);
           const eligible = (stat?.picks || 0) >= (metaQuery.data?.minPicks || 25);
           return (
-            <Link key={brawler.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(brawler.id) }} className="group block">
-              <Card className="h-full gap-0 overflow-hidden py-0 transition group-hover:ring-primary/60">
-                <div className="relative aspect-[3/2] overflow-hidden" style={{ background: `linear-gradient(145deg, ${brawler.color}55, #101926 72%)` }}>
-                  <ImageWithFallback src={brawlerPortraitUrl(brawler.id)} fallbackSrc={brawlerBorderUrl(brawler.id)} alt={brawler.name} className="h-full w-full object-cover object-center transition group-hover:scale-[1.03]" loading="lazy" />
-                  <Badge className="absolute top-3 left-3" style={{ background: brawler.color, color: "#08101a" }}>{brawler.rarity}</Badge>
-                </div>
-                <div className="p-3 sm:p-4">
-                  <div className="flex items-start justify-between gap-2 sm:gap-3">
-                    <div className="min-w-0"><h2 className="font-display text-xl sm:text-2xl">{brawler.name}</h2><p className="text-xs text-muted-foreground">{brawler.role}</p></div>
-                    {eligible ? <span className="shrink-0 text-right text-xs whitespace-nowrap"><strong className="block text-primary">{formatPercent(stat?.winRate || 0)}</strong><span className="text-muted-foreground">{t("meta.winRate")}</span></span> : null}
+            <li key={brawler.id}>
+              <Link to="/brawlers/$brawlerId" params={{ brawlerId: String(brawler.id) }} className="group flex h-full flex-col overflow-hidden rounded-card border border-border bg-card transition-colors hover:border-input hover:bg-secondary">
+                <ImageWithFallback src={brawlerPortraitUrl(brawler.id)} fallbackSrc={brawlerBorderUrl(brawler.id)} alt={brawler.name} className="aspect-[3/2] w-full bg-secondary object-cover object-center" loading="lazy" />
+                <div className="flex flex-1 flex-col p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="truncate font-semibold">{brawler.name}</h2>
+                      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: brawler.color }} aria-hidden />
+                        <span className="truncate">{brawler.rarity} · {brawler.role}</span>
+                      </p>
+                    </div>
+                    {eligible ? <span className="shrink-0 text-right text-caption whitespace-nowrap"><strong className="block text-sm tabular-nums">{formatPercent(stat?.winRate || 0)}</strong><span className="text-sc-fg-3">{t("meta.winRate")}</span></span> : null}
                   </div>
-                  <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{brawler.description}</p>
-                  <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground sm:gap-4">
+                  <p className="mt-2 line-clamp-2 text-caption text-muted-foreground">{brawler.description}</p>
+                  <div className="mt-auto flex flex-wrap gap-x-3 gap-y-0.5 border-t border-border pt-2 text-caption text-sc-fg-3 tabular-nums">
                     <span className="whitespace-nowrap">{eligible ? t("brawlers.use", { rate: formatPercent(stat?.useRate || 0) }) : t("brawlers.earlySample")}</span>
                     <span className="whitespace-nowrap">{t("brawlers.picks", { count: trophies(stat?.picks || 0) })}</span>
                   </div>
                 </div>
-              </Card>
-            </Link>
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
       {visibleRows.length < rows.length ? (
         <div className="flex justify-center">
-          <Button type="button" variant="outline" onClick={() => setVisibleCount((count) => count + brawlerPageSize)}>
+          <Button variant="secondary" onClick={() => setVisibleCount((count) => count + brawlerPageSize)}>
             {t("common.load")} {Math.min(brawlerPageSize, rows.length - visibleRows.length)} {t("common.brawlers").toLocaleLowerCase()}
           </Button>
         </div>
       ) : null}
       {!rows.length && !catalogQuery.isLoading ? <EmptyState title={t("brawlers.noMatches")} /> : null}
-    </div>
+    </Page>
   );
 }
 
-function FilterSelect({ label, value, options, labels = {}, onChange }: { label: string; value: string; options: string[]; labels?: Record<string, string>; onChange: (value: string) => void }) {
+function FilterSelect({ label, value, options, labels = {}, allValue = "all", onChange }: { label: string; value: string; options: string[]; labels?: Record<string, string>; allValue?: string; onChange: (value: string) => void }) {
   return (
-    <Select value={value} onValueChange={(next) => onChange(next || "all")}>
-      <SelectTrigger className="h-9 w-full" aria-label={label}><SelectValue>{value === "all" || value === "name" ? label : labels[value] || value}</SelectValue></SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
-        <SelectItem value={value === "name" ? "name" : "all"}>{label}</SelectItem>
-        {options.map((option) => <SelectItem key={option} value={option}>{labels[option] || option}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <Select
+      size="sm"
+      label={label}
+      showLabel={false}
+      value={value}
+      onValueChange={(next) => onChange(next || allValue)}
+      options={[{ value: allValue, label }, ...options.map((option) => ({ value: option, label: labels[option] || option }))]}
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { abilityImageUrl } from "./artwork.ts";
+import { FALLBACK_RARITY_COLOR } from "./content-colors.ts";
 import type {
   BattleLogItem,
   BrawlerCatalogItem,
@@ -101,6 +102,7 @@ export function createBrawlDataModule(configuration: DataModuleConfiguration) {
     path: string,
     parameters: Readonly<Record<string, string | number | undefined>>,
     normalize: (payload: unknown) => T,
+    signal?: AbortSignal,
   ): Promise<T> {
     if (!siteUrl) {
       throw new BrawlDataError(
@@ -126,8 +128,9 @@ export function createBrawlDataModule(configuration: DataModuleConfiguration) {
 
     let response: Response;
     try {
-      response = await fetchAdapter(url.toString(), { headers: { Accept: "application/json" } });
+      response = await fetchAdapter(url.toString(), { headers: { Accept: "application/json" }, signal });
     } catch (cause) {
+      if (signal?.aborted) throw cause;
       throw new BrawlDataError("The Game Site could not reach the Brawl Stars data source.", {
         kind: "transport",
         status: 503,
@@ -211,9 +214,9 @@ export function createBrawlDataModule(configuration: DataModuleConfiguration) {
       queryFn: () => acquire("api/player", { tag: requiredString(tag, "player tag") }, normalizePlayer),
       staleTime: freshness.player,
     }),
-    playerSearch: (search: string, limit: number) => queryOptions({
+    playerSearch: (search: string, limit: number, externalSignal?: AbortSignal) => queryOptions({
       queryKey: cache.playerSearch(search, limit),
-      queryFn: () => acquire("api/player-search", { q: search, limit }, object<PlayerSearchResponse>),
+      queryFn: ({ signal }) => acquire("api/player-search", { q: search, limit }, object<PlayerSearchResponse>, externalSignal ?? signal),
       staleTime: freshness.player,
     }),
     playerHistory: (tag: string | null, revision?: number) => queryOptions({
@@ -367,7 +370,7 @@ function normalizeAbilities(value: unknown, kind: "gadgets" | "star-powers") {
 
 function validColor(value: unknown) {
   const color = stringValue(value);
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : "#f5c85b";
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : FALLBACK_RARITY_COLOR;
 }
 
 function cleanDescription(value: string) {

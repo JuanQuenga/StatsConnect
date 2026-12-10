@@ -6,7 +6,7 @@ import { brawlerAssetCacheControl } from "./brawler-asset-cache.ts";
 
 type NextFunction = (error?: unknown) => void;
 
-const prefixes = ["/assets/brawlers/3d", "/bs/assets/brawlers/3d"] as const;
+const prefixes = ["/assets/brawlers/3d", "/brawl-stars/assets/brawlers/3d"] as const;
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const allowedPath = /^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:bin|glb|json|png|webp)$/;
 const contentTypes: Readonly<Record<string, string>> = {

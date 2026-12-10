@@ -5,7 +5,7 @@ const DEFAULT_ALIAS = "statsconnect-phone.vercel.app";
 const DEFAULT_ORG_ID = "team_Mirov75riY8BJ2GfBHSoTDDz";
 const DEFAULT_PROJECT_ID = "prj_jpclsnlfMxN1vKk3E1evvomloQK4";
 const DEFAULT_SCOPE = "juanquengas-projects";
-const PHONE_PREVIEW_ROUTES: readonly string[] = ["/", "/bs/", "/cr/", "/cr/leaderboards"];
+const PHONE_PREVIEW_ROUTES: readonly string[] = ["/", "/brawl-stars/", "/clash-royale/", "/clash-royale/leaderboards"];
 
 export function deploymentUrlFromOutput(output: string): string {
   const matches = output.match(/https:\/\/[a-z0-9][a-z0-9.-]*\.vercel\.app(?:\/[^\s]*)?/gi);

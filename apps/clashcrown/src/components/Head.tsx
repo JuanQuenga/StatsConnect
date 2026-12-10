@@ -1,5 +1,5 @@
-import { Children, isValidElement, useEffect, type ReactNode } from "react";
-import { gameRoutePath } from "@statsconnect/site-nav";
+import { Children, isValidElement, type ReactNode } from "react";
+import { useDocumentHead, type DocumentMeta } from "@/lib/documentHead";
 
 type HeadProps = { children: ReactNode };
 type HeadElementProps = {
@@ -10,7 +10,6 @@ type HeadElementProps = {
   rel?: string;
   href?: string;
 };
-type MetaValue = { attribute: "name" | "property"; key: string; content: string };
 
 function textContent(value: ReactNode): string {
   return Children.toArray(value).filter((item): item is string | number => (
@@ -18,9 +17,14 @@ function textContent(value: ReactNode): string {
   )).join("");
 }
 
+/**
+ * Next.js-style `<Head>` shim for legacy-frame pages. Network Shell routes call
+ * `useDocumentHead` directly; this only translates the `<title>`, `<meta>` and
+ * canonical `<link>` children into that hook. Retires with the last legacy page.
+ */
 export default function Head({ children }: HeadProps) {
   let title: string | undefined;
-  const meta: MetaValue[] = [];
+  const meta: DocumentMeta[] = [];
   let canonical: string | undefined;
 
   for (const child of Children.toArray(children)) {
@@ -32,55 +36,6 @@ export default function Head({ children }: HeadProps) {
     if (child.props.property) meta.push({ attribute: "property", key: child.props.property, content: child.props.content });
   }
 
-  const metaSignature = JSON.stringify(meta);
-
-  useEffect(() => {
-    const previousTitle = document.title;
-    if (title) document.title = title;
-
-    const changes = meta.map((item) => {
-      const existing = Array.from(document.head.querySelectorAll("meta")).find(
-        (element) => element.getAttribute(item.attribute) === item.key,
-      );
-      const element = existing ?? document.createElement("meta");
-      const previousContent = existing?.getAttribute("content") ?? null;
-
-      if (!existing) {
-        element.setAttribute(item.attribute, item.key);
-        document.head.append(element);
-      }
-      element.setAttribute("content", item.content);
-      return { element, created: !existing, previousContent };
-    });
-
-    const existingCanonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    const canonicalElement = canonical ? (existingCanonical ?? document.createElement("link")) : null;
-    const previousCanonical = existingCanonical?.getAttribute("href") ?? null;
-    if (canonicalElement && canonical) {
-      if (!existingCanonical) {
-        canonicalElement.rel = "canonical";
-        document.head.append(canonicalElement);
-      }
-      canonicalElement.href = new URL(
-        gameRoutePath("clash-royale", import.meta.env.BASE_URL, window.location.hostname, canonical),
-        window.location.origin,
-      ).toString();
-    }
-
-    return () => {
-      if (title) document.title = previousTitle;
-      for (const change of changes) {
-        if (change.created) change.element.remove();
-        else if (change.previousContent === null) change.element.removeAttribute("content");
-        else change.element.setAttribute("content", change.previousContent);
-      }
-      if (canonicalElement) {
-        if (!existingCanonical) canonicalElement.remove();
-        else if (previousCanonical === null) canonicalElement.removeAttribute("href");
-        else canonicalElement.setAttribute("href", previousCanonical);
-      }
-    };
-  }, [title, metaSignature, canonical]);
-
+  useDocumentHead({ title, meta, canonical });
   return null;
 }

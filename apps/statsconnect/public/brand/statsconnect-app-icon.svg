@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="180" y1="60" x2="860" y2="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#27244A" />
+      <stop offset="100%" stop-color="#111022" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="14%" r="68%">
+      <stop offset="0%" stop-color="#6B64B8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#111022" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)" />
+  <rect width="1024" height="1024" fill="url(#glow)" />
+  <g transform="translate(112 112) scale(12.5)">
+    <rect x="10" y="10" width="16" height="16" rx="5.5" fill="#8A91B8" />
+    <rect x="38" y="38" width="16" height="16" rx="5.5" fill="#8A91B8" />
+    <path d="M 38 10 H 48.5 C 51.54 10 54 12.46 54 15.5 V 26 C 54 29.04 51.54 31.5 48.5 31.5 H 41.5 C 36 31.5 31.5 36 31.5 41.5 V 48.5 C 31.5 51.54 29.04 54 26 54 H 15.5 C 12.46 54 10 51.54 10 48.5 V 38 C 10 34.96 12.46 32.5 15.5 32.5 H 22.5 C 28 32.5 32.5 28 32.5 22.5 V 15.5 C 32.5 12.46 34.96 10 38 10 Z" fill="#FFFFFF" />
+  </g>
+</svg>

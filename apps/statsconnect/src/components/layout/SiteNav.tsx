@@ -4,7 +4,6 @@ import {
   type SiteNavigationLinkAdapterProps,
 } from "@statsconnect/site-nav";
 import { useStatsConnectAuth } from "@statsconnect/auth";
-import { Mark, Wordmark } from "@/components/brand/Mark";
 
 const links = [
   { href: "/", label: "Lobby" },
@@ -12,7 +11,7 @@ const links = [
   { href: "/settings/connections", label: "Settings" },
 ] as const;
 
-function StatsConnectLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
+export function StatsConnectLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const active = href === "/" ? pathname === href : pathname.startsWith(href);
@@ -38,7 +37,6 @@ export function SiteNav() {
   const auth = useStatsConnectAuth();
   return (
     <SiteNavigation
-      accentColor="var(--ambient)"
       currentSite="statsconnect"
       account={auth.account ? {
         avatarUrl: auth.account.image ?? undefined,
@@ -55,12 +53,6 @@ export function SiteNav() {
       profiles={auth.profiles}
       linkAdapter={StatsConnectLink}
       links={links}
-      brand={
-        <Link to="/" aria-label="StatsConnect home" className="flex items-center gap-3">
-          <Mark className="size-9" />
-          <Wordmark className="hidden sm:inline" />
-        </Link>
-      }
     />
   );
 }

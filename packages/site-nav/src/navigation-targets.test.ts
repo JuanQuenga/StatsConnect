@@ -6,11 +6,11 @@ import { gameAssetHref, gameDestinationHref, gameSwitcherHref } from "./navigati
 test("the Game Switcher sends game selections straight to same-origin game routes", () => {
   assert.equal(
     gameSwitcherHref("brawl-stars", "https://hub.example.test/"),
-    "https://hub.example.test/bs/",
+    "https://hub.example.test/brawl-stars/",
   );
   assert.equal(
     gameSwitcherHref("clash-royale", "https://hub.example.test"),
-    "https://hub.example.test/cr/",
+    "https://hub.example.test/clash-royale/",
   );
 });
 
@@ -20,14 +20,14 @@ test("the Game Switcher links saved profiles straight to their canonical routes"
       { game: "brawl-stars", tag: "#2ygy", name: "Harmiox" },
       "https://hub.example.test",
     ),
-    "https://hub.example.test/bs/players?tag=2YGY",
+    "https://hub.example.test/brawl-stars/players?tag=2YGY",
   );
   assert.equal(
     gameSwitcherHref(
       { game: "clash-royale", tag: "  #ABC123  ", name: "Linda" },
       "https://hub.example.test",
     ),
-    "https://hub.example.test/cr/players/ABC123",
+    "https://hub.example.test/clash-royale/players/ABC123",
   );
 });
 
@@ -41,20 +41,23 @@ test("the Game Switcher returns Hub selections to the Hub", () => {
 test("the Game Switcher uses the production Hub when no origin is configured", () => {
   assert.equal(
     gameSwitcherHref("brawl-stars"),
-    "https://bs.statsconnect.app/",
+    "https://statsconnect.app/brawl-stars/",
   );
 });
 
-test("production navigation uses game subdomains and root-level player routes", () => {
-  assert.equal(gameSwitcherHref("clash-royale"), "https://cr.statsconnect.app/");
-  assert.equal(gameSwitcherHref("statsconnect", "https://cr.statsconnect.app"), "https://statsconnect.app/");
-  assert.equal(gameDestinationHref("clash-royale", "#ABC"), "https://cr.statsconnect.app/players/ABC");
-  assert.equal(gameDestinationHref("brawl-stars", "#ABC"), "https://bs.statsconnect.app/players?tag=ABC");
-  assert.equal(gameSwitcherHref("clash-royale", "https://bs.statsconnect.app"), "https://cr.statsconnect.app/");
-  assert.equal(gameAssetHref("clash-royale", { applicationOrigin: "https://cr.statsconnect.app", applicationShell: true }), "https://cr.statsconnect.app/cr/");
+test("production navigation stays on statsconnect.app with a path per game", () => {
+  assert.equal(gameSwitcherHref("clash-royale"), "https://statsconnect.app/clash-royale/");
+  assert.equal(gameDestinationHref("clash-royale", "#ABC"), "https://statsconnect.app/clash-royale/players/ABC");
+  assert.equal(gameDestinationHref("brawl-stars", "#ABC"), "https://statsconnect.app/brawl-stars/players?tag=ABC");
+  assert.equal(gameAssetHref("clash-royale", { applicationOrigin: "https://statsconnect.app", applicationShell: true }), "https://statsconnect.app/clash-royale/");
 });
 
-test("game assets stay local for standalone root and /cr deployments", () => {
+test("links built on a retired game subdomain go to the one origin", () => {
+  assert.equal(gameSwitcherHref("statsconnect", "https://cr.statsconnect.app"), "https://statsconnect.app/");
+  assert.equal(gameSwitcherHref("clash-royale", "https://bs.statsconnect.app"), "https://statsconnect.app/clash-royale/");
+});
+
+test("game assets stay local for standalone root and prefixed deployments", () => {
   assert.equal(
     gameAssetHref("clash-royale", {
       currentPathname: "/news",
@@ -64,10 +67,10 @@ test("game assets stay local for standalone root and /cr deployments", () => {
   );
   assert.equal(
     gameAssetHref("clash-royale", {
-      currentPathname: "/cr/news",
+      currentPathname: "/clash-royale/news",
       currentSite: "clash-royale",
     }) + "apple-touch-icon-blue.png",
-    "/cr/apple-touch-icon-blue.png",
+    "/clash-royale/apple-touch-icon-blue.png",
   );
 });
 
@@ -76,9 +79,9 @@ test("game assets use the unified application origin when the shell mounts a gam
     gameAssetHref("clash-royale", {
       applicationOrigin: "https://stats.example.test",
       applicationShell: true,
-      currentPathname: "/cr/news",
+      currentPathname: "/clash-royale/news",
       currentSite: "clash-royale",
     }) + "apple-touch-icon-blue.png",
-    "https://stats.example.test/cr/apple-touch-icon-blue.png",
+    "https://stats.example.test/clash-royale/apple-touch-icon-blue.png",
   );
 });

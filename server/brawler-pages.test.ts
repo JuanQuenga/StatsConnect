@@ -11,7 +11,7 @@ import {
   parseBrawlerCatalog,
 } from "./brawler-pages.ts";
 import { siteCacheControl } from "./site-pages.ts";
-import { buildRobotsTxt } from "../scripts/seo-files.ts";
+import { buildSitemapIndex } from "../scripts/seo-files.ts";
 
 const repositoryRoot = process.cwd();
 let fixtureRoot: string;
@@ -61,7 +61,7 @@ test("a brawler document carries its own metadata and the page's catalog content
   assert.ok(page);
   assert.equal(page.cacheControl, siteCacheControl);
   assert.match(page.html, /<title>Shelly: best maps, counters &amp; win rate · Brawl Stars · StatsConnect<\/title>/);
-  assert.ok(page.html.includes('<link rel="canonical" href="https://bs.statsconnect.app/brawlers/16000000" />'));
+  assert.ok(page.html.includes('<link rel="canonical" href="https://statsconnect.app/brawl-stars/brawlers/16000000" />'));
   assert.equal((page.html.match(/<title>/g) ?? []).length, 1);
   assert.equal((page.html.match(/<meta name="description"/g) ?? []).length, 1);
   assert.equal((page.html.match(/<h1>/g) ?? []).length, 1);
@@ -79,9 +79,8 @@ test("unknown brawlers are not found, and an unreachable catalog still serves th
   assert.ok(fallback.html.includes('<div id="root"></div>'));
 });
 
-test("the brawler sitemap lists each brawler once and robots advertises it on the Brawl host only", () => {
+test("the brawler sitemap lists each brawler once and the sitemap index advertises it under /brawl-stars", () => {
   const xml = brawlerSitemapXml(parseBrawlerCatalog(payload));
-  assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), ["https://bs.statsconnect.app/brawlers/16000000"]);
-  assert.ok(buildRobotsTxt("bs").includes("Sitemap: https://bs.statsconnect.app/sitemap-brawlers.xml\n"));
-  assert.ok(!buildRobotsTxt("cr").includes("sitemap-brawlers"));
+  assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), ["https://statsconnect.app/brawl-stars/brawlers/16000000"]);
+  assert.ok(buildSitemapIndex().includes("<loc>https://statsconnect.app/brawl-stars/sitemap-brawlers.xml</loc>"));
 });

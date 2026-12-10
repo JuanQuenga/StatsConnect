@@ -1,13 +1,18 @@
 import Link from "@/components/Link";
 import Image from "@/components/Image";
-import { ProfileSearch } from "@/components/portfolio/ProfileSearch";
-import { supportedLocales, useI18n, type Locale } from "@/lib/i18n";
+import { supportedLocales, useI18n, type Locale, type MessageKey } from "@/lib/i18n";
 import { useRouterState } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { useConvex } from "convex/react";
 import {
   SiteNavigation,
   siteNavigationLanguages,
+  type OmnisearchItem,
+  type OmnisearchProvider,
   type SiteNavigationLinkAdapterProps,
 } from "@statsconnect/site-nav";
+import { usePersonalization } from "@/components/personalization/PersonalizationProvider";
+import { isConvexConfigured, searchClansAction, searchPlayersQuery } from "@/lib/convex";
 import { useStatsConnectAuth } from "@statsconnect/auth";
 import { CommunityLinks, CommunityRequest } from "@statsconnect/monetization";
 
@@ -39,7 +44,7 @@ function arenaTransitionFor(pathname: string): string {
   return arenaRouteState.transitionClass;
 }
 
-function ClashRoyaleLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
+export function ClashRoyaleLink({ children, className, href, onNavigate }: SiteNavigationLinkAdapterProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const active = href === "/" ? pathname === href : pathname.startsWith(href);
 
@@ -50,11 +55,79 @@ function ClashRoyaleLink({ children, className, href, onNavigate }: SiteNavigati
   );
 }
 
-export function Layout({ children, variant = "profile" }: { children: React.ReactNode; variant?: "home" | "profile" }) {
+/**
+ * Omnisearch name search for Clash Royale: the player directory (the same
+ * query the profile search uses) plus the official clan search behind
+ * `/clans/search`. Both go through the Platform Backend, which caches clan
+ * searches for five minutes.
+ */
+export function useClashOmnisearchProviders(formatNumber: (value: number) => string): readonly OmnisearchProvider[] {
+  const convex = useConvex();
+  return useMemo(() => {
+    if (!isConvexConfigured || !convex) return [];
+    return [{
+      game: "clash-royale",
+      search: async (query, signal) => {
+        // A `#tag` already gets "open tag" rows; only names go to clan search.
+        const clanQuery = !query.startsWith("#") && query.length >= 3;
+        const [players, clans] = await Promise.all([
+          convex.query(searchPlayersQuery, { query, limit: 6 }),
+          clanQuery
+            ? convex.action(searchClansAction, { name: query, limit: 5 }).then(
+                (payload) => payload.results.data.items ?? [],
+                () => [],
+              )
+            : Promise.resolve([]),
+        ]);
+        if (signal.aborted) return [];
+        const items: OmnisearchItem[] = players.players.map((hit) => ({
+          game: "clash-royale",
+          entity: "player",
+          tag: hit.tag,
+          name: hit.name,
+          detail: [`Player · #${hit.tag}`, hit.clanName, hit.trophies ? `${formatNumber(hit.trophies)} trophies` : null].filter(Boolean).join(" · "),
+        }));
+        for (const clan of clans) {
+          const tag = clan.tag.replace(/^#/, "");
+          items.push({
+            game: "clash-royale",
+            entity: "group",
+            tag,
+            name: clan.name,
+            detail: [`Clan · #${tag}`, typeof clan.members === "number" ? `${clan.members}/50` : null].filter(Boolean).join(" · "),
+          });
+        }
+        if (clanQuery) {
+          items.push({
+            game: "clash-royale",
+            entity: "group",
+            tag: "",
+            name: `All clans named “${query}”`,
+            detail: "Clan search",
+            path: `/clans/search?name=${encodeURIComponent(query)}`,
+          });
+        }
+        return items;
+      },
+    }];
+  }, [convex, formatNumber]);
+}
+
+/**
+ * The shared Site Navigation for every Clash Royale route, in both the legacy
+ * frame and the Network Shell frame.
+ */
+export function ClashSiteNavigation() {
   const auth = useStatsConnectAuth();
-  const { locale, setLocale, t } = useI18n();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const arenaTransitionClass = arenaTransitionFor(pathname);
+  const { formatNumber, locale, setLocale, t } = useI18n();
+  const personalization = usePersonalization();
+  const omnisearchProviders = useClashOmnisearchProviders(formatNumber);
+  const omnisearchRecent = useMemo<OmnisearchItem[]>(() => personalization.recents.map((recent) => ({
+    game: "clash-royale",
+    entity: recent.kind === "clans" ? "group" : "player",
+    tag: recent.tag,
+    name: recent.name,
+  })), [personalization.recents]);
 
   const navItems = [
     { href: "/", label: t("nav.home"), icon: <Image src="/images/icons/blue-wide.png" alt="" width={27} height={27} /> },
@@ -68,6 +141,49 @@ export function Layout({ children, variant = "profile" }: { children: React.Reac
   ];
 
   return (
+    <SiteNavigation
+      currentSite="clash-royale"
+      account={auth.account ? {
+        avatarUrl: auth.account.image ?? undefined,
+        displayName: auth.account.name,
+        email: auth.account.email,
+        onManage: auth.manageAccount,
+        onSignOut: () => void auth.signOut(),
+      } : undefined}
+      authAction={auth.isConfigured && !auth.account && !auth.isLoading ? {
+        label: "Sign in",
+        onClick: () => void auth.signIn(),
+      } : undefined}
+      hubOrigin={statsConnectOrigin}
+      profiles={auth.profiles}
+      linkAdapter={ClashRoyaleLink}
+      links={navItems}
+      language={{
+        label: t("locale.label"),
+        value: locale,
+        options: siteNavigationLanguages.filter((option) => supportedLocales.includes(option.value as Locale)),
+        onChange: (value) => setLocale(value as Locale),
+      }}
+      omnisearch={{
+        providers: omnisearchProviders,
+        recent: omnisearchRecent,
+        labels: locale === "es" ? { placeholder: "Jugador, clan o #etiqueta" } : undefined,
+      }}
+    />
+  );
+}
+
+/**
+ * The legacy arena frame (backdrop, castle wall footer) for routes that have
+ * not moved to the Network Shell yet. Migrated routes are listed in
+ * `src/lib/networkShell.ts` and get `NetworkFrame` from the root route instead.
+ */
+export function Layout({ children, variant = "profile" }: { children: React.ReactNode; variant?: "home" | "profile" }) {
+  const { locale } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const arenaTransitionClass = arenaTransitionFor(pathname);
+
+  return (
     <div className={`site-frame site-frame-clash ${variant === "home" ? "site-frame-home" : ""} ${arenaTransitionClass}`}>
       <div className="site-arena-backdrop" aria-hidden="true" />
       <a
@@ -76,36 +192,7 @@ export function Layout({ children, variant = "profile" }: { children: React.Reac
       >
         Skip to content
       </a>
-      <SiteNavigation
-        accentColor="#4fc8ff"
-        currentSite="clash-royale"
-        account={auth.account ? {
-          avatarUrl: auth.account.image ?? undefined,
-          displayName: auth.account.name,
-          email: auth.account.email,
-          onManage: auth.manageAccount,
-          onSignOut: () => void auth.signOut(),
-        } : undefined}
-        authAction={auth.isConfigured && !auth.account && !auth.isLoading ? {
-          label: "Sign in",
-          onClick: () => void auth.signIn(),
-        } : undefined}
-        hubOrigin={statsConnectOrigin}
-        profiles={auth.profiles}
-        linkAdapter={ClashRoyaleLink}
-        links={navItems}
-        language={{
-          label: t("locale.label"),
-          value: locale,
-          options: siteNavigationLanguages.filter((option) => supportedLocales.includes(option.value as Locale)),
-          onChange: (value) => setLocale(value as Locale),
-        }}
-        renderSearch={(onNavigate) => (
-          <div className="nav-search-tools">
-            <ProfileSearch compact onNavigate={onNavigate} />
-          </div>
-        )}
-      />
+      <ClashSiteNavigation />
       <main id="maincontent" tabIndex={-1}>{children}</main>
       <CommunityRequest
         supportUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_URL}
@@ -118,9 +205,10 @@ export function Layout({ children, variant = "profile" }: { children: React.Reac
   );
 }
 
-const FOOTER_COLUMNS = [
+export const FOOTER_COLUMNS: ReadonlyArray<{ title: string; key?: MessageKey; links: ReadonlyArray<{ href: string; label: string }> }> = [
   {
     title: "Explore",
+    key: "footer.explore",
     links: [
       { href: "/leaderboards", label: "Leaderboards" },
       { href: "/meta", label: "Meta Report" },
@@ -129,6 +217,7 @@ const FOOTER_COLUMNS = [
   },
   {
     title: "Build",
+    key: "footer.build",
     links: [
       { href: "/cards", label: "Card Library" },
       { href: "/decks", label: "Decks" },
@@ -137,6 +226,7 @@ const FOOTER_COLUMNS = [
   },
   {
     title: "Discover",
+    key: "footer.discover",
     links: [
       { href: "/news", label: "News" },
       { href: "/tournaments", label: "Tournaments" },
@@ -199,4 +289,3 @@ function SiteFooter() {
   );
 }
 
-export { ProfileSearch };

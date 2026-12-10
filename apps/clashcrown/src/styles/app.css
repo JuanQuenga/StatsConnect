@@ -1,0 +1,56 @@
+/*
+ * Clash Royale stylesheet entry.
+ *
+ * Phase 3 of the unified network migration (docs/unified-network-architecture.md):
+ * every legacy stylesheet sits in the `legacy` cascade layer, declared after
+ * Tailwind's own layers. That keeps legacy rules above Tailwind utilities, as
+ * they were when unlayered, while unlayered site-ui CSS (`sc-*`) and the
+ * Network Shell glue in `network.css` win over all of it without !important.
+ * Migrated routes delete their legacy rules; src/lib/cssRatchet.test.ts keeps
+ * globals.css, arena.css and the CSS modules shrinking.
+ */
+@layer theme, base, components, utilities, legacy;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./globals.css" layer(legacy);
+@import "./arena.css" layer(legacy);
+@import "./legacy-unlayered.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@font-face {
+  font-family: "Supercell Magic";
+  src: url("/fonts/supercell-webfont.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted-surface);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --font-sans: ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Supercell Magic", ProximaNova, "Proxima Nova", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+

@@ -1,0 +1,48 @@
+{
+  "name": "@statsconnect/site-theme",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./games": "./src/games.ts",
+    "./skins": "./src/skins/index.ts",
+    "./seasons": "./src/seasons/index.ts",
+    "./contrast": "./src/contrast.ts",
+    "./vite-plugin": "./src/vite-plugin.ts",
+    "./virtual": {
+      "types": "./src/virtual.d.ts"
+    },
+    "./tokens.css": "./src/tokens.css",
+    "./shell.css": "./src/shell.css",
+    "./fonts.css": "./src/fonts.css",
+    "./brand/*": "./src/brand/*",
+    "./seasons/*": "./src/seasons/*"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "vite": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "sharp": "^0.35.6",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "wawoff2": "^2.0.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1"
+  }
+}

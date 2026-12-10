@@ -1,5 +1,6 @@
 import { api } from "../packages/backend/convex/_generated/api.js";
 import { mapClanBundle } from "../apps/clashcrown/src/lib/clash/mappers.ts";
+import { siteOrigin } from "../shared/site-routes.ts";
 import { configuredBackend } from "./backend-config.ts";
 import { convexHttpClient, type ProfileIdentity } from "./profile-data.ts";
 import { injectDocumentHead } from "./profile-metadata.ts";
@@ -18,8 +19,8 @@ const policy = (type?: string) => type ? joinPolicy[type.replace(/\s+/g, "").toL
 
 export function clubUrl({ game, tag }: ClubIdentity): string {
   return game === "cr"
-    ? `https://cr.statsconnect.app/clans/${encodeURIComponent(tag)}`
-    : `https://bs.statsconnect.app/clubs?tag=${encodeURIComponent(`#${tag}`)}`;
+    ? `${siteOrigin("cr")}/clans/${encodeURIComponent(tag)}`
+    : `${siteOrigin("bs")}/clubs?tag=${encodeURIComponent(`#${tag}`)}`;
 }
 
 export async function loadClub(identity: ClubIdentity): Promise<ClubSummary> {

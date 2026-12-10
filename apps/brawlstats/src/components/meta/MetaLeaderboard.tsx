@@ -1,18 +1,12 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Button, DataTable, Input, RateBar, Skeleton, rateScale, type DataTableColumn, type SortState } from "@statsconnect/site-ui";
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { BoardRow, BoardSortKey, SortDirection } from "@/lib/meta-board";
-import { cn } from "@/lib/utils";
 import { BrawlerPortrait, brawlerName, signed, TierBadge, type MetaLookups } from "./shared";
 
 const PAGE = 100;
-
-type Column = { key: BoardSortKey; label: string; className?: string };
 
 export function MetaLeaderboard({ rows, lookups, sort, dir, query, selected, onSort, onQuery, onSelect }: {
   rows: BoardRow[];
@@ -30,96 +24,86 @@ export function MetaLeaderboard({ rows, lookups, sort, dir, query, selected, onS
   const needle = query.trim().toLowerCase();
   const filtered = needle ? rows.filter((row) => brawlerName(lookups, row.brawlerId).toLowerCase().includes(needle)) : rows;
   const visible = expanded ? filtered : filtered.slice(0, PAGE);
-  const maxScore = Math.max(1, ...rows.map((row) => row.score));
-  const maxUse = Math.max(0.01, ...rows.map((row) => row.useRate));
-  const columns: Column[] = [
-    { key: "score", label: t("meta.score") },
-    { key: "win", label: t("meta.winRate") },
-    { key: "use", label: t("meta.useRate"), className: "hidden sm:table-cell" },
-    { key: "delta", label: t("meta.useDelta"), className: "hidden sm:table-cell" },
-    { key: "star", label: t("meta.starShort"), className: "hidden md:table-cell" },
-    { key: "picks", label: t("meta.picks"), className: "hidden md:table-cell" },
-  ];
   // Rank always reflects score order, whatever the visible sort.
-  const rank = new Map([...rows].sort((a, b) => b.score - a.score).map((row, index) => [row.brawlerId, index + 1]));
+  const rank = useMemo(() => new Map([...rows].sort((a, b) => b.score - a.score).map((row, index) => [row.brawlerId, index + 1])), [rows]);
+  const useMax = useMemo(() => rateScale(rows.map((row) => row.useRate / 100)), [rows]);
+
+  const columns = useMemo<DataTableColumn<BoardRow>[]>(() => {
+    const metric = (key: BoardSortKey, header: string, cell: (row: BoardRow) => React.ReactNode, extra: Partial<DataTableColumn<BoardRow>> = {}): DataTableColumn<BoardRow> => ({
+      key,
+      header,
+      role: "metric",
+      sortValue: () => 0,
+      cell,
+      ...extra,
+    });
+    return [
+      { key: "rank", header: "#", role: "rank", cell: (row) => <span className="sc-num text-muted-foreground">{rank.get(row.brawlerId)}</span> },
+      {
+        key: "brawler",
+        header: t("meta.brawler"),
+        role: "entity",
+        cell: (row) => (
+          <button
+            type="button"
+            onClick={() => onSelect(row.brawlerId)}
+            aria-pressed={selected === row.brawlerId}
+            className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <BrawlerPortrait id={row.brawlerId} name="" className="size-6" />
+            <span className="min-w-0">
+              <span className={row.qualified ? "block truncate font-medium" : "block truncate font-medium text-muted-foreground"}>{brawlerName(lookups, row.brawlerId)}</span>
+              {!row.qualified ? <span className="block text-caption text-sc-fg-3">{t("meta.lowSample")}</span> : null}
+            </span>
+            <TierBadge tier={row.tier} className="ml-1 max-sm:hidden" />
+          </button>
+        ),
+      },
+      metric("score", t("meta.score"), (row) => row.score.toFixed(1), { primary: true, width: "88px" }),
+      metric("win", t("meta.winRate"), (row) => <RateBar value={row.winRate / 100}>{formatPercent(row.winRate)}</RateBar>, { width: "128px" }),
+      metric("use", t("meta.useRate"), (row) => <RateBar value={row.useRate / 100} kind="usage" max={useMax}>{formatPercent(row.useRate, 2)}</RateBar>, { width: "128px" }),
+      metric("delta", t("meta.useDelta"), (row) => (
+        <span className={row.useDelta === null ? "text-muted-foreground" : row.useDelta >= 0 ? "text-positive" : "text-negative"}>
+          {row.useDelta === null ? "—" : signed(row.useDelta)}
+        </span>
+      ), { width: "96px" }),
+      metric("star", t("meta.starShort"), (row) => formatPercent(row.starRate), { width: "88px" }),
+      metric("picks", t("meta.picks"), (row) => number(row.picks), { width: "96px" }),
+    ];
+  }, [lookups, number, onSelect, rank, selected, t, useMax]);
+
+  const sortState: SortState = { key: sort, direction: dir === "desc" ? "descending" : "ascending" };
 
   return (
-    <div>
-      <label className="relative mb-3 block max-w-xs">
-        <span className="sr-only">{t("meta.searchBrawlers")}</span>
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={t("meta.searchBrawlers")} className="h-10 pl-9" />
-      </label>
-      <div className="overflow-hidden rounded-xl border border-border bg-background/40">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-10 text-center">#</TableHead>
-              <TableHead>{t("meta.brawler")}</TableHead>
-              {columns.map((column) => {
-                const active = sort === column.key;
-                const Icon = !active ? ArrowUpDown : dir === "desc" ? ArrowDown : ArrowUp;
-                return (
-                  <TableHead key={column.key} aria-sort={active ? (dir === "desc" ? "descending" : "ascending") : "none"} className={cn("text-right", column.className)}>
-                    <button
-                      type="button"
-                      onClick={() => onSort(column.key)}
-                      aria-label={t("meta.sortBy", { column: column.label })}
-                      className={cn("ml-auto inline-flex items-center gap-1 rounded px-1 py-0.5 text-right font-semibold outline-none max-sm:leading-tight sm:whitespace-nowrap hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", active ? "text-primary" : "text-muted-foreground")}
-                    >
-                      {column.label}
-                      <Icon className={cn("size-3.5", !active && "opacity-50")} aria-hidden />
-                    </button>
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.map((row) => {
-              const name = brawlerName(lookups, row.brawlerId);
-              return (
-                <TableRow
-                  key={row.brawlerId}
-                  onClick={() => onSelect(row.brawlerId)}
-                  data-state={selected === row.brawlerId ? "selected" : undefined}
-                  className={cn("cursor-pointer", !row.qualified && "opacity-55")}
-                >
-                  <TableCell className="game-rank text-center text-muted-foreground">{rank.get(row.brawlerId)}</TableCell>
-                  <TableCell className="max-sm:whitespace-normal">
-                    <button type="button" onClick={(event) => { event.stopPropagation(); onSelect(row.brawlerId); }} className="flex items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3">
-                      <BrawlerPortrait id={row.brawlerId} name="" className="size-9" />
-                      <span className="min-w-0">
-                        <span className="block font-semibold max-sm:leading-tight sm:truncate">{name}</span>
-                        {!row.qualified ? <span className="block text-[0.6875rem] text-muted-foreground">{t("meta.lowSample")}</span> : null}
-                      </span>
-                      <TierBadge tier={row.tier} className="ml-1 hidden sm:inline-grid" />
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <span className="game-stat text-primary">{row.score.toFixed(1)}</span>
-                    <Bar value={row.score / maxScore} className="bg-primary" />
-                  </TableCell>
-                  <TableCell className={cn("game-stat text-right", row.winRate >= 50 ? "text-foreground" : "text-muted-foreground")}>{formatPercent(row.winRate)}</TableCell>
-                  <TableCell className="hidden text-right sm:table-cell">
-                    <span className="game-stat">{formatPercent(row.useRate, 2)}</span>
-                    <Bar value={row.useRate / maxUse} className="bg-chart-3" />
-                  </TableCell>
-                  <TableCell className={cn("game-stat hidden text-right sm:table-cell", row.useDelta === null ? "text-muted-foreground" : row.useDelta >= 0 ? "text-accent" : "text-destructive")}>
-                    {row.useDelta === null ? "—" : signed(row.useDelta)}
-                  </TableCell>
-                  <TableCell className="game-stat hidden text-right md:table-cell">{formatPercent(row.starRate)}</TableCell>
-                  <TableCell className="game-stat hidden text-right md:table-cell">{number(row.picks)}</TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-        {!visible.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("meta.noMatches", { query })}</p> : null}
-      </div>
+    <div className="flex flex-col gap-3">
+      <Input
+        size="sm"
+        type="search"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        placeholder={t("meta.searchBrawlers")}
+        aria-label={t("meta.searchBrawlers")}
+        icon={<Search />}
+        className="max-w-xs"
+      />
+      <DataTable
+        caption={t("meta.boardTitle")}
+        columns={columns}
+        rows={visible}
+        getRowKey={(row) => String(row.brawlerId)}
+        sort={sortState}
+        manualSort
+        onSortChange={(next) => {
+          if (next && next.key !== "rank" && next.key !== "brawler") onSort(next.key as BoardSortKey);
+          else if (!next) onSort(sort);
+        }}
+        empty={t("meta.noMatches", { query })}
+        expandLabel={(row) => t("common.showDetails", { name: brawlerName(lookups, row.brawlerId) })}
+        detailsLabel={t("common.details")}
+      />
       {filtered.length > PAGE ? (
-        <div className="mt-3 flex justify-center">
-          <Button variant="outline" size="lg" onClick={() => setExpanded((value) => !value)}>
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={() => setExpanded((value) => !value)}>
             {expanded ? t("meta.showTop", { count: PAGE }) : t("meta.showAll", { count: filtered.length })}
           </Button>
         </div>
@@ -128,19 +112,11 @@ export function MetaLeaderboard({ rows, lookups, sort, dir, query, selected, onS
   );
 }
 
-function Bar({ value, className }: { value: number; className: string }) {
-  return (
-    <span aria-hidden className="mt-1 ml-auto block h-1 w-12 overflow-hidden rounded-full bg-secondary sm:w-20">
-      <span className={cn("block h-full rounded-full", className)} style={{ width: `${Math.max(3, Math.min(1, value) * 100)}%` }} />
-    </span>
-  );
-}
-
 export function MetaLeaderboardSkeleton() {
   return (
-    <div className="space-y-2">
-      <Skeleton className="h-10 w-64" />
-      {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}
+    <div className="flex flex-col gap-2">
+      <Skeleton width={256} height={28} />
+      {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} shape="block" height={40} />)}
     </div>
   );
 }

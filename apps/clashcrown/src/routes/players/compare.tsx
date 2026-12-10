@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import PlayerComparePage from "@/pages/players/compare";
+import PlayerComparePage from "@/features/players/PlayerComparePage";
 
 export const Route = createFileRoute("/players/compare")({
   validateSearch: (search: Record<string, unknown>): { a?: string; b?: string } => ({

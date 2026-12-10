@@ -21,8 +21,8 @@ Use this guide to set up, change, deploy, and operate StatsConnect. It matches t
 flowchart TD
   Browser["Browser"] --> Vercel["One Vercel static deployment"]
   Vercel --> Hub["/ — StatsConnect Hub"]
-  Vercel --> Brawl["/bs/* — Brawl Stars experience"]
-  Vercel --> Clash["/cr/* — Clash Royale experience"]
+  Vercel --> Brawl["/brawl-stars/* — Brawl Stars experience"]
+  Vercel --> Clash["/clash-royale/* — Clash Royale experience"]
   Hub --> Convex["One Convex Platform Backend"]
   Brawl --> Convex
   Clash --> Convex
@@ -30,15 +30,15 @@ flowchart TD
   Convex --> ClashAPI["Official Clash Royale API, normally through fixed-egress proxy"]
 ```
 
-The three frontends are independently built, mountable React applications. In production, a persistent Hub application shell loads the matching experience for `/`, `/bs/*`, or `/cr/*`, allowing the Game Switcher to navigate without a document reload. They share navigation and error packages, and they call one Convex backend. The backend keeps Hub, Brawl Stars, and Clash Royale code in separate namespaces so a game can be split out later without first untangling its data model.
+The three frontends are independently built, mountable React applications. In production, a persistent Hub application shell loads the matching experience for `/`, `/brawl-stars/*`, or `/clash-royale/*`, allowing the Game Switcher to navigate without a document reload. They share navigation and error packages, and they call one Convex backend. The backend keeps Hub, Brawl Stars, and Clash Royale code in separate namespaces so a game can be split out later without first untangling its data model.
 
 ## Vocabulary
 
 - **Hub**: the StatsConnect site that owns game discovery, connected profiles, and canonical game destinations.
-- **Game Site**: the Brawl Stars or Clash Royale experience under StatsConnect, each with its own routes and visual design.
+- **Game Site**: the Brawl Stars or Clash Royale experience under StatsConnect, each with its own routes and a Game Skin rendered in the shared Network Shell.
 - **Site Navigation**: the shared network-level navigation from `packages/site-nav`.
 - **Game Switcher**: the control in Site Navigation that links directly to canonical Game Site hosts in production.
-- **Game Destination**: a canonical `bs.statsconnect.app` or `cr.statsconnect.app` URL, optionally for a connected profile.
+- **Game Destination**: a canonical `statsconnect.app/brawl-stars` or `statsconnect.app/clash-royale` URL, optionally for a connected profile.
 - **Platform Backend**: the canonical Convex deployment in `packages/backend`.
 
 Use these names in code, issues, and documentation. See [`CONTEXT.md`](./CONTEXT.md) for the complete domain-language rules.
@@ -53,6 +53,8 @@ Use these names in code, issues, and documentation. See [`CONTEXT.md`](./CONTEXT
 | `packages/backend` | **Canonical** production Convex schema, functions, HTTP routes, and crons |
 | `packages/auth` | Shared account state and the connected-profile Module |
 | `packages/site-nav` | Shared Site Navigation and Game Switcher |
+| `packages/site-theme` | Game registry, Game Skins, Seasons, and Network Shell tokens (data only, no React) |
+| `packages/site-ui` | Shared Network Shell primitives, patterns, and page templates |
 | `packages/site-errors` | Shared React error presentation |
 | `docs/adr` | Accepted architecture decisions |
 | `docs/UNIFIED_DEPLOYMENT.md` | Data consolidation and cutover notes |
@@ -126,6 +128,22 @@ pnpm dev:clashcrown
 
 The root `pnpm dev` runs the canonical backend and Hub together. It does not run both Game Sites.
 
+To run the Hub and both Game Sites together on one local origin, so the Game Switcher works, run:
+
+```sh
+pnpm dev:local
+```
+
+It serves `http://localhost:5173`, with `/brawl-stars/*` and `/clash-royale/*` proxied to their own Vite servers on the next two ports, and uses `CONVEX_URL` from `packages/backend/.env.local` for `VITE_CONVEX_URL`. It needs no certificates and does not change the Convex deployment's `SITE_URL`, so Google sign-in is not set up. Set `VITE_CONVEX_SITE_URL` to point the Brawl Stars HTTP API at another deployment.
+
+Each game is a separate document in `pnpm dev:local`, so switching games there reloads the page. To try the production behaviour, where the application shell switches games in place, build and serve the unified site locally:
+
+```sh
+pnpm preview:local
+```
+
+It runs the unified build with `VITE_CONVEX_URL` from `packages/backend/.env.local`, then serves `dist/` on `http://localhost:4173` with the same page, path and legacy-prefix rules as `vercel.json`. Pass `--no-build` to serve the existing `dist/`. It has no live reload; rerun it after changes.
+
 To publish the exact current checkout for phone review, run:
 
 ```sh
@@ -140,7 +158,7 @@ For mobile browser work across the Hub and both Game Sites, run:
 pnpm dev:mobile
 ```
 
-This starts one HTTPS gateway on port 5173, proxies `/bs/*` and `/cr/*` to their own Vite servers, starts the shared Convex backend, and prints a QR code plus a clickable `.local` URL. It uses `mkcert`, writes ignored certificates and a QR image to `.dev-certs/`, and sets the Convex development deployment's `SITE_URL` to the stable mobile origin so Better Auth accepts the Google callback.
+This starts one HTTPS gateway on port 5173, proxies `/brawl-stars/*` and `/clash-royale/*` to their own Vite servers, starts the shared Convex backend, and prints a QR code plus a clickable `.local` URL. It uses `mkcert`, writes ignored certificates and a QR image to `.dev-certs/`, and sets the Convex development deployment's `SITE_URL` to the stable mobile origin so Better Auth accepts the Google callback.
 
 Mobile mode uses standalone Vite documents behind that one origin, so switching between the Hub and Game Sites performs a full-page navigation. The production build keeps the persistent application shell and in-place switching.
 
@@ -176,7 +194,7 @@ Anything beginning with `VITE_` is compiled into public JavaScript. It must neve
 | --- | --- | --- |
 | `VITE_CONVEX_URL` | All frontends | Canonical `.convex.cloud` client URL; required for live data |
 | `VITE_CONVEX_SITE_URL` | Brawl Stars experience | Optional explicit `.convex.site` HTTP Actions URL |
-| `VITE_STATSCONNECT_ORIGIN` | Game Sites | Hub origin used by Site Navigation; production game links use their canonical hosts, previews retain `/bs/*` and `/cr/*` paths |
+| `VITE_STATSCONNECT_ORIGIN` | Game Sites | Hub origin used by Site Navigation; game links are `/brawl-stars/*` and `/clash-royale/*` on that origin |
 | `NEXT_PUBLIC_CONVEX_URL` | Clash Royale compatibility path | Legacy fallback for `VITE_CONVEX_URL` |
 | `NEXT_PUBLIC_STATSCONNECT_ORIGIN` | Clash Royale compatibility path | Legacy fallback for the Hub origin |
 | `STATSCONNECT_UNIFIED_BUILD` | Vite build only | Sets Game Site base paths and writes all SPAs into root `dist` |
@@ -319,10 +337,11 @@ History is prospective: the Supercell APIs expose current profiles and short bat
 | Clash Royale feature | `apps/clashcrown` | `packages/backend/convex/clash`, unified base path |
 | Cross-site navigation | `packages/site-nav` | All three apps, mobile menu, launch routing |
 | Shared error UI | `packages/site-errors` | All consumers |
+| Seasonal refresh or Game Skin change | `packages/site-theme` | Contrast test, all three apps, Site Navigation |
 | Schema/function/cron | `packages/backend/convex` | Generated types, environment, cost, retention, migration |
 | Production paths/build | root `package.json`, `vercel.json`, Vite configs | All direct and refreshed SPA routes |
 
-Preserve each Game Site's visual system and assets. Shared packages own cross-network behavior, not each site's local layout.
+Every site renders with the Network Shell, per [ADR-0003](./docs/adr/0003-unify-the-network-shell-and-game-skins.md). Put game identity in its Game Skin and seasonal art in the current Season, never as game or Season hex values in app CSS. Until a route has migrated, keep its legacy styles in the app.
 
 ### Verification
 
@@ -370,13 +389,13 @@ ADR 0002 defines the architecture. `scripts/production-delivery.ts` defines the 
 | URL | Artifact |
 | --- | --- |
 | `https://statsconnect.app/` | StatsConnect Hub |
-| `https://bs.statsconnect.app/*` | Brawl Stars experience |
-| `https://cr.statsconnect.app/*` | Clash Royale experience |
+| `https://statsconnect.app/brawl-stars/*` | Brawl Stars experience |
+| `https://statsconnect.app/clash-royale/*` | Clash Royale experience |
 | Production Convex URL | One Platform Backend for all three apps |
 
-`build:unified` writes the Hub shell to `dist/`, the Brawl Stars experience to `dist/bs`, and the Clash Royale experience to `dist/cr`, then generates `dist/application-shell-manifest.json` from the game build manifests. Root Vercel rewrites product visits to the Hub shell. Exact production hostnames select the app with root-relative game router paths. Preview hosts retain path-based `/bs` and `/cr` app switching. `pnpm test:delivery` checks the Adapters against the delivery topology.
+`build:unified` writes the Hub shell to `dist/`, the Brawl Stars experience to `dist/brawl-stars`, and the Clash Royale experience to `dist/clash-royale`, then generates `dist/application-shell-manifest.json` from the game build manifests. Root Vercel rewrites product visits to the Hub shell, and the path prefix selects the experience on every host. `pnpm test:delivery` checks the Adapters against the delivery topology.
 
-Production cross-game navigation loads a new document. Old apex game routes redirect to the matching game host, including `/brawlstars/*` and `/clashroyale/*` aliases. Static assets keep `/bs` and `/cr` namespaces without redirects. Auth, profile, and locale cookies share `.statsconnect.app`; legacy `.juanquenga.com` compatibility remains. Brawl's production host uses a root-scope PWA through host-qualified rewrites while previews retain path scope.
+Cross-game navigation switches in place (ADR-0004). The retired `bs.` and `cr.` hosts and the `/bs/*`, `/cr/*`, `/brawlstars/*` and `/clashroyale/*` paths redirect permanently, page for page. Auth, profile, and locale cookies share `.statsconnect.app`; legacy `.juanquenga.com` compatibility remains. The Brawl install app is scoped to `/brawl-stars/`; the retired Brawl host serves a service worker that unregisters itself and moves open windows to the new address.
 
 The root Vercel project runs normal releases through `pnpm build:vercel`. Preview builds compile the three frontends and application shell without deploying Convex. Production builds deploy the Platform Backend, set its URL for the frontend build, and compile the same mountable applications. Use `.github/workflows/convex-production.yml` only for manual emergency recovery.
 
@@ -477,7 +496,7 @@ Do not run a mutation, import, or deploy just to inspect a problem.
 | Schema deploy fails | New required field conflicts with existing documents; widen, backfill, then narrow |
 | Too many reads/writes | Unbounded query or oversized batch; paginate/schedule smaller batches |
 | OCC conflict | Hot document/write contention; reduce shared writes or shard counters |
-| Crawler looks idle | `https://bs.statsconnect.app/beta`, `https://cr.statsconnect.app/beta`, cron registration, pipeline runs, and fetch logs |
+| Crawler looks idle | `https://statsconnect.app/brawl-stars/beta`, `https://statsconnect.app/clash-royale/beta`, cron registration, pipeline runs, and fetch logs |
 | Costs jump | Function child calls, crawler batch changes, reactive subscriptions, DB I/O, action duration, or egress |
 
 ## Security baseline
@@ -496,7 +515,7 @@ Do not run a mutation, import, or deploy just to inspect a problem.
 
 Use this order when documents disagree:
 
-1. Accepted ADRs, especially [`docs/adr/0002-unify-production-delivery-and-backend.md`](./docs/adr/0002-unify-production-delivery-and-backend.md)
+1. Accepted ADRs (including ADR-0004 for hosts and paths), especially [`docs/adr/0002-unify-production-delivery-and-backend.md`](./docs/adr/0002-unify-production-delivery-and-backend.md) and [`docs/adr/0003-unify-the-network-shell-and-game-skins.md`](./docs/adr/0003-unify-the-network-shell-and-game-skins.md)
 2. Current root scripts/configuration and `packages/backend`
 3. [`docs/SPEC.md`](./docs/SPEC.md) for the current runtime contract
 4. This contributor guide

@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, Crown, Flame } from "lucide-react";
 import type { ReactNode } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, Skeleton } from "@statsconnect/site-ui";
 import { formatPercent } from "@/lib/format";
 import { useI18n, type Translator } from "@/lib/i18n";
 import type { TrophyBucket } from "@/lib/meta";
@@ -11,10 +11,10 @@ import { BrawlerPortrait, brawlerName, signed, type MetaLookups } from "./shared
 
 type Tone = "gold" | "teal" | "rose" | "blue";
 const TONES: Record<Tone, string> = {
-  gold: "text-primary",
-  teal: "text-accent",
-  rose: "text-destructive",
-  blue: "text-chart-3",
+  gold: "text-rank-1",
+  teal: "text-positive",
+  rose: "text-negative",
+  blue: "text-info",
 };
 
 export function MetaPulse({ highlights, lookups, onSelect }: { highlights: MetaHighlights; lookups: MetaLookups; onSelect: (id: number) => void }) {
@@ -30,22 +30,30 @@ export function MetaPulse({ highlights, lookups, onSelect }: { highlights: MetaH
       {tiles.map((tile) => {
         const body = (
           <>
-            <span className={cn("flex items-center gap-1.5 text-[0.8125rem] font-semibold [&_svg]:size-4", TONES[tile.tone])}>{tile.icon}{tile.label}</span>
-            <span className="mt-3 flex items-center gap-3">
-              {tile.row ? <BrawlerPortrait id={tile.row.brawlerId} name="" className="size-12 sm:size-14" /> : <span className="size-12 shrink-0 rounded-lg border border-dashed border-border sm:size-14" />}
+            <span className="flex items-center gap-1.5 text-label uppercase text-muted-foreground [&_svg]:size-3.5">
+              <span className={TONES[tile.tone]}>{tile.icon}</span>
+              {tile.label}
+            </span>
+            <span className="mt-2 flex items-center gap-3">
+              {tile.row ? <BrawlerPortrait id={tile.row.brawlerId} name="" className="size-10" /> : <span className="size-10 shrink-0 rounded-md border border-dashed border-input" />}
               <span className="min-w-0">
-                <span className="block truncate font-display text-lg leading-tight sm:text-xl">{tile.row ? brawlerName(lookups, tile.row.brawlerId) : "—"}</span>
-                <span className={cn("mt-0.5 block text-xs sm:text-sm", tile.row ? "game-stat" : "text-muted-foreground", tile.row && TONES[tile.tone])}>{tile.row ? tile.stat(tile.row) : tile.empty}</span>
+                <span className="block truncate text-title font-semibold">{tile.row ? brawlerName(lookups, tile.row.brawlerId) : "—"}</span>
+                <span className={cn("block text-caption tabular-nums", tile.row ? TONES[tile.tone] : "text-muted-foreground")}>{tile.row ? tile.stat(tile.row) : tile.empty}</span>
               </span>
             </span>
           </>
         );
         return tile.row ? (
-          <button key={tile.key} type="button" onClick={() => onSelect(tile.row!.brawlerId)} className="meta-panel meta-press p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4">
+          <Card
+            key={tile.key}
+            as="button"
+            onClick={() => onSelect(tile.row!.brawlerId)}
+            className="cursor-pointer p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             {body}
-          </button>
+          </Card>
         ) : (
-          <div key={tile.key} className="meta-panel p-3 sm:p-4">{body}</div>
+          <Card key={tile.key} className="p-3">{body}</Card>
         );
       })}
     </div>
@@ -56,10 +64,10 @@ export function MetaPulseSkeleton() {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="meta-panel p-3 sm:p-4">
-          <Skeleton className="h-4 w-24" />
-          <div className="mt-3 flex items-center gap-3"><Skeleton className="size-14 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-5 w-24" /><Skeleton className="h-3 w-20" /></div></div>
-        </div>
+        <Card key={index} className="p-3">
+          <Skeleton width={96} />
+          <div className="mt-2 flex items-center gap-3"><Skeleton shape="block" width={40} height={40} /><div className="flex flex-1 flex-col gap-2"><Skeleton width="70%" /><Skeleton width="50%" /></div></div>
+        </Card>
       ))}
     </div>
   );

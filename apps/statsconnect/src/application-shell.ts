@@ -1,12 +1,13 @@
-import { reportClientError } from "@statsconnect/site-errors";
 import type {
   MountedStatsConnectApplication,
   MountStatsConnectApplication,
 } from "@statsconnect/site-nav";
-import { mountApplication as mountHubApplication } from "./application";
-import { applicationForLocation } from "@statsconnect/site-nav";
+import { applicationForLocation } from "@statsconnect/site-nav/location";
+import { gameSites, hubGame, type GameShellId, type GameSiteShellId } from "@statsconnect/site-theme/games";
 
-type ApplicationId = "statsconnect" | "brawl-stars" | "clash-royale";
+/** Shell IDs from the game registry: the Hub plus every Game Site. */
+type ApplicationId = GameShellId;
+type GameApplicationId = GameSiteShellId;
 
 type ApplicationAssetManifest = {
   entry: string;
@@ -16,13 +17,19 @@ type ApplicationAssetManifest = {
 };
 
 type ApplicationShellManifest = {
-  applications: Record<Exclude<ApplicationId, "statsconnect">, ApplicationAssetManifest>;
+  applications: Record<GameApplicationId, ApplicationAssetManifest>;
   version: 1;
 };
 
+declare global {
+  interface Window {
+    __statsConnectShellManifest?: unknown;
+  }
+}
+
 const manifestUrl = "/application-shell-manifest.json";
 const hubMetadata = {
-  themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? "#08070d",
+  themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? hubGame.themeColor,
   title: document.title,
 };
 
@@ -47,10 +54,7 @@ function isApplicationShellManifest(value: unknown): value is ApplicationShellMa
   const candidate = value as Record<string, unknown>;
   if (candidate.version !== 1 || !candidate.applications || typeof candidate.applications !== "object") return false;
   const applications = candidate.applications as Record<string, unknown>;
-  return (
-    isApplicationAssetManifest(applications["brawl-stars"]) &&
-    isApplicationAssetManifest(applications["clash-royale"])
-  );
+  return gameSites.every((game) => isApplicationAssetManifest(applications[game.shellId]));
 }
 
 function localStylesheets(): HTMLLinkElement[] {
@@ -80,28 +84,37 @@ function showShellError(rootElement: HTMLElement, error: unknown): void {
 export async function startApplicationShell(rootElement: HTMLElement): Promise<void> {
   window.__statsConnectApplicationShell = true;
 
-  const hubStyles = localStylesheets();
-  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>([["statsconnect", hubStyles]]);
-  const modulePromises = new Map<Exclude<ApplicationId, "statsconnect">, Promise<MountStatsConnectApplication>>();
+  const initialStyles = new Set(localStylesheets());
+  const styleLinks = new Map<ApplicationId, HTMLLinkElement[]>();
+  if (initialStyles.size > 0) styleLinks.set(hubGame.shellId, [...initialStyles]);
+  const modulePromises = new Map<ApplicationId, Promise<MountStatsConnectApplication>>();
   let manifestPromise: Promise<ApplicationShellManifest> | null = null;
   let current: { id: ApplicationId; application: MountedStatsConnectApplication } | null = null;
   let transition = 0;
 
   function loadManifest(): Promise<ApplicationShellManifest> {
-    manifestPromise ??= fetch(manifestUrl, { credentials: "same-origin" }).then(async (response) => {
-      if (!response.ok) throw new Error(`Application manifest returned ${response.status}.`);
-      const value: unknown = await response.json();
-      if (!isApplicationShellManifest(value)) throw new Error("Application manifest is invalid.");
-      return value;
-    });
+    if (!manifestPromise) {
+      const embedded = window.__statsConnectShellManifest;
+      if (isApplicationShellManifest(embedded)) {
+        manifestPromise = Promise.resolve(embedded);
+      } else {
+        manifestPromise = fetch(manifestUrl, { credentials: "same-origin" }).then(async (response) => {
+          if (!response.ok) throw new Error(`Application manifest returned ${response.status}.`);
+          const value: unknown = await response.json();
+          if (!isApplicationShellManifest(value)) throw new Error("Application manifest is invalid.");
+          return value;
+        });
+      }
+    }
     return manifestPromise;
   }
 
-  async function ensureStyles(id: Exclude<ApplicationId, "statsconnect">, urls: readonly string[]): Promise<void> {
+  async function ensureStyles(id: GameApplicationId, urls: readonly string[]): Promise<void> {
     if (styleLinks.has(id)) return;
     const links = await Promise.all(urls.map((href) => new Promise<HTMLLinkElement>((resolve, reject) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
+      link.crossOrigin = "anonymous";
       link.media = "not all";
       link.href = href;
       link.dataset.statsConnectApplication = id;
@@ -125,8 +138,28 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     document.documentElement.dataset.statsConnectApplication = id;
   }
 
+  async function loadHubModule(): Promise<MountStatsConnectApplication> {
+    const existing = modulePromises.get(hubGame.shellId);
+    if (existing) return existing;
+
+    const loading = (async () => {
+      const before = new Set(localStylesheets());
+      const { mountApplication } = await import("./application");
+      const added = localStylesheets().filter(
+        (link) => !before.has(link) && !link.dataset.statsConnectApplication,
+      );
+      if (added.length > 0) {
+        const prev = styleLinks.get(hubGame.shellId) ?? [];
+        styleLinks.set(hubGame.shellId, [...prev, ...added]);
+      }
+      return mountApplication;
+    })();
+    modulePromises.set(hubGame.shellId, loading);
+    return loading;
+  }
+
   async function loadApplicationModule(
-    id: Exclude<ApplicationId, "statsconnect">,
+    id: GameApplicationId,
     assets: ApplicationAssetManifest,
   ): Promise<MountStatsConnectApplication> {
     const existing = modulePromises.get(id);
@@ -140,6 +173,40 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
     })();
     modulePromises.set(id, loading);
     return loading;
+  }
+
+  /**
+   * Resolves once a freshly mounted app has drawn its page (a <main> with
+   * content), or after a short cap so a slow route never blocks the switch.
+   */
+  function whenRendered(container: HTMLElement): Promise<void> {
+    const drawn = () => Boolean(container.querySelector("main")?.childElementCount);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        observer.disconnect();
+        window.clearTimeout(timeout);
+        // Two frames so React commits and the browser lays the page out.
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      };
+      const observer = new MutationObserver(() => { if (drawn()) finish(); });
+      const timeout = window.setTimeout(finish, 1500);
+      observer.observe(container, { childList: true, subtree: true });
+      if (drawn()) finish();
+    });
+  }
+
+  /** Swap in one painted step, cross-faded where the browser supports View Transitions. */
+  function commitSwap(swap: () => void): Promise<void> {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const start = (document as Document & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } }).startViewTransition;
+    if (!start || reduceMotion) {
+      swap();
+      return Promise.resolve();
+    }
+    return start.call(document, swap).finished.catch(() => undefined);
   }
 
   async function switchApplication(id: ApplicationId, destinationHref?: string): Promise<void> {
@@ -156,28 +223,61 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       let mount: MountStatsConnectApplication;
       let assets: ApplicationAssetManifest | undefined;
 
-      if (id === "statsconnect") {
-        mount = mountHubApplication;
+      if (id === hubGame.shellId) {
+        mount = await loadHubModule();
       } else {
         const manifest = await loadManifest();
         assets = manifest.applications[id];
-        await ensureStyles(id, assets.styles);
-        mount = await loadApplicationModule(id, assets);
+        const [, loadedMount] = await Promise.all([
+          ensureStyles(id, assets.styles),
+          loadApplicationModule(id, assets),
+        ]);
+        mount = loadedMount;
       }
 
       if (request !== transition) return;
-      previous?.application.unmount();
+      // The new router reads the URL when it is created, so move history first.
       if (destinationHref) window.history.pushState(null, "", destinationHref);
-      rootElement.replaceChildren();
-      activateStyles(id);
-      applyMetadata(id, assets);
-      current = { id, application: mount(rootElement) };
+
+      // Build the next app off-screen while the current one stays visible. Each
+      // app sets <html data-game> as it mounts; keep the current skin until the swap.
+      const container = document.createElement("div");
+      container.dataset.statsConnectApp = id;
+      container.style.display = previous ? "none" : "contents";
+      rootElement.append(container);
+      const visibleGame = document.documentElement.dataset.game;
+      const application = mount(container);
+      const nextGame = document.documentElement.dataset.game;
+      if (previous && visibleGame) document.documentElement.dataset.game = visibleGame;
+      if (previous) await whenRendered(container);
+
+      if (request !== transition) {
+        application.unmount();
+        container.remove();
+        return;
+      }
+
+      await commitSwap(() => {
+        if (nextGame) document.documentElement.dataset.game = nextGame;
+        activateStyles(id);
+        applyMetadata(id, assets);
+        container.style.display = "contents";
+        for (const child of Array.from(rootElement.children)) {
+          if (child !== container) (child as HTMLElement).style.display = "none";
+        }
+        window.scrollTo({ top: 0 });
+      });
+      previous?.application.unmount();
+      for (const child of Array.from(rootElement.children)) if (child !== container) child.remove();
+      current = { id, application };
       rootElement.removeAttribute("aria-busy");
     } catch (error) {
       if (request !== transition) return;
       previous?.application.unmount();
       current = null;
-      reportClientError({ app: "StatsConnect Shell", error, source: "uncaught" });
+      void import("@statsconnect/site-errors")
+        .then(({ reportClientError }) => reportClientError({ app: "StatsConnect Shell", error, source: "uncaught" }))
+        .catch(() => {});
       showShellError(rootElement, error);
     }
   }
@@ -195,7 +295,7 @@ export async function startApplicationShell(rootElement: HTMLElement): Promise<v
       return;
     }
 
-    void switchApplication(id, destination.href).then(() => window.scrollTo({ top: 0 }));
+    void switchApplication(id, destination.href);
   };
 
   window.addEventListener("popstate", () => {

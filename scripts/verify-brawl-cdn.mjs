@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PRODUCTION = 'https://statsconnect.app';
-const PREFIXES = ['/bs/assets/brawlers/3d/', '/assets/brawlers/3d/'];
+const PREFIXES = ['/brawl-stars/assets/brawlers/3d/', '/assets/brawlers/3d/'];
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 function relativeAsset(value) {

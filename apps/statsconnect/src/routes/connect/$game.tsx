@@ -1,9 +1,9 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { gameDestinationHref } from "@statsconnect/site-nav";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { Card, CardBody, CardHeader, Page, PageHeader, SiteUiLink } from "@statsconnect/site-ui";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ConnectTagForm } from "@/components/connect-tag-form";
-import { handleGameDestinationClick } from "@/lib/application-navigation";
 import { gameName, isGameId, type GameId } from "@/lib/contracts";
+import { gameHref } from "@/lib/hub-links";
 
 export const Route = createFileRoute("/connect/$game")({
   beforeLoad: ({ params }) => {
@@ -28,42 +28,41 @@ function ConnectGamePage() {
   // beforeLoad already turns unknown games into the shared not-found page;
   // repeating the guard here narrows the route param to GameId.
   if (!isGameId(game)) throw notFound();
-  const browseHref = gameDestinationHref(game, undefined, window.location.origin);
 
   return (
-    <section data-game={game} className="connect-stage boot-in">
-      <div className="connect-stage__art">
-        <img src={`/games/generated/${game}-2026-feature.webp`} alt="" aria-hidden />
-        <span className="connect-stage__wordmark" aria-hidden>
-          {game === "clash-royale" ? "ROYALE" : "BRAWL"}
-        </span>
-        <ol className="connect-stage__steps" aria-label="Where to find your player tag">
-          {tagSteps(game).map((step, index) => (
-            <li key={step}><span>{index + 1}</span>{step}</li>
-          ))}
-        </ol>
+    <Page className="hub-stack hub-stack--loose" as="div">
+      <div className="hub-stack">
+        <SiteUiLink href="/connect" className="sc-link-quiet hub-icon-link"><ArrowLeft aria-hidden />All games</SiteUiLink>
+        <PageHeader
+          eyebrow={`Connect ${gameName(game)}`}
+          title="Find your player"
+          description="Save your tag once and your stats open in one tap from the lobby. We’ll show you the profile before anything is saved."
+        />
       </div>
-      <div className="connect-stage__panel">
-        <Link to="/connect" className="connect-stage__back">
-          <ArrowLeft aria-hidden /> All games
-        </Link>
-        <p className="connect-stage__eyebrow">Connect {gameName(game)}</p>
-        <h1>Find your player</h1>
-        <p className="connect-stage__lede">
-          Save your tag once and your stats open in one tap from the lobby.
-          We’ll show you the profile before anything is saved.
-        </p>
-        <div className="mt-8">
-          <ConnectTagForm key={game} game={game} />
-        </div>
-        <div className="connect-stage__skip">
-          <p>Just looking around?</p>
-          <a href={browseHref} onClick={(event) => handleGameDestinationClick(event, browseHref)}>
-            Open {gameName(game)} stats without saving
-            <ArrowRight aria-hidden />
-          </a>
-        </div>
+      <div className="hub-split">
+        <Card>
+          <CardBody>
+            <ConnectTagForm key={game} game={game} />
+          </CardBody>
+        </Card>
+        <Card as="aside" data-game={game} className="hub-art-card" aria-label="Where to find your player tag">
+          <div className="hub-art" aria-hidden="true" />
+          <CardHeader eyebrow="Where to find your player tag" />
+          <CardBody>
+            <ol className="hub-steps">
+              {tagSteps(game).map((step, index) => (
+                <li key={step}><span className="sc-num">{index + 1}</span><div>{step}</div></li>
+              ))}
+            </ol>
+          </CardBody>
+        </Card>
       </div>
-    </section>
+      <div className="hub-actions">
+        <span className="sc-muted">Just looking around?</span>
+        <SiteUiLink href={gameHref(game)} className="sc-link hub-icon-link">
+          Open {gameName(game)} stats without saving<ArrowRight aria-hidden />
+        </SiteUiLink>
+      </div>
+    </Page>
   );
 }

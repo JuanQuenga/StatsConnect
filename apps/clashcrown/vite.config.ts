@@ -1,6 +1,7 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { statsConnectTheme } from "@statsconnect/site-theme/vite-plugin";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
 import { adsensePlugin } from "../../scripts/adsense-vite.ts";
@@ -25,6 +26,7 @@ export default defineConfig({
   base: unifiedBuild ? viteBasePath(delivery.id) : "/",
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   plugins: [
+    statsConnectTheme(),
     TanStackRouterVite({
       target: "react",
       autoCodeSplitting: true,

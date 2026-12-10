@@ -29,52 +29,119 @@
   },
   "redirects": [
     {
-      "source": "/cr",
-      "has": [{ "type": "host", "value": "statsconnect.app" }],
-      "destination": "https://cr.statsconnect.app/",
-      "permanent": true
-    },
-    {
-      "source": "/cr/:path((?!assets/|images/|fonts/|.*\\.[^/]+$).*)",
-      "has": [{ "type": "host", "value": "statsconnect.app" }],
-      "destination": "https://cr.statsconnect.app/:path",
-      "permanent": true
-    },
-    {
-      "source": "/bs",
-      "has": [{ "type": "host", "value": "statsconnect.app" }],
-      "destination": "https://bs.statsconnect.app/",
-      "permanent": true
-    },
-    {
-      "source": "/bs/:path((?!assets/|images/|fonts/|.*\\.[^/]+$).*)",
-      "has": [{ "type": "host", "value": "statsconnect.app" }],
-      "destination": "https://bs.statsconnect.app/:path",
-      "permanent": true
-    },
-    {
       "source": "/",
-      "has": [{ "type": "host", "value": "stats.juanquenga.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.statsconnect.app"
+        }
+      ],
       "destination": "https://statsconnect.app/",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "stats.juanquenga.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.statsconnect.app"
+        }
+      ],
       "destination": "https://statsconnect.app/:path*",
       "permanent": true
     },
     {
       "source": "/",
-      "has": [{ "type": "host", "value": "www.statsconnect.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "stats.juanquenga.com"
+        }
+      ],
       "destination": "https://statsconnect.app/",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.statsconnect.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "stats.juanquenga.com"
+        }
+      ],
       "destination": "https://statsconnect.app/:path*",
       "permanent": true
+    },
+    {
+      "source": "/guides",
+      "has": [
+        {
+          "type": "host",
+          "value": "cr.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/clash-royale/news",
+      "permanent": true
+    },
+    {
+      "source": "/guides/:slug",
+      "has": [
+        {
+          "type": "host",
+          "value": "cr.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/clash-royale/news",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "bs.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/brawl-stars",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!service-worker\\.js$).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "bs.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/brawl-stars/:path",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "cr.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/clash-royale",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!service-worker\\.js$).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "cr.statsconnect.app"
+        }
+      ],
+      "destination": "https://statsconnect.app/clash-royale/:path",
+      "permanent": true
+    },
+    {
+      "source": "/brawl-stars/assets/brawlers/3d/:path*",
+      "destination": "https://statsconnect-brawl-assets.juanquenga.workers.dev/:path*",
+      "permanent": false
     },
     {
       "source": "/bs/assets/brawlers/3d/:path*",
@@ -92,174 +159,345 @@
       "permanent": false
     },
     {
+      "source": "/bs",
+      "destination": "/brawl-stars",
+      "permanent": true
+    },
+    {
+      "source": "/bs/:path*",
+      "destination": "/brawl-stars/:path*",
+      "permanent": true
+    },
+    {
       "source": "/brawlstars",
-      "destination": "/bs",
+      "destination": "/brawl-stars",
       "permanent": true
     },
     {
       "source": "/brawlstars/:path*",
-      "destination": "/bs/:path*",
+      "destination": "/brawl-stars/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/cr",
+      "destination": "/clash-royale",
+      "permanent": true
+    },
+    {
+      "source": "/cr/:path*",
+      "destination": "/clash-royale/:path*",
       "permanent": true
     },
     {
       "source": "/clashroyale",
-      "destination": "/cr",
+      "destination": "/clash-royale",
       "permanent": true
     },
     {
       "source": "/clashroyale/:path*",
-      "destination": "/cr/:path*",
+      "destination": "/clash-royale/:path*",
       "permanent": true
     },
     {
-      "source": "/guides",
-      "has": [{ "type": "host", "value": "cr.statsconnect.app" }],
-      "destination": "/news",
+      "source": "/clash-royale/guides",
+      "destination": "/clash-royale/news",
       "permanent": true
     },
     {
-      "source": "/guides/:slug",
-      "has": [{ "type": "host", "value": "cr.statsconnect.app" }],
-      "destination": "/news",
+      "source": "/clash-royale/guides/:slug",
+      "destination": "/clash-royale/news",
       "permanent": true
     }
   ],
   "headers": [
     {
-      "source": "/beta",
-      "has": [{ "type": "host", "value": "cr.statsconnect.app" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/beta",
-      "has": [{ "type": "host", "value": "bs.statsconnect.app" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
       "source": "/pages/:path*",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/application-shell-manifest.json",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     },
     {
-      "source": "/bs/beta",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "source": "/:dir(assets|brawl-stars/assets|clash-royale/assets)/:file([^/]+-[A-Za-z0-9_-]{8}\\.(?:js|css|woff2|webp|avif))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     },
     {
-      "source": "/cr/beta",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "source": "/brawl-stars/beta",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     },
     {
-      "source": "/players/:tag",
-      "has": [{ "type": "host", "value": "cr.statsconnect.app" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "source": "/clash-royale/beta",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     },
     {
-      "source": "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
-      "has": [{ "type": "host", "value": "cr.statsconnect.app" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "source": "/clash-royale/players/:tag",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     },
     {
-      "source": "/cr/players/:tag",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "source": "/clash-royale/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/api/profile-image", "destination": "/api/profile-image" },
-    { "source": "/api/profile-preview", "destination": "/api/profile-preview" },
-    { "source": "/api/club-preview", "destination": "/api/club-preview" },
     {
-      "source": "/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
+      "source": "/api/profile-image",
+      "destination": "/api/profile-image"
+    },
+    {
+      "source": "/api/profile-preview",
+      "destination": "/api/profile-preview"
+    },
+    {
+      "source": "/api/club-preview",
+      "destination": "/api/club-preview"
+    },
+    {
+      "source": "/clash-royale/clans/:tag([0289PYLQGRJCUVpylqgrjcuv]{3,15})",
       "has": [
-        { "type": "host", "value": "cr.statsconnect.app" },
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+        }
       ],
       "destination": "/api/club-preview?game=cr&tag=:tag"
     },
     {
-      "source": "/clubs",
+      "source": "/brawl-stars/clubs",
       "has": [
-        { "type": "host", "value": "bs.statsconnect.app" },
-        { "type": "query", "key": "tag", "value": "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})" },
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
+        {
+          "type": "query",
+          "key": "tag",
+          "value": "(?:#|%23)?(?<clubTag>[0-9A-Za-z]{3,15})"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+        }
       ],
       "destination": "/api/club-preview?game=bs&tag=:clubTag"
     },
     {
-      "source": "/players/:tag",
+      "source": "/clash-royale/players/:tag",
       "has": [
-        { "type": "host", "value": "cr.statsconnect.app" },
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+        }
       ],
       "destination": "/api/profile-preview?game=cr&tag=:tag"
     },
     {
-      "source": "/players",
+      "source": "/brawl-stars/players",
       "has": [
-        { "type": "host", "value": "bs.statsconnect.app" },
-        { "type": "query", "key": "tag", "value": "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" },
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
+        {
+          "type": "query",
+          "key": "tag",
+          "value": "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+        }
       ],
       "destination": "/api/profile-preview?game=bs&tag=:playerTag"
     },
     {
-      "source": "/cr/players/:tag",
-      "has": [
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
-      ],
-      "destination": "/api/profile-preview?game=cr&tag=:tag"
+      "source": "/robots.txt",
+      "destination": "/seo/robots.txt"
     },
     {
-      "source": "/bs/players",
-      "has": [
-        { "type": "query", "key": "tag", "value": "(?:#|%23)?(?<playerTag>[0-9A-Za-z]{3,15})" },
-        { "type": "header", "key": "user-agent", "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*" }
-      ],
-      "destination": "/api/profile-preview?game=bs&tag=:playerTag"
+      "source": "/sitemap.xml",
+      "destination": "/seo/sitemap-index.xml"
     },
-    { "source": "/robots.txt", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/seo/robots-cr.txt" },
-    { "source": "/robots.txt", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/seo/robots-bs.txt" },
-    { "source": "/robots.txt", "destination": "/seo/robots-hub.txt" },
-    { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/seo/sitemap-cr.xml" },
-    { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/seo/sitemap-bs.xml" },
-    { "source": "/sitemap.xml", "destination": "/seo/sitemap-hub.xml" },
-    { "source": "/sitemap-brawlers.xml", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/api/brawler-sitemap" },
-    { "source": "/", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr" },
-    { "source": "/leaderboards", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/leaderboards" },
-    { "source": "/meta", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/meta" },
-    { "source": "/players", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/players" },
-    { "source": "/cards", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/cards" },
-    { "source": "/decks", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/decks" },
-    { "source": "/tools", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/tools" },
-    { "source": "/clans/search", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/clans/search" },
-    { "source": "/news", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/news" },
-    { "source": "/tournaments", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr/tournaments" },
-    { "source": "/", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs" },
-    { "source": "/leaderboards", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/leaderboards" },
-    { "source": "/meta", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/meta" },
-    { "source": "/players", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/players" },
-    { "source": "/brawlers", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/brawlers" },
-    { "source": "/maps", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/maps" },
-    { "source": "/clubs", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/clubs" },
-    { "source": "/progression", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/progression" },
-    { "source": "/assistant", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs/assistant" },
-    { "source": "/", "has": [{ "type": "host", "value": "statsconnect.app" }], "destination": "/pages/hub" },
-    { "source": "/connect", "has": [{ "type": "host", "value": "statsconnect.app" }], "destination": "/pages/hub/connect" },
-    { "source": "/connect/clash-royale", "has": [{ "type": "host", "value": "statsconnect.app" }], "destination": "/pages/hub/connect/clash-royale" },
-    { "source": "/connect/brawl-stars", "has": [{ "type": "host", "value": "statsconnect.app" }], "destination": "/pages/hub/connect/brawl-stars" },
-    { "source": "/privacy", "has": [{ "type": "host", "value": "statsconnect.app" }], "destination": "/pages/hub/privacy" },
-    { "source": "/brawlers/:brawlerId(\\d+)", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/api/site-shell?game=bs&route=/brawlers/:brawlerId" },
-    { "source": "/service-worker.js", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/bs/service-worker.js" },
-    { "source": "/manifest.webmanifest", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/bs/subdomain.webmanifest" },
-    { "source": "/bs", "destination": "/pages/bs" },
-    { "source": "/bs/:path*", "destination": "/pages/bs" },
-    { "source": "/cr", "destination": "/pages/cr" },
-    { "source": "/cr/:path*", "destination": "/pages/cr" },
-    { "source": "/:path*", "has": [{ "type": "host", "value": "cr.statsconnect.app" }], "destination": "/pages/cr" },
-    { "source": "/:path*", "has": [{ "type": "host", "value": "bs.statsconnect.app" }], "destination": "/pages/bs" },
-    { "source": "/", "destination": "/pages/hub" },
-    { "source": "/:path*", "destination": "/pages/hub" }
+    {
+      "source": "/sitemap-hub.xml",
+      "destination": "/seo/sitemap-hub.xml"
+    },
+    {
+      "source": "/brawl-stars/sitemap.xml",
+      "destination": "/seo/sitemap-bs.xml"
+    },
+    {
+      "source": "/clash-royale/sitemap.xml",
+      "destination": "/seo/sitemap-cr.xml"
+    },
+    {
+      "source": "/brawl-stars/sitemap-brawlers.xml",
+      "destination": "/api/brawler-sitemap"
+    },
+    {
+      "source": "/service-worker.js",
+      "has": [
+        {
+          "type": "host",
+          "value": "bs.statsconnect.app"
+        }
+      ],
+      "destination": "/brawl-stars/retired-service-worker.js"
+    },
+    {
+      "source": "/clash-royale",
+      "destination": "/pages/cr"
+    },
+    {
+      "source": "/clash-royale/leaderboards",
+      "destination": "/pages/cr/leaderboards"
+    },
+    {
+      "source": "/clash-royale/meta",
+      "destination": "/pages/cr/meta"
+    },
+    {
+      "source": "/clash-royale/players",
+      "destination": "/pages/cr/players"
+    },
+    {
+      "source": "/clash-royale/cards",
+      "destination": "/pages/cr/cards"
+    },
+    {
+      "source": "/clash-royale/decks",
+      "destination": "/pages/cr/decks"
+    },
+    {
+      "source": "/clash-royale/tools",
+      "destination": "/pages/cr/tools"
+    },
+    {
+      "source": "/clash-royale/clans/search",
+      "destination": "/pages/cr/clans/search"
+    },
+    {
+      "source": "/clash-royale/news",
+      "destination": "/pages/cr/news"
+    },
+    {
+      "source": "/clash-royale/tournaments",
+      "destination": "/pages/cr/tournaments"
+    },
+    {
+      "source": "/brawl-stars",
+      "destination": "/pages/bs"
+    },
+    {
+      "source": "/brawl-stars/leaderboards",
+      "destination": "/pages/bs/leaderboards"
+    },
+    {
+      "source": "/brawl-stars/meta",
+      "destination": "/pages/bs/meta"
+    },
+    {
+      "source": "/brawl-stars/players",
+      "destination": "/pages/bs/players"
+    },
+    {
+      "source": "/brawl-stars/brawlers",
+      "destination": "/pages/bs/brawlers"
+    },
+    {
+      "source": "/brawl-stars/maps",
+      "destination": "/pages/bs/maps"
+    },
+    {
+      "source": "/brawl-stars/clubs",
+      "destination": "/pages/bs/clubs"
+    },
+    {
+      "source": "/brawl-stars/progression",
+      "destination": "/pages/bs/progression"
+    },
+    {
+      "source": "/brawl-stars/assistant",
+      "destination": "/pages/bs/assistant"
+    },
+    {
+      "source": "/",
+      "destination": "/pages/hub"
+    },
+    {
+      "source": "/connect",
+      "destination": "/pages/hub/connect"
+    },
+    {
+      "source": "/connect/clash-royale",
+      "destination": "/pages/hub/connect/clash-royale"
+    },
+    {
+      "source": "/connect/brawl-stars",
+      "destination": "/pages/hub/connect/brawl-stars"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/pages/hub/privacy"
+    },
+    {
+      "source": "/brawl-stars/brawlers/:brawlerId(\\d+)",
+      "destination": "/api/site-shell?game=bs&route=/brawlers/:brawlerId"
+    },
+    {
+      "source": "/brawl-stars",
+      "destination": "/pages/bs"
+    },
+    {
+      "source": "/brawl-stars/:path*",
+      "destination": "/pages/bs"
+    },
+    {
+      "source": "/clash-royale",
+      "destination": "/pages/cr"
+    },
+    {
+      "source": "/clash-royale/:path*",
+      "destination": "/pages/cr"
+    },
+    {
+      "source": "/",
+      "destination": "/pages/hub"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/pages/hub"
+    }
   ]
 }

@@ -2,11 +2,19 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  gameByDeliveryAppId,
+  games,
+  hubGame,
+  type GameDeliveryAppId,
+  type GameEntry,
+} from "../packages/site-theme/src/games.ts";
 import { profilePreviewConfigPath, profilePreviewConfiguration } from "../shared/profile-preview-config.ts";
 import { writeSeoFiles } from "./seo-files.ts";
 import { writeStaticSitePages } from "./static-site-pages.ts";
 
-export type DeliveryAppId = "statsconnect" | "brawlstats" | "clashcrown";
+/** Delivery IDs come from the game registry (`packages/site-theme/src/games.ts`). */
+export type DeliveryAppId = GameDeliveryAppId;
 
 export type DeliveryApp = Readonly<{
   clearsUnifiedOutput: boolean;
@@ -38,34 +46,20 @@ type ViteManifest = Readonly<Record<string, ViteManifestEntry>>;
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
-export const publicOrigin = "https://statsconnect.app";
+export const publicOrigin = hubGame.origin;
 
-export const deliveryApps = [
-  {
-    clearsUnifiedOutput: true,
-    id: "statsconnect",
-    outputDirectory: "dist",
-    packageName: "statsconnect",
-    routePrefix: "/",
-    workspaceDirectory: "apps/statsconnect",
-  },
-  {
-    clearsUnifiedOutput: false,
-    id: "brawlstats",
-    outputDirectory: "dist/bs",
-    packageName: "brawlstats.io",
-    routePrefix: "/bs",
-    workspaceDirectory: "apps/brawlstats",
-  },
-  {
-    clearsUnifiedOutput: false,
-    id: "clashcrown",
-    outputDirectory: "dist/cr",
-    packageName: "clash-crown",
-    routePrefix: "/cr",
-    workspaceDirectory: "apps/clashcrown",
-  },
-] as const satisfies readonly DeliveryApp[];
+/**
+ * One delivery app per registry entry, in registry order: the Hub builds first
+ * and owns `dist/`, each Game Site builds into `dist/<route prefix>`.
+ */
+export const deliveryApps: readonly DeliveryApp[] = games.map((game) => ({
+  clearsUnifiedOutput: game.id === hubGame.id,
+  id: game.deliveryAppId,
+  outputDirectory: game.routePrefix === "/" ? "dist" : `dist${game.routePrefix}`,
+  packageName: game.packageName,
+  routePrefix: game.routePrefix,
+  workspaceDirectory: game.workspaceDirectory,
+}));
 
 export function deliveryApp(id: DeliveryAppId): DeliveryApp {
   const app = deliveryApps.find((candidate) => candidate.id === id);
@@ -74,9 +68,7 @@ export function deliveryApp(id: DeliveryAppId): DeliveryApp {
 }
 
 export function publicAppOrigin(app: DeliveryApp): string {
-  if (app.id === "brawlstats") return "https://bs.statsconnect.app";
-  if (app.id === "clashcrown") return "https://cr.statsconnect.app";
-  return publicOrigin;
+  return gameByDeliveryAppId(app.id).origin;
 }
 
 export const unifiedPublicEnvironment = {
@@ -93,18 +85,12 @@ export const applicationShellManifestPath = "dist/application-shell-manifest.jso
 export const standaloneApplicationDocumentPaths = deliveryApps
   .map((app) => path.join(app.outputDirectory, "index.html"));
 
-const applicationShellMetadata = {
-  brawlstats: {
-    shellId: "brawl-stars",
-    themeColor: "#0a101a",
-    title: "StatsConnect · Brawl Stars statistics",
-  },
-  clashcrown: {
-    shellId: "clash-royale",
-    themeColor: "#15102a",
-    title: "StatsConnect · Clash Royale statistics",
-  },
-} as const;
+/** Shell ID, theme colour and title the Hub shell applies when it mounts a Game Site. */
+function applicationShellMetadata(app: DeliveryApp): Pick<GameEntry, "shellId" | "themeColor" | "title"> {
+  const game = gameByDeliveryAppId(app.id);
+  if (game.id === hubGame.id) throw new Error(`${app.id} is the Hub, not a Game Site.`);
+  return { shellId: game.shellId, themeColor: game.themeColor, title: game.title };
+}
 
 export function viteBasePath(id: DeliveryAppId): string {
   const prefix = deliveryApp(id).routePrefix;
@@ -301,11 +287,11 @@ function entryStyles(viteManifest: ViteManifest, key: string): string[] {
   return [...styles];
 }
 
-export function writeApplicationShellManifest(): void {
+export function writeApplicationShellManifest(rootDirectory = repositoryRoot): void {
   const applications = Object.fromEntries(
     deliveryApps.slice(1).map((app) => {
-      const metadata = applicationShellMetadata[app.id as keyof typeof applicationShellMetadata];
-      const manifestPath = path.join(repositoryRoot, app.outputDirectory, ".vite/manifest.json");
+      const metadata = applicationShellMetadata(app);
+      const manifestPath = path.join(rootDirectory, app.outputDirectory, ".vite/manifest.json");
       const viteManifest = JSON.parse(readFileSync(manifestPath, "utf8")) as ViteManifest;
       const entry = viteManifest["index.html"];
       if (!entry?.isEntry) throw new Error(`Missing Vite entry manifest for ${app.id}.`);
@@ -323,7 +309,7 @@ export function writeApplicationShellManifest(): void {
   );
 
   writeFileSync(
-    path.join(repositoryRoot, applicationShellManifestPath),
+    path.join(rootDirectory, applicationShellManifestPath),
     `${JSON.stringify({ version: 1, applications }, null, 2)}\n`,
     "utf8",
   );

@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
+import { Card, Skeleton } from "@statsconnect/site-ui";
 import { EmptyState } from "@/components/ui-helpers";
-import { Skeleton } from "@/components/ui/skeleton";
 import { eventModeId, gameModeImageUrl, mapImageUrl } from "@/lib/artwork";
 import { apiDate, formatPercent, readableMode } from "@/lib/format";
 import { useI18n, type Translator } from "@/lib/i18n";
@@ -38,21 +38,21 @@ export function LiveRotation({ events, stats, minPicks, lookups }: { events: Eve
             <Link
               to="/maps/$mapId"
               params={{ mapId: String(mapId) }}
-              className="meta-panel meta-press flex h-full gap-3 overflow-hidden p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-full gap-3 overflow-hidden rounded-card border border-border bg-card p-3 outline-none transition-colors hover:border-input hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
             >
               <ImageWithFallback
                 src={map?.imageUrl || mapImageUrl(mapId)}
                 fallbackSrc={mapImageUrl(mapId)}
                 alt=""
                 loading="lazy"
-                className="h-28 w-20 shrink-0 rounded-lg bg-secondary object-cover"
+                className="h-24 w-16 shrink-0 rounded-md bg-secondary object-cover"
               />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: mode?.color || undefined }}>
+                <span className="flex items-center gap-1.5 text-label uppercase text-muted-foreground">
                   <img src={mode?.imageUrl || gameModeImageUrl(modeId || eventModeId(item.event?.mode))} alt="" className="size-4 object-contain" />
                   <span className="truncate">{mode?.name || readableMode(item.event?.mode)}</span>
                 </span>
-                <span className="mt-0.5 truncate font-display text-lg leading-tight">{map?.name || item.event?.map || t("common.unknownMap")}</span>
+                <span className="mt-0.5 truncate text-title font-semibold">{map?.name || item.event?.map || t("common.unknownMap")}</span>
                 {end ? (
                   <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Clock className="size-3" aria-hidden />{t("meta.endsIn", { time: remaining(end.getTime() - now, t) })}</span>
                 ) : null}
@@ -65,8 +65,8 @@ export function LiveRotation({ events, stats, minPicks, lookups }: { events: Eve
                         const useRate = mapPicks ? (pick.picks / mapPicks) * 100 : 0;
                         return (
                           <li key={pick.brawlerId} className="flex min-w-0 flex-col items-center gap-0.5" title={`${brawlerName(lookups, pick.brawlerId)} · ${decided ? formatPercent(pick.winRate) : t("meta.statUse", { rate: formatPercent(useRate) })}`}>
-                            <BrawlerPortrait id={pick.brawlerId} name={brawlerName(lookups, pick.brawlerId)} className="size-10" />
-                            <span className={`game-stat text-[0.6875rem] ${decided ? "text-accent" : "text-muted-foreground"}`}>{decided ? formatPercent(pick.winRate, 0) : formatPercent(useRate, useRate < 10 ? 1 : 0)}</span>
+                            <BrawlerPortrait id={pick.brawlerId} name={brawlerName(lookups, pick.brawlerId)} className="size-8" />
+                            <span className={`text-caption tabular-nums ${decided ? "text-positive" : "text-muted-foreground"}`}>{decided ? formatPercent(pick.winRate, 0) : formatPercent(useRate, useRate < 10 ? 1 : 0)}</span>
                           </li>
                         );
                       })}
@@ -106,10 +106,12 @@ export function LiveRotationSkeleton() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="meta-panel flex gap-3 p-3">
-          <Skeleton className="h-28 w-20 rounded-lg" />
-          <div className="flex-1 space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-5 w-32" /><div className="flex gap-2 pt-4">{[0, 1, 2].map((item) => <Skeleton key={item} className="size-10 rounded-lg" />)}</div></div>
-        </div>
+        <Card key={index} className="p-3">
+          <div className="flex gap-3">
+            <Skeleton shape="block" width={64} height={96} />
+            <div className="flex flex-1 flex-col gap-2"><Skeleton width={80} /><Skeleton width={128} /></div>
+          </div>
+        </Card>
       ))}
     </div>
   );

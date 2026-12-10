@@ -54,7 +54,7 @@ test("known routes receive crawler metadata with inventory copy, canonical URLs,
   const tags = meta.tags.join("\n");
   assert.equal(tags.includes(`<title>${route.title}</title>`), true);
   assert.equal(tags.includes(`<meta name="description" content="${route.description}" />`), true);
-  assert.equal(tags.includes('<link rel="canonical" href="https://cr.statsconnect.app/meta" />'), true);
+  assert.equal(tags.includes('<link rel="canonical" href="https://statsconnect.app/clash-royale/meta" />'), true);
   assert.equal(tags.includes('<meta property="og:image" content="https://statsconnect.app/og.png" />'), true);
   assert.equal(tags.includes('<meta name="twitter:card" content="summary_large_image" />'), true);
   // Ampersands in copy are escaped for raw HTML.
@@ -74,7 +74,7 @@ test("Hub shell routes canonicalize to themselves instead of the Hub home", asyn
     assert.ok(html.includes(`<meta name="description" content="${escapeHtml(route.description)}" />`), route.path);
     assert.ok(html.includes(`<h1>${escapeHtml(route.title.replace(/ · StatsConnect$/, ""))}</h1>`), route.path);
     assert.equal(html.includes(`<a href="${route.path}">`), false, `${route.path} does not link to itself`);
-    assert.ok(html.includes('<a href="https://cr.statsconnect.app/">'), route.path);
+    assert.ok(html.includes('<a href="https://statsconnect.app/clash-royale/">'), route.path);
   }
 });
 
@@ -110,7 +110,7 @@ test("Brawl research pages serve the same explanations and follow-up links befor
       assert.ok(resolveSiteRoute("bs", link.path), `${link.path} is a public tool`);
       assert.ok(html.includes(`<a href="${link.path}">${escapeHtml(link.label)}</a>`));
     }
-    assert.ok(html.includes(`<link rel="canonical" href="https://bs.statsconnect.app/${page}" />`));
+    assert.ok(html.includes(`<link rel="canonical" href="https://statsconnect.app/brawl-stars/${page}" />`));
     assert.ok(html.includes('href="https://statsconnect.app/data-methodology"'));
     assert.ok(html.includes("Live rotation, filters, and observed statistics load with the interactive app."));
   }
@@ -132,7 +132,7 @@ test("Clash deck discovery serves its shared explanation and tool links before J
     assert.ok(resolveSiteRoute("cr", link.path.split("?")[0] ?? link.path));
     assert.ok(html.includes(`<a href="${link.path}">${escapeHtml(link.label)}</a>`));
   }
-  assert.ok(html.includes('<link rel="canonical" href="https://cr.statsconnect.app/decks" />'));
+  assert.ok(html.includes('<link rel="canonical" href="https://statsconnect.app/clash-royale/decks" />'));
   assert.ok(html.includes("This explanation does not establish any current deck win rates."));
 });
 
@@ -143,14 +143,14 @@ test("profile views are noindex while keeping their links crawlable", () => {
 });
 
 test("the site shell handler serves crawler documents with shared edge caching", async () => {
-  const response = await shellGet(new Request("https://cr.statsconnect.app/api/site-shell?game=cr&route=%2Fdecks"));
+  const response = await shellGet(new Request("https://statsconnect.app/clash-royale/api/site-shell?game=cr&route=%2Fdecks"));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), siteCacheControl);
   assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
   const html = await response.text();
   assert.match(html, /How to choose a Clash Royale deck/);
   assert.match(html, /<main class="sc-static" lang="en">/);
-  const head = await shellHead(new Request("https://cr.statsconnect.app/api/site-shell?game=cr&route=%2Fmeta"));
+  const head = await shellHead(new Request("https://statsconnect.app/clash-royale/api/site-shell?game=cr&route=%2Fmeta"));
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("cache-control"), siteCacheControl);
   assert.equal(await head.text(), "");

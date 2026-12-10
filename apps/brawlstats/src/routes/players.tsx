@@ -1,27 +1,30 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Activity,
-  ArrowLeft,
-  Crown,
-  Download,
-  Sparkles,
-  Swords,
-  Target,
-  Trophy,
-  Users,
-} from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  Page,
+  PageHeader,
+  ProfilePage,
+  RateBar,
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+  type DataTableColumn,
+} from "@statsconnect/site-ui";
 import { PlayerSearch as PlayerSearchBox } from "@/components/PlayerSearch";
-import { ProfileActions } from "@/components/ProfileActions";
+import { ShareProfileButton, TrackProfileButton } from "@/components/ProfileActions";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
-import { brawlerBorderUrl, brawlerFeatureArtUrl, brawlerModelUrl, brawlerPortraitUrl, profileIconUrl } from "@/lib/artwork";
+import { profileHref } from "@/components/shell/RouterLink";
+import { brawlerBorderUrl, brawlerPortraitUrl, profileIconUrl } from "@/lib/artwork";
 import { brawlData } from "@/lib/game-data";
 import { formatPercent, normalizeTag, readableMode, trophies } from "@/lib/format";
 import { rememberRecentProfile } from "@/lib/preferences";
@@ -123,11 +126,9 @@ function PlayersPage() {
   }
 
   return (
-    <div className="page-shell">
-      <div className="page-intro">
-        <h1 className="font-display text-4xl">{t("player.title")}</h1>
-        <PlayerSearchBox initialValue={rawTag || nameQuery} className="mt-4 max-w-lg" buttonLabel={t("common.find")} />
-      </div>
+    <Page className="flex flex-col gap-5">
+      <PageHeader title={t("player.title")} />
+      <PlayerSearchBox initialValue={rawTag || nameQuery} className="max-w-xl" buttonLabel={t("common.find")} />
 
       {!tag && !nameQuery ? (
         <EmptyState title={t("player.searchTitle")} detail={t("player.searchDetail")} />
@@ -143,12 +144,9 @@ function PlayersPage() {
       {playerQuery.error ? (
         <PageStatus tone="error">{playerQuery.error instanceof Error ? playerQuery.error.message : t("player.loadFailed")}</PageStatus>
       ) : null}
-
-    </div>
+    </Page>
   );
 }
-
-type PlayerAccentStyle = CSSProperties & { "--player-accent": string };
 
 function PlayerProfilePage({
   player,
@@ -187,15 +185,8 @@ function PlayerProfilePage({
     }
   }
   const brawlers = [...(player.brawlers || [])].sort((a, b) => b.trophies - a.trophies);
-  const signature = brawlers[0];
-  const signatureMeta = signature ? catalog.get(signature.id) : undefined;
-  const signatureFeatureArt = signature ? brawlerFeatureArtUrl(signature.id) : undefined;
   const summary = analytics?.summaries.find((item) => item.days === 30);
-  const accent = /^#[0-9a-f]{6}$/i.test(signatureMeta?.color || "") ? signatureMeta!.color : "#f5c85b";
-  const style: PlayerAccentStyle = { "--player-accent": accent };
-  const trophyProgress = player.highestTrophies > 0
-    ? Math.min(100, (player.trophies / player.highestTrophies) * 100)
-    : 0;
+  const profile = { tag: player.tag, name: player.name, iconId: player.icon?.id, trophies: player.trophies };
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -206,187 +197,84 @@ function PlayerProfilePage({
   }, [player.name, player.tag]);
 
   return (
-    <div className="player-profile-shell" style={style}>
-      <section className="player-identity" aria-labelledby="player-name">
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-8 px-4 py-7 md:px-6 md:py-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(20rem,.75fr)] lg:items-end lg:py-14">
-          <div>
-            <div className="mb-7 flex flex-wrap items-center gap-3">
-              <Link
-                to="/players"
-                search={{}}
-                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-              >
-                <ArrowLeft className="size-4" />
-                {t("common.players")}
-              </Link>
-              <span className="h-4 w-px bg-border" aria-hidden />
-              <Badge variant="outline" className="border-white/15 bg-black/15 text-foreground">
-                <span className="mr-1 size-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" />
-                {t("player.liveProfile")}
-              </Badge>
-            </div>
-
-            <div className="flex items-center gap-4 sm:gap-5">
-              <div className="relative shrink-0">
-                <div className="absolute -inset-2 rounded-[1.4rem] bg-[var(--player-accent)]/20 blur-lg" aria-hidden />
-                <img
-                  src={profileIconUrl(player.icon?.id)}
-                  alt=""
-                  className="relative size-20 object-contain drop-shadow-2xl sm:size-28"
+    <ProfilePage
+      header={{
+        name: player.name,
+        tag: player.tag,
+        avatar: profileIconUrl(player.icon?.id),
+        game: "brawl-stars",
+        group: player.club?.tag ? { name: player.club.name || player.club.tag, href: profileHref("/clubs", player.club.tag) } : undefined,
+        meta: [
+          ...(player.club?.tag ? [] : [t("player.notInClub")]),
+          t("player.levelXp", { level: player.expLevel, xp: trophies(player.expPoints) }),
+        ],
+        badges: <Badge tone="positive">{t("player.liveProfile")}</Badge>,
+        stats: [
+          { label: t("common.trophies"), value: trophies(player.trophies), hint: t("player.best", { value: trophies(player.highestTrophies) }) },
+          { label: t("common.highest"), value: trophies(player.highestTrophies) },
+          { label: t("player.winRate"), value: summary ? formatPercent(summary.winRate) : "—", hint: summary ? `${summary.wins}W · ${summary.losses}L · ${summary.draws}D` : t("player.record30") },
+          { label: t("player.threeWins"), value: trophies(player["3vs3Victories"] || 0) },
+          { label: t("player.soloDuoWins"), value: `${trophies(player.soloVictories || 0)} / ${trophies(player.duoVictories || 0)}` },
+          { label: t("common.brawlers"), value: number(brawlers.length) },
+        ],
+        tabs: [
+          { label: t("player.performance"), href: "#performance", active: true },
+          { label: t("player.ranked"), href: "#ranked" },
+          { label: t("player.roster"), href: "#roster", count: number(brawlers.length) },
+        ],
+        tabsLabel: t("player.liveProfile"),
+        trackAction: <TrackProfileButton profile={profile} />,
+        shareAction: (
+          <span className="flex flex-wrap gap-2">
+            <Button disabled={downloadingCard} onClick={downloadCard} icon={<Download />} variant="secondary">
+              {t(downloadingCard ? "common.loading" : "player.downloadCard")}
+            </Button>
+            <ShareProfileButton profile={profile} />
+          </span>
+        ),
+      }}
+      aside={
+        <>
+          {summary ? (
+            <Card aria-label={t("player.record30")}>
+              <CardBody>
+                <FactList
+                  facts={[
+                    [t("player.record30"), `${summary.wins}W · ${summary.losses}L · ${summary.draws}D`],
+                    [t("player.winRate"), formatPercent(summary.winRate)],
+                    [t("player.netTrophies"), <span className={summary.netTrophies >= 0 ? "text-positive" : "text-negative"}>{`${summary.netTrophies > 0 ? "+" : ""}${summary.netTrophies}`}</span>],
+                    [t("player.streak"), analytics ? `${analytics.streaks.current} ${analytics.streaks.currentResult} · ${analytics.streaks.longestWin}W` : "—"],
+                  ]}
                 />
-                <span className="absolute -right-2 -bottom-2 grid size-8 place-items-center rounded-full border-2 border-background bg-primary font-display text-sm text-primary-foreground">
-                  {player.expLevel}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <p className="mb-1 text-[0.8125rem] font-semibold text-[var(--player-accent)]">
-                  {player.tag}
-                </p>
-                <h1 id="player-name" className="truncate font-display text-4xl leading-[.95] tracking-[-0.035em] text-white max-sm:line-clamp-2 max-sm:break-words max-sm:whitespace-normal sm:text-7xl sm:leading-[.9]">
-                  {player.name}
-                </h1>
-                {player.club?.tag ? (
-                  <Link
-                    to="/clubs"
-                    search={{ tag: player.club.tag }}
-                    className="mt-3 inline-flex items-center gap-2 text-sm text-foreground/75 transition hover:text-white"
-                  >
-                    <Users className="size-4 text-accent" />
-                    {t("player.clubNamed", { name: player.club.name || player.club.tag })}
-                  </Link>
-                ) : (
-                  <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="size-4" />
-                    {t("player.notInClub")}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-7 flex flex-wrap gap-2">
-              <Button size="lg" disabled={downloadingCard} onClick={downloadCard}>
-                <Download />
-                {t(downloadingCard ? "common.loading" : "player.downloadCard")}
-              </Button>
-              <ProfileActions size="lg" profile={{ tag: player.tag, name: player.name, iconId: player.icon?.id, trophies: player.trophies }} />
-            </div>
-            {cardDownloadError ? <p role="alert" className="mt-3 text-sm text-destructive">{t("player.cardDownloadFailed")}</p> : null}
-          </div>
-
-          {signature ? (
-            <div className="relative hidden min-h-64 lg:block" aria-label={`${signature.name} ${t("player.brawler")}`}>
-              <div className="absolute inset-x-8 bottom-0 h-24 rounded-[50%] bg-[var(--player-accent)]/25 blur-3xl" aria-hidden />
-              <ImageWithFallback
-                src={signatureFeatureArt || brawlerModelUrl(signature.id)}
-                fallbackSrc={brawlerPortraitUrl(signature.id)}
-                alt={signature.name}
-                className={signatureFeatureArt
-                  ? "absolute inset-0 h-full w-full rounded-2xl object-cover object-center opacity-90"
-                  : "absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_24px_28px_rgba(0,0,0,.55)]"}
-              />
-              {signatureFeatureArt ? <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-background/60 via-transparent to-transparent" aria-hidden /> : null}
-              <Card className="absolute right-2 bottom-1 z-10 w-48 gap-1 border border-white/10 bg-background/80 p-3 py-3 backdrop-blur-md">
-                <p className="text-[0.8125rem] font-semibold text-muted-foreground">{t("player.brawler")}</p>
-                <div className="flex items-end justify-between gap-2">
-                  <p className="font-display text-xl">{signature.name}</p>
-                  <p className="font-display text-primary">{trophies(signature.trophies)}</p>
-                </div>
-              </Card>
-            </div>
+              </CardBody>
+            </Card>
           ) : null}
-        </div>
-      </section>
-
-      <main className="mx-auto w-full max-w-7xl space-y-9 px-4 py-6 md:px-6 md:py-9">
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label={t("player.liveProfile")}>
-          <ProfileStat icon={Trophy} label={t("common.trophies")} value={trophies(player.trophies)} emphasized />
-          <ProfileStat icon={Crown} label={t("common.highest")} value={trophies(player.highestTrophies)} />
-          <ProfileStat icon={Swords} label={t("player.threeWins")} value={trophies(player["3vs3Victories"] || 0)} />
-          <ProfileStat icon={Target} label={t("player.soloDuoWins")} value={`${trophies(player.soloVictories || 0)} / ${trophies(player.duoVictories || 0)}`} />
-          <ProfileStat icon={Sparkles} label={t("common.brawlers")} value={number(brawlers.length)} />
-        </section>
-
-        <AdSenseUnit
-          clientId={import.meta.env.VITE_ADSENSE_CLIENT_ID}
-          slotId={import.meta.env.VITE_ADSENSE_BRAWL_HOME_SLOT}
-          serveAds={import.meta.env.PROD}
-          className="mx-auto max-w-4xl px-4 text-muted-foreground sm:px-6"
-        />
-
-        <Card className="gap-4 border border-white/5 bg-card/80 p-4 py-4 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-              <span>{t("player.levelXp", { level: player.expLevel, xp: trophies(player.expPoints) })}</span>
-              <span className="font-display text-foreground">{Math.round(trophyProgress)}%</span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
-              <div className="h-full rounded-full bg-[var(--player-accent)]" style={{ width: `${trophyProgress}%` }} />
-            </div>
-          </div>
-          <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label={t("player.liveProfile")}>
-            <a href="#performance" className="text-muted-foreground transition hover:text-foreground">{t("player.performance")}</a>
-            <a href="#ranked" className="text-muted-foreground transition hover:text-foreground">{t("player.ranked")}</a>
-            <a href="#roster" className="text-muted-foreground transition hover:text-foreground">{t("player.roster")}</a>
-          </nav>
-        </Card>
-
-        {summary ? (
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label={t("player.record30")}>
-            <ProfileSignal icon={Activity} label={t("player.record30")} value={`${summary.wins}W · ${summary.losses}L · ${summary.draws}D`} />
-            <ProfileSignal icon={Target} label={t("player.winRate")} value={formatPercent(summary.winRate)} />
-            <ProfileSignal icon={Trophy} label={t("player.netTrophies")} value={`${summary.netTrophies > 0 ? "+" : ""}${summary.netTrophies}`} />
-            <ProfileSignal icon={Swords} label={t("player.streak")} value={analytics ? `${analytics.streaks.current} ${analytics.streaks.currentResult} · ${analytics.streaks.longestWin}W` : "—"} />
-          </section>
-        ) : null}
-
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.65fr)]">
-          {history.length ? <PlayerHistory snapshots={history} /> : <EmptyState title={t("player.noHistory")} detail={t("player.noHistoryDetail")} />}
           <div id="ranked"><RankedPanel player={player} snapshots={history} /></div>
-        </div>
-
-        <div id="performance">
-          <PlayerAnalyticsPanel
-            analytics={analytics}
-            battles={trackedBattles}
-            liveBattles={liveBattles}
-            loading={analyticsLoading}
-            fetchingMore={fetchingMore}
-            onLoadMore={onLoadMore}
-          />
-        </div>
-
-        <PlayerRoster player={player} brawlers={brawlers} catalog={catalog} />
-      </main>
-    </div>
-  );
-}
-
-function ProfileStat({ icon: Icon, label, value, emphasized = false }: {
-  icon: typeof Trophy;
-  label: string;
-  value: string;
-  emphasized?: boolean;
-}) {
-  return (
-    <Card className={`relative min-w-0 gap-3 border p-3 py-3 sm:p-4 sm:py-4 ${emphasized ? "border-[var(--player-accent)]/35 bg-[var(--player-accent)]/10" : "border-white/5 bg-card/80"}`}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <Icon className={`size-4 ${emphasized ? "text-[var(--player-accent)]" : "text-muted-foreground"}`} />
+          {history.length ? <PlayerHistory snapshots={history} /> : <EmptyState title={t("player.noHistory")} detail={t("player.noHistoryDetail")} />}
+        </>
+      }
+    >
+      {cardDownloadError ? <PageStatus tone="error">{t("player.cardDownloadFailed")}</PageStatus> : null}
+      <div id="performance">
+        <PlayerAnalyticsPanel
+          analytics={analytics}
+          battles={trackedBattles}
+          liveBattles={liveBattles}
+          loading={analyticsLoading}
+          fetchingMore={fetchingMore}
+          onLoadMore={onLoadMore}
+        />
       </div>
-      <p className={`font-display text-xl break-words sm:text-2xl ${emphasized ? "text-[var(--player-accent)]" : "text-foreground"}`}>{value}</p>
-    </Card>
-  );
-}
 
-function ProfileSignal({ icon: Icon, label, value }: { icon: typeof Trophy; label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/45 p-3">
-      <span className="hidden size-9 shrink-0 sm:grid place-items-center rounded-lg bg-secondary text-accent"><Icon className="size-4" /></span>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground sm:truncate">{label}</p>
-        <p className="font-display text-base break-words sm:truncate sm:text-lg">{value}</p>
-      </div>
-    </div>
+      <AdSenseUnit
+        clientId={import.meta.env.VITE_ADSENSE_CLIENT_ID}
+        slotId={import.meta.env.VITE_ADSENSE_BRAWL_HOME_SLOT}
+        serveAds={import.meta.env.PROD}
+        className="mx-auto max-w-4xl px-4 text-muted-foreground sm:px-6"
+      />
+
+      <PlayerRoster player={player} brawlers={brawlers} catalog={catalog} />
+    </ProfilePage>
   );
 }
 
@@ -400,17 +288,11 @@ function PlayerRoster({
   catalog: Map<number, BrawlerCatalogItem>;
 }) {
   const { t } = useI18n();
-  const featured = brawlers.slice(0, 3);
-  const remaining = brawlers.slice(3);
-
   return (
-    <section id="roster" className="scroll-mt-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-3xl">{t("player.roster")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{player.name}</p>
-        </div>
-        <p className="max-w-2xl text-sm text-muted-foreground">
+    <section id="roster" aria-labelledby="roster-title">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <h2 id="roster-title" className="text-title-lg font-semibold">{t("player.roster")}</h2>
+        <p className="text-sm text-muted-foreground">
           {t("player.rosterSummary", {
             owned: brawlers.length,
             power: brawlers.filter((item) => item.power === 11).length,
@@ -419,67 +301,31 @@ function PlayerRoster({
           })}
         </p>
       </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        {featured.map((item, index) => {
+      <p className="sr-only">{player.name}</p>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {brawlers.map((item) => {
           const meta = catalog.get(item.id);
-          const featureArt = brawlerFeatureArtUrl(item.id);
           return (
-            <Link key={item.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(item.id) }} className="group">
-              <Card className="relative min-h-56 gap-0 overflow-hidden border border-white/5 bg-card/85 p-0 py-0 transition duration-300 group-hover:-translate-y-1 group-hover:border-[var(--player-accent)]/40">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,color-mix(in_srgb,var(--player-accent)_22%,transparent),transparent_50%)]" aria-hidden />
-                <ImageWithFallback
-                  src={featureArt || brawlerModelUrl(item.id)}
-                  fallbackSrc={brawlerPortraitUrl(item.id)}
-                  alt={item.name}
-                  className={featureArt
-                    ? "absolute inset-0 h-full w-full object-cover object-center opacity-75 transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                    : "absolute right-0 bottom-0 h-[92%] w-[58%] object-contain object-bottom drop-shadow-xl transition duration-300 group-hover:scale-105"}
-                />
-                {featureArt ? <div className="absolute inset-0 bg-gradient-to-r from-card via-card/85 to-card/10" aria-hidden /> : null}
-                <div className="relative z-10 flex h-full min-h-56 max-w-[62%] flex-col p-5">
-                  <span className="font-display text-4xl text-white/10">0{index + 1}</span>
-                  <div className="mt-auto">
-                    <p className="text-xs text-muted-foreground">{meta?.rarity || t("player.brawler")}</p>
-                    <h3 className="font-display text-2xl group-hover:text-[var(--player-accent)]">{item.name}</h3>
-                    <p className="mt-2 font-display text-xl text-primary">{trophies(item.trophies)}</p>
-                    <p className="text-xs text-muted-foreground">{t("common.rank", { rank: item.rank })} · {t("player.best", { value: trophies(item.highestTrophies || item.trophies) })}</p>
-                  </div>
-                </div>
-                <Badge className="absolute top-4 right-4 z-10">{item.power}</Badge>
-              </Card>
-            </Link>
+            <li key={item.id}>
+              <Link
+                to="/brawlers/$brawlerId"
+                params={{ brawlerId: String(item.id) }}
+                className="flex h-full items-center gap-3 rounded-card border border-border bg-card p-2.5 transition-colors hover:border-input hover:bg-secondary"
+              >
+                <ImageWithFallback src={brawlerBorderUrl(item.id)} fallbackSrc={brawlerPortraitUrl(item.id)} alt="" loading="lazy" className="size-11 shrink-0 rounded-md bg-secondary object-cover" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <h3 className="truncate font-semibold">{item.name}</h3>
+                    <Badge>{item.power}</Badge>
+                  </span>
+                  <span className="block truncate text-caption text-muted-foreground">{meta?.rarity || t("player.brawler")} · {t("common.rank", { rank: item.rank })} · {t("player.best", { value: trophies(item.highestTrophies || item.trophies) })}</span>
+                  <span className="block text-sm tabular-nums">{trophies(item.trophies)} <span className="text-caption text-muted-foreground">{t("common.trophies").toLocaleLowerCase()}</span></span>
+                </span>
+              </Link>
+            </li>
           );
         })}
-      </div>
-
-      {remaining.length ? (
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {remaining.map((item) => {
-            const meta = catalog.get(item.id);
-            return (
-              <Link key={item.id} to="/brawlers/$brawlerId" params={{ brawlerId: String(item.id) }} className="group">
-                <Card className="h-full flex-row items-center gap-3 border border-white/5 bg-card/70 p-3 py-3 transition group-hover:border-[var(--player-accent)]/35 group-hover:bg-card">
-                  <ImageWithFallback
-                    src={brawlerBorderUrl(item.id)}
-                    fallbackSrc={brawlerPortraitUrl(item.id)}
-                    alt=""
-                    className="size-14 shrink-0 rounded-lg object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="truncate font-display text-base group-hover:text-[var(--player-accent)]">{item.name}</h3>
-                      <Badge variant="outline" className="shrink-0">{item.power}</Badge>
-                    </div>
-                    <p className="truncate text-xs text-muted-foreground">{meta?.rarity || t("player.brawler")} · {t("common.rank", { rank: item.rank })}</p>
-                    <p className="mt-1 font-display text-sm text-primary">{trophies(item.trophies)} {t("common.trophies").toLocaleLowerCase()}</p>
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      ) : null}
+      </ul>
     </section>
   );
 }
@@ -506,77 +352,131 @@ function PlayerAnalyticsPanel({
   }
   const activity = activityDays(analytics?.activity || []);
   return (
-    <section className="space-y-5">
-      <div>
-        <h3 className="font-display text-3xl">{t("player.performance")}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{t("player.performanceDetail")}</p>
-      </div>
+    <section className="flex flex-col gap-4" aria-labelledby="performance-title">
+      <Card flush>
+        <CardHeader level={3} id="performance-title" title={t("player.performance")} />
+        <Tabs defaultValue="history">
+          <TabsList>
+            <TabsTab value="history">{t("player.battleHistory")}</TabsTab>
+            <TabsTab value="modes">{t("player.modes")}</TabsTab>
+            <TabsTab value="brawlers">{t("common.brawlers")}</TabsTab>
+            <TabsTab value="windows">{t("player.windows")}</TabsTab>
+          </TabsList>
+          <TabsPanel value="history">
+            {battles.length ? <BattleHistory battles={battles} /> : <LiveBattleFallback battles={liveBattles} />}
+            {analytics?.hasMore ? (
+              <div className="p-3">
+                <Button variant="secondary" size="sm" disabled={fetchingMore} onClick={onLoadMore}>{fetchingMore ? t("player.loadingOlder") : t("player.loadOlder")}</Button>
+              </div>
+            ) : null}
+          </TabsPanel>
+          <TabsPanel value="modes">
+            <PerformanceTable rows={(analytics?.modes || []).map((row) => ({ key: row.mode, label: readableMode(row.mode), ...row }))} />
+          </TabsPanel>
+          <TabsPanel value="brawlers">
+            <PerformanceTable rows={(analytics?.brawlers || []).map((row) => ({ key: String(row.brawlerId), label: row.brawlerName, ...row }))} />
+          </TabsPanel>
+          <TabsPanel value="windows">
+            <PerformanceTable rows={(analytics?.summaries || []).map((row) => ({ key: String(row.days), label: `${row.days} days`, ...row }))} />
+          </TabsPanel>
+        </Tabs>
+        <p className="border-t border-border px-4 py-2 text-caption text-sc-fg-3">{t("player.performanceDetail")}</p>
+      </Card>
       {analytics ? <PlayerActivityTracker analytics={analytics} activity={activity} /> : null}
-      <Tabs defaultValue="history">
-        <TabsList>
-          <TabsTrigger value="history">{t("player.battleHistory")}</TabsTrigger>
-          <TabsTrigger value="modes">{t("player.modes")}</TabsTrigger>
-          <TabsTrigger value="brawlers">{t("common.brawlers")}</TabsTrigger>
-          <TabsTrigger value="windows">{t("player.windows")}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="history" className="mt-4 space-y-3">
-          {battles.length ? <BattleHistory battles={battles} /> : <LiveBattleFallback battles={liveBattles} />}
-          {analytics?.hasMore ? (
-            <Button variant="outline" disabled={fetchingMore} onClick={onLoadMore}>{fetchingMore ? t("player.loadingOlder") : t("player.loadOlder")}</Button>
-          ) : null}
-        </TabsContent>
-        <TabsContent value="modes" className="mt-4">
-          <PerformanceTable rows={(analytics?.modes || []).map((row) => ({ key: row.mode, label: readableMode(row.mode), ...row }))} />
-        </TabsContent>
-        <TabsContent value="brawlers" className="mt-4">
-          <PerformanceTable rows={(analytics?.brawlers || []).map((row) => ({ key: String(row.brawlerId), label: row.brawlerName, ...row }))} />
-        </TabsContent>
-        <TabsContent value="windows" className="mt-4">
-          <PerformanceTable rows={(analytics?.summaries || []).map((row) => ({ key: String(row.days), label: `${row.days} days`, ...row }))} />
-        </TabsContent>
-      </Tabs>
     </section>
   );
 }
 
 function BattleHistory({ battles }: { battles: PlayerBattle[] }) {
   const { t, date } = useI18n();
+  const columns: DataTableColumn<PlayerBattle>[] = [
+    {
+      key: "mode",
+      header: t("player.modeMap"),
+      role: "entity",
+      cell: (battle) => (
+        <span className="block min-w-0">
+          <span className="block truncate font-medium">{readableMode(battle.mode)}</span>
+          <span className="block truncate text-caption text-muted-foreground">{battle.mapName || t("common.unknownMap")}</span>
+        </span>
+      ),
+    },
+    { key: "brawler", header: t("player.brawler"), role: "text", cell: (battle) => battle.brawlerName || t("common.unknown") },
+    {
+      key: "result",
+      header: t("common.result"),
+      role: "text",
+      width: "120px",
+      cell: (battle) => (
+        <Badge className="capitalize" tone={battle.result === "victory" || battle.rank === 1 ? "positive" : battle.result === "defeat" ? "negative" : "neutral"}>
+          {battle.rank ? `#${battle.rank}` : battle.result}{battle.starPlayer ? ` · ${t("common.star")}` : ""}
+        </Badge>
+      ),
+    },
+    {
+      key: "trophies",
+      header: t("common.trophies"),
+      role: "metric",
+      primary: true,
+      width: "96px",
+      cell: (battle) => (
+        <span className={battle.trophyChange === undefined ? "text-muted-foreground" : battle.trophyChange >= 0 ? "text-positive" : "text-negative"}>
+          {battle.trophyChange === undefined ? "—" : `${battle.trophyChange > 0 ? "+" : battle.trophyChange < 0 ? "−" : ""}${Math.abs(battle.trophyChange)}`}
+        </span>
+      ),
+    },
+    { key: "date", header: t("common.date"), role: "text", width: "156px", align: "end", cell: (battle) => <span className="text-caption text-muted-foreground tabular-nums">{date(battle.battleTimestamp, { dateStyle: "short", timeStyle: "short" })}</span> },
+  ];
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
-      <Table>
-        <TableHeader><TableRow><TableHead className="hidden sm:table-cell">{t("common.date")}</TableHead><TableHead>{t("player.modeMap")}</TableHead><TableHead className="hidden sm:table-cell">{t("player.brawler")}</TableHead><TableHead>{t("common.result")}</TableHead><TableHead className="text-right">{t("common.trophies")}</TableHead></TableRow></TableHeader>
-        <TableBody>{battles.map((battle) => (
-          <TableRow key={`${battle.battleTime}-${battle.mode}-${battle.brawlerId || 0}`}>
-            <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground sm:table-cell">{date(battle.battleTimestamp, { dateStyle: "short", timeStyle: "short" })}</TableCell>
-            <TableCell className="max-sm:w-full max-sm:whitespace-normal"><p>{readableMode(battle.mode)}</p><p className="text-xs text-muted-foreground">{battle.mapName || t("common.unknownMap")}</p><p className="text-xs text-muted-foreground sm:hidden">{battle.brawlerName || t("common.unknown")} · {date(battle.battleTimestamp, { dateStyle: "short", timeStyle: "short" })}</p></TableCell>
-            <TableCell className="hidden sm:table-cell">{battle.brawlerName || t("common.unknown")}</TableCell>
-            <TableCell><Badge className="game-label" variant={battle.result === "victory" ? "default" : "outline"}>{battle.rank ? `#${battle.rank}` : battle.result}{battle.starPlayer ? ` · ${t("common.star")}` : ""}</Badge></TableCell>
-            <TableCell className={`game-stat text-right ${(battle.trophyChange || 0) >= 0 ? "text-primary" : "text-destructive"}`}>{battle.trophyChange === undefined ? "—" : `${battle.trophyChange > 0 ? "+" : ""}${battle.trophyChange}`}</TableCell>
-          </TableRow>
-        ))}</TableBody>
-      </Table>
-    </div>
+    <DataTable
+      caption={t("player.battleHistory")}
+      columns={columns}
+      rows={battles}
+      getRowKey={(battle) => `${battle.battleTime}-${battle.mode}-${battle.brawlerId || 0}`}
+      stickyHeader={false}
+      expandLabel={(battle) => t("common.showDetails", { name: `${readableMode(battle.mode)} · ${battle.mapName || t("common.unknownMap")}` })}
+      detailsLabel={t("common.details")}
+    />
   );
 }
 
 function LiveBattleFallback({ battles }: { battles: BattleLogItem[] }) {
   const { t } = useI18n();
-  return <div className="space-y-2">{battles.map((item, index) => (
-    <div key={`${item.battleTime}-${index}`} className="data-surface px-4 py-3">
-      <p className="font-medium">{readableMode(item.event?.mode || item.battle?.mode)}</p>
-      <p className="text-sm text-muted-foreground">{item.event?.map || t("common.unknownMap")} · {item.battle?.result || (item.battle?.rank ? t("common.rank", { rank: item.battle.rank }) : t("common.completed"))}</p>
-    </div>
-  ))}</div>;
+  return (
+    <ul className="divide-y divide-border border-t border-border">
+      {battles.map((item, index) => (
+        <li key={`${item.battleTime}-${index}`} className="px-4 py-2.5">
+          <p className="font-medium">{readableMode(item.event?.mode || item.battle?.mode)}</p>
+          <p className="text-sm text-muted-foreground">{item.event?.map || t("common.unknownMap")} · {item.battle?.result || (item.battle?.rank ? t("common.rank", { rank: item.battle.rank }) : t("common.completed"))}</p>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type PerformanceRow = { key: string; label: string; battles: number; wins: number; losses: number; draws: number; winRate: number; netTrophies: number; starPlayerRate: number };
 function PerformanceTable({ rows }: { rows: PerformanceRow[] }) {
   const { t } = useI18n();
-  if (!rows.length) return <EmptyState title={t("player.notEnough")} />;
-  return <div className="overflow-hidden rounded-xl border border-border"><Table>
-    <TableHeader><TableRow><TableHead>{t("player.group")}</TableHead><TableHead className="text-right">{t("common.battles")}</TableHead><TableHead className="text-right">{t("common.record")}</TableHead><TableHead className="text-right">{t("player.winRate")}</TableHead><TableHead className="text-right">{t("player.net")}</TableHead><TableHead className="text-right">{t("player.starRate")}</TableHead></TableRow></TableHeader>
-    <TableBody>{rows.map((row) => <TableRow key={row.key}><TableCell className="font-medium">{row.label}</TableCell><TableCell className="text-right">{row.battles}</TableCell><TableCell className="text-right">{row.wins}-{row.losses}-{row.draws}</TableCell><TableCell className="text-right">{formatPercent(row.winRate)}</TableCell><TableCell className="text-right">{row.netTrophies > 0 ? "+" : ""}{row.netTrophies}</TableCell><TableCell className="text-right">{formatPercent(row.starPlayerRate)}</TableCell></TableRow>)}</TableBody>
-  </Table></div>;
+  if (!rows.length) return <div className="p-4"><EmptyState title={t("player.notEnough")} compact /></div>;
+  const columns: DataTableColumn<PerformanceRow>[] = [
+    { key: "label", header: t("player.group"), role: "entity", cell: (row) => <span className="font-medium">{row.label}</span>, sortValue: (row) => row.label },
+    { key: "battles", header: t("common.battles"), role: "metric", primary: true, cell: (row) => row.battles, sortValue: (row) => row.battles },
+    { key: "record", header: t("common.record"), role: "metric", cell: (row) => `${row.wins}-${row.losses}-${row.draws}` },
+    { key: "winRate", header: t("player.winRate"), role: "metric", width: "128px", cell: (row) => <RateBar value={row.winRate / 100}>{formatPercent(row.winRate)}</RateBar>, sortValue: (row) => row.winRate },
+    { key: "net", header: t("player.net"), role: "metric", cell: (row) => `${row.netTrophies > 0 ? "+" : ""}${row.netTrophies}`, sortValue: (row) => row.netTrophies },
+    { key: "star", header: t("player.starRate"), role: "metric", cell: (row) => formatPercent(row.starPlayerRate), sortValue: (row) => row.starPlayerRate },
+  ];
+  return (
+    <DataTable
+      caption={t("player.performance")}
+      columns={columns}
+      rows={rows}
+      getRowKey={(row) => row.key}
+      stickyHeader={false}
+      expandLabel={(row) => t("common.showDetails", { name: row.label })}
+      detailsLabel={t("common.details")}
+    />
+  );
 }
 
 function activityDays(rows: PlayerAnalytics["activity"]) {
@@ -602,7 +502,7 @@ function activityWeeks(days: ActivityDay[]) {
 }
 
 function activityLevelClass(battles: number) {
-  if (battles === 0) return "bg-secondary/70 ring-1 ring-inset ring-white/5";
+  if (battles === 0) return "bg-secondary";
   if (battles < 3) return "bg-primary/25";
   if (battles < 6) return "bg-primary/50";
   if (battles < 10) return "bg-primary/75";
@@ -621,73 +521,56 @@ function PlayerActivityTracker({ analytics, activity }: { analytics: PlayerAnaly
     const monthKey = day.day.slice(0, 7);
     if (monthKey === previousMonth) return "";
     previousMonth = monthKey;
-    return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(
-      new Date(`${day.day}T00:00:00Z`),
-    );
+    return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${day.day}T00:00:00Z`));
   });
   const cells = weeks.flatMap((week) => week);
 
   return (
-    <Card className="gap-0 overflow-hidden border border-white/5 bg-card/80 p-0 py-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <div>
-          <h4 className="font-display text-xl">{t("player.activity90")}</h4>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {number(summary?.battles ?? 0)} {t("common.battles").toLocaleLowerCase()}
-          </p>
-        </div>
-        <Badge variant="outline" className="font-normal text-muted-foreground">UTC</Badge>
-      </div>
-
-      <div className="grid border-t border-border/70 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="min-w-0 overflow-x-auto p-4 sm:p-5">
-          <div className="activity-calendar mx-auto w-fit" aria-label={t("player.heatmapAria")}>
-            <div className="activity-calendar-months mb-2 flex gap-1" aria-hidden>
+    <Card>
+      <CardHeader
+        level={4}
+        title={t("player.activity90")}
+        action={<span className="text-caption text-muted-foreground">{number(summary?.battles ?? 0)} {t("common.battles").toLocaleLowerCase()} · UTC</span>}
+      />
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="min-w-0 overflow-hidden p-4">
+          <div className="brawl-calendar mx-auto w-fit" aria-label={t("player.heatmapAria")}>
+            <div className="mb-1.5 ml-9 flex gap-1" aria-hidden>
               {monthLabels.map((label, index) => (
-                <span key={`${label}-${index}`} className="activity-calendar-month shrink-0 overflow-visible whitespace-nowrap text-xs text-muted-foreground">
-                  {label}
-                </span>
+                <span key={`${label}-${index}`} className="w-[var(--cell)] shrink-0 overflow-visible text-caption whitespace-nowrap text-sc-fg-3">{label}</span>
               ))}
             </div>
-            <div className="flex gap-3">
-              <div className="activity-calendar-days grid w-8 shrink-0 gap-1 text-xs text-muted-foreground" aria-hidden>
+            <div className="flex gap-2">
+              <div className="brawl-calendar-grid grid w-7 shrink-0 gap-1 text-caption text-sc-fg-3" aria-hidden>
                 {dayLabels.map((label, index) => <span key={`${label}-${index}`} className="flex items-center justify-end">{label}</span>)}
               </div>
-              <div className="activity-calendar-grid grid grid-flow-col grid-rows-7 gap-1">
+              <div className="brawl-calendar-grid grid grid-flow-col gap-1">
                 {cells.map((day, index) => day ? (
                   <div
                     key={day.day}
                     title={t("player.activityTitle", { date: day.day, battles: day.battles, wins: day.wins })}
-                    className={`activity-calendar-cell rounded-md transition hover:ring-2 hover:ring-primary/60 ${activityLevelClass(day.battles)}`}
+                    className={`size-[var(--cell)] rounded-[3px] ${activityLevelClass(day.battles)}`}
                   />
-                ) : <span key={`empty-${index}`} className="activity-calendar-cell" aria-hidden />)}
+                ) : <span key={`empty-${index}`} className="size-[var(--cell)]" aria-hidden />)}
               </div>
             </div>
-            <div className="mt-5 flex items-center justify-end gap-2 text-xs text-muted-foreground">
+            <div className="mt-3 flex items-center justify-end gap-1.5 text-caption text-sc-fg-3">
               <span>{t("player.activityLegend")}</span>
-              <span className="size-3 rounded-[3px] bg-secondary/70 ring-1 ring-inset ring-white/5" />
-              <span className="size-3 rounded-[3px] bg-primary/25" />
-              <span className="size-3 rounded-[3px] bg-primary/50" />
-              <span className="size-3 rounded-[3px] bg-primary/75" />
-              <span className="size-3 rounded-[3px] bg-primary" />
+              {[0, 1, 4, 8, 12].map((level) => <span key={level} className={`size-3 rounded-[3px] ${activityLevelClass(level)}`} />)}
             </div>
           </div>
         </div>
-
-        <dl className="grid grid-cols-2 gap-px border-t border-border/70 bg-border/70 lg:grid-cols-1 lg:border-t-0 lg:border-l">
-          {[
-            [t("common.battles"), number(summary?.battles ?? 0)],
-            [t("common.record"), `${summary?.wins ?? 0}W · ${summary?.losses ?? 0}L`],
-            [t("player.winRate"), formatPercent(summary?.winRate ?? 0)],
-            [t("player.netTrophies"), `${(summary?.netTrophies ?? 0) > 0 ? "+" : ""}${summary?.netTrophies ?? 0}`],
-          ].map(([label, value]) => (
-            <div key={label} className="bg-card px-5 py-3">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-0.5 font-display text-lg text-foreground">{value}</dd>
-            </div>
-          ))}
-          {analytics.capped ? <p className="col-span-2 bg-card px-5 py-3 text-xs text-amber-500 lg:col-span-1">{t("player.capNotice")}</p> : null}
-        </dl>
+        <div className="border-t border-border p-4 lg:border-t-0 lg:border-l">
+          <FactList
+            facts={[
+              [t("common.battles"), number(summary?.battles ?? 0)],
+              [t("common.record"), `${summary?.wins ?? 0}W · ${summary?.losses ?? 0}L`],
+              [t("player.winRate"), formatPercent(summary?.winRate ?? 0)],
+              [t("player.netTrophies"), `${(summary?.netTrophies ?? 0) > 0 ? "+" : ""}${summary?.netTrophies ?? 0}`],
+            ]}
+          />
+          {analytics.capped ? <p className="mt-3 text-caption text-warning">{t("player.capNotice")}</p> : null}
+        </div>
       </div>
     </Card>
   );
@@ -701,50 +584,63 @@ function RankedPanel({ player, snapshots }: { player: PlayerProfile; snapshots: 
   const seasonBest = ranked?.seasonBestRank ?? latest?.rankedSeasonBest;
   const allTime = ranked?.bestRank ?? latest?.rankedBest;
   const rankedHistory = snapshots.filter((snapshot) => snapshot.rankedCurrent !== undefined);
-  return <Card className="gap-4 p-6 py-6">
-    <h3 className="font-display text-2xl">{t("player.rankedProgression")}</h3>
-    <div className="grid gap-3 sm:grid-cols-3">{[
-      [t("common.current"), ranked?.currentRankName || latest?.rankedCurrentName, current],
-      [t("player.seasonBest"), ranked?.seasonBestRankName || latest?.rankedSeasonBestName, seasonBest],
-      [t("player.allTimeBest"), ranked?.bestRankName || latest?.rankedBestName, allTime],
-    ].map(([label, name, value]) => <div key={String(label)} className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-display text-xl text-primary">{name || (value === undefined ? t("player.notExposed") : value)}</p>{name && value !== undefined ? <p className="text-xs text-muted-foreground">{t("player.tierValue", { value })}</p> : null}</div>)}</div>
-    {rankedHistory.length > 1 ? <div className="flex h-20 items-end gap-px sm:gap-1">{rankedHistory.slice(-90).map((snapshot) => <div key={snapshot.day} title={`${snapshot.day}: ${snapshot.rankedCurrentName || snapshot.rankedCurrent}`} className="min-w-0 flex-1 rounded-t bg-accent" style={{ height: `${Math.max(10, ((snapshot.rankedCurrent || 0) / Math.max(...rankedHistory.map((row) => row.rankedCurrent || 1))) * 100)}%` }} />)}</div> : <p className="text-sm text-muted-foreground">{t("player.rankedHistoryEmpty")}</p>}
-  </Card>;
+  const peak = Math.max(1, ...rankedHistory.map((row) => row.rankedCurrent || 1));
+  return (
+    <Card>
+      <CardHeader level={3} title={t("player.rankedProgression")} />
+      <CardBody>
+        <FactList
+          facts={([
+            [t("common.current"), ranked?.currentRankName || latest?.rankedCurrentName, current],
+            [t("player.seasonBest"), ranked?.seasonBestRankName || latest?.rankedSeasonBestName, seasonBest],
+            [t("player.allTimeBest"), ranked?.bestRankName || latest?.rankedBestName, allTime],
+          ] as const).map(([label, name, value]) => [
+            label,
+            <span>
+              {name || (value === undefined ? <span className="text-muted-foreground">{t("player.notExposed")}</span> : String(value))}
+              {name && value !== undefined ? <span className="ml-1.5 text-caption text-sc-fg-3">{t("player.tierValue", { value })}</span> : null}
+            </span>,
+          ])}
+        />
+        {rankedHistory.length > 1 ? (
+          <div className="mt-3 flex h-14 items-end gap-px">
+            {rankedHistory.slice(-90).map((snapshot) => (
+              <div key={snapshot.day} title={`${snapshot.day}: ${snapshot.rankedCurrentName || snapshot.rankedCurrent}`} className="min-w-0 flex-1 rounded-t-[2px] bg-info" style={{ height: `${Math.max(10, ((snapshot.rankedCurrent || 0) / peak) * 100)}%` }} />
+            ))}
+          </div>
+        ) : <p className="mt-3 text-sm text-muted-foreground">{t("player.rankedHistoryEmpty")}</p>}
+      </CardBody>
+    </Card>
+  );
 }
 
 function PlayerResults({ query, results }: { query: string; results: PlayerSearchResponse }) {
   const { t } = useI18n();
   if (!results.players.length) {
-    return (
-      <EmptyState
-        title={t("player.noNamed", { query })}
-        detail={t("player.noNamedDetail")}
-      />
-    );
+    return <EmptyState title={t("player.noNamed", { query })} detail={t("player.noNamedDetail")} />;
   }
 
   return (
-    <section>
-      <h2 className="font-display text-3xl">{t("player.matching", { query })}</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-labelledby="player-results">
+      <h2 id="player-results" className="mb-3 text-title-lg font-semibold">{t("player.matching", { query })}</h2>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {results.players.map((player) => (
-          <Link
-            key={player.tag}
-            to="/players"
-            search={{ tag: `#${player.tag}` }}
-            className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition hover:border-accent/60"
-          >
-            <img src={profileIconUrl(player.iconId)} alt="" className="size-12 object-contain" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-display">{player.name}</span>
-              <span className="block text-xs text-muted-foreground">#{player.tag} · {player.clubName || t("common.noTrackedClub")}</span>
-            </span>
-            {typeof player.trophies === "number" ? (
-              <span className="font-display text-sm text-primary">{trophies(player.trophies)}</span>
-            ) : null}
-          </Link>
+          <li key={player.tag}>
+            <Link
+              to="/players"
+              search={{ tag: `#${player.tag}` }}
+              className="flex items-center gap-3 rounded-card border border-border bg-card p-3 transition-colors hover:border-input hover:bg-secondary"
+            >
+              <img src={profileIconUrl(player.iconId)} alt="" className="size-10 rounded-md object-contain" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{player.name}</span>
+                <span className="block truncate text-caption text-muted-foreground">#{player.tag} · {player.clubName || t("common.noTrackedClub")}</span>
+              </span>
+              {typeof player.trophies === "number" ? <span className="text-sm tabular-nums">{trophies(player.trophies)}</span> : null}
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -759,39 +655,47 @@ function PlayerHistory({ snapshots }: { snapshots: PlayerSnapshot[] }) {
   const change = latest.trophies - first.trophies;
 
   return (
-    <Card className="gap-0 p-6 py-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h3 className="font-display text-2xl">{t("player.trophyHistory")}</h3>
-        <p className={`font-display ${change >= 0 ? "text-primary" : "text-destructive"}`}>
-          {t("player.sinceFirst", { change: `${change > 0 ? "+" : ""}${trophies(change)}` })}
-        </p>
-      </div>
-      <div className="mt-5 flex h-40 items-end gap-px rounded-lg sm:gap-1 bg-secondary/60 p-4" aria-label={t("player.dailyHistory")}>
-        {snapshots.slice(-60).map((snapshot) => {
-          const height = 18 + ((snapshot.trophies - min) / range) * 82;
-          return (
+    <Card>
+      <CardHeader
+        level={3}
+        title={t("player.trophyHistory")}
+        action={<span className={`text-caption tabular-nums ${change >= 0 ? "text-positive" : "text-negative"}`}>{t("player.sinceFirst", { change: `${change > 0 ? "+" : ""}${trophies(change)}` })}</span>}
+      />
+      <CardBody>
+        <div className="flex h-24 items-end gap-px rounded-control bg-sc-bg-0 p-2" aria-label={t("player.dailyHistory")}>
+          {snapshots.slice(-60).map((snapshot) => (
             <div
               key={snapshot.day}
               title={`${snapshot.day}: ${trophies(snapshot.trophies)} ${t("common.trophies").toLocaleLowerCase()}`}
-              className="min-w-0 flex-1 rounded-t-sm bg-primary/75 transition hover:bg-primary"
-              style={{ height: `${height}%` }}
+              className="min-w-0 flex-1 rounded-t-[2px] bg-primary/75 hover:bg-primary"
+              style={{ height: `${18 + ((snapshot.trophies - min) / range) * 82}%` }}
             />
-          );
-        })}
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-4">
-        {[
-          [t("player.trackedDays"), snapshots.length],
-          [t("player.currentTrophies"), trophies(latest.trophies)],
-          [t("player.highestRecorded"), trophies(max)],
-          [t("player.power11"), latest.power11Count],
-        ].map(([label, value]) => (
-          <div key={label} className="border-t border-border pt-3">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="font-display text-xl text-primary">{value}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+        <FactList
+          className="mt-3"
+          facts={[
+            [t("player.trackedDays"), String(snapshots.length)],
+            [t("player.currentTrophies"), trophies(latest.trophies)],
+            [t("player.highestRecorded"), trophies(max)],
+            [t("player.power11"), String(latest.power11Count)],
+          ]}
+        />
+      </CardBody>
     </Card>
+  );
+}
+
+/** Label/value rows for a narrow column: denser than StatCards, still tabular. */
+function FactList({ facts, className }: { facts: ReadonlyArray<readonly [ReactNode, ReactNode]>; className?: string }) {
+  return (
+    <dl className={`flex flex-col divide-y divide-border ${className ?? ""}`}>
+      {facts.map(([label, value], index) => (
+        <div key={index} className="flex items-baseline justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
+          <dt className="text-label uppercase text-muted-foreground">{label}</dt>
+          <dd className="text-right font-semibold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

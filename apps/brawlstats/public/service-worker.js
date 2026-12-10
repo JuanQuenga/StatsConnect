@@ -1,8 +1,9 @@
-const CACHE_NAME = "brawlstats-shell-v3";
-const ROOT_GAME_HOST = self.location.hostname === "bs.statsconnect.app";
-const ASSET_BASE = ROOT_GAME_HOST ? "/bs/" : "./";
+// Scoped to the Game Site's own path (statsconnect.app/brawl-stars/); assets
+// sit beside the shell, so every URL resolves against the scope.
+const CACHE_NAME = "brawlstats-shell-v4";
+const ASSET_BASE = "./";
 const SHELL_URL = new URL("./", self.registration.scope).href;
-const IMMUTABLE_ASSET_RE = /^\/(?:bs\/)?assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?)$/;
+const IMMUTABLE_ASSET_RE = /^\/(?:brawl-stars\/)?assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?)$/;
 const APP_SHELL = [
   SHELL_URL,
   new URL("./manifest.webmanifest", self.registration.scope).href,

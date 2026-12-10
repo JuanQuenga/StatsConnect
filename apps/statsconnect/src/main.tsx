@@ -1,6 +1,3 @@
-import "./instrumentation";
-import "./index.css";
-import { mountApplication } from "./application";
 import { startApplicationShell } from "./application-shell";
 
 const rootElement = document.getElementById("root");
@@ -10,7 +7,7 @@ if (!rootElement) {
 }
 
 if (import.meta.env.VITE_STATSCONNECT_MOBILE_DEV === "1") {
-  mountApplication(rootElement);
+  void import("./application").then(({ mountApplication }) => mountApplication(rootElement));
 } else {
   void startApplicationShell(rootElement);
 }

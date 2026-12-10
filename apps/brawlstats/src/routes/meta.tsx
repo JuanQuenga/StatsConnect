@@ -10,7 +10,7 @@ import { MetaPulse, MetaPulseSkeleton, summarySentences } from "@/components/met
 import { MetaScatter, MetaScatterSkeleton } from "@/components/meta/MetaScatter";
 import { MetaTierList, MetaTierListSkeleton } from "@/components/meta/MetaTierList";
 import { brawlerName, Panel, SectionHeader, type MetaLookups, type ModeInfo } from "@/components/meta/shared";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Notice, Page, PageHeader, Skeleton } from "@statsconnect/site-ui";
 import { EmptyState, PageStatus } from "@/components/ui-helpers";
 import { brawlData } from "@/lib/game-data";
 import { useI18n, type Translator } from "@/lib/i18n";
@@ -113,26 +113,32 @@ function MetaBoardPage() {
   };
 
   return (
-    <div className="page-shell space-y-6 md:space-y-8">
+    <Page className="flex flex-col gap-6">
       <BrawlPageMetadata title={brawlPageContent.meta.title} description={brawlPageContent.meta.description} />
-      <header className="page-intro">
-        <h1 className="font-display text-4xl md:text-5xl">{t("meta.title")}</h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">{t("meta.description")}</p>
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-primary" lang="en">
-          <a href="#meta-help-title" className="underline underline-offset-4">How to read the brawler Meta report</a>
-          <Link to="/maps" className="underline underline-offset-4">Find your map and compare its brawler picks</Link>
-        </div>
-        <p className="mt-3 flex min-h-5 items-center gap-2 text-sm text-muted-foreground">
-          {data ? (
-            <>
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent" />
-              {board.totalPicks
-                ? t("meta.freshness", { picks: number(board.totalPicks), start: formatDay(data.current.startAt), end: formatDay(data.current.endAt) })
-                : t("meta.freshnessEmpty")}
-            </>
-          ) : <Skeleton className="h-4 w-64" />}
-        </p>
-      </header>
+      <PageHeader
+        title={t("meta.title")}
+        description={
+          <>
+            {t("meta.description")}
+            <span className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm" lang="en">
+              <a href="#meta-help-title" className="sc-link">How to read the brawler Meta report</a>
+              <Link to="/maps" className="sc-link">Find your map and compare its brawler picks</Link>
+            </span>
+          </>
+        }
+        meta={
+          <span className="flex min-h-5 items-center gap-2 text-caption text-muted-foreground">
+            {data ? (
+              <>
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-positive" />
+                {board.totalPicks
+                  ? t("meta.freshness", { picks: number(board.totalPicks), start: formatDay(data.current.startAt), end: formatDay(data.current.endAt) })
+                  : t("meta.freshnessEmpty")}
+              </>
+            ) : <Skeleton width={256} />}
+          </span>
+        }
+      />
 
       <MetaControls
         trophy={trophy}
@@ -152,11 +158,11 @@ function MetaBoardPage() {
       <section aria-labelledby="meta-pulse">
         <SectionHeader id="meta-pulse" title={t("meta.pulseTitle")} />
         {ready ? <MetaPulse highlights={highlights} lookups={lookups} onSelect={select} /> : <MetaPulseSkeleton />}
-        <div className="mt-4 max-w-4xl border-l-[3px] border-primary pl-4">
+        <div className="mt-3 max-w-4xl">
           {ready ? (
-            <p className="text-[1.0625rem] leading-relaxed text-foreground/90">{summary.join(" ")}</p>
+            <p className="text-body-lg text-sc-fg-2">{summary.join(" ")}</p>
           ) : (
-            <div className="space-y-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-2/3" /></div>
+            <div className="flex flex-col gap-2"><Skeleton /><Skeleton width="92%" /><Skeleton width="66%" /></div>
           )}
         </div>
       </section>
@@ -164,7 +170,7 @@ function MetaBoardPage() {
       {noData ? (
         <EmptyState title={t("meta.noData")} detail={t("meta.noDataDetail")} />
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Panel aria-labelledby="meta-tiers">
             <SectionHeader id="meta-tiers" title={t("meta.tierTitle")} detail={t("meta.tierDetail", { count: number(board.floor) })} />
             {!ready ? <MetaTierListSkeleton /> : rankedRows.length ? (
@@ -208,7 +214,7 @@ function MetaBoardPage() {
 
       <BrawlPageHelp page="meta" />
 
-      <footer className="max-w-4xl space-y-2 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
+      <footer className="flex max-w-4xl flex-col gap-2 border-t border-border pt-5 text-caption text-sc-fg-3">
         <p>{t("meta.methodology", { min: number(data?.minPicks ?? 25) })}</p>
         {data?.coverageStartAt ? <p>{t("meta.coverageStarts", { date: date(data.coverageStartAt, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) })}</p> : null}
       </footer>
@@ -227,7 +233,7 @@ function MetaBoardPage() {
           minPicks: data?.minPicks ?? 25,
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -240,19 +246,18 @@ function CoverageBanner({ data, trendWindow, t, formatDate }: { data: MetaTrends
   if (data.previous && !data.comparisonReady) notes.push({ title: t("meta.previousPartial"), detail: t("meta.previousPartialDetail") });
   if (!notes.length) return null;
   return (
-    <div role="status" className="flex gap-3 rounded-xl border border-accent/35 bg-accent/[0.07] px-4 py-3 text-sm">
-      <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-      <ul className="space-y-1">
+    <Notice tone="info" icon={<Info />}>
+      <ul className="flex flex-col gap-1">
         {notes.map((note) => (
-          <li key={note.title}><span className="font-semibold text-foreground">{note.title}</span>{note.detail ? <span className="text-muted-foreground"> {note.detail}</span> : null}</li>
+          <li key={note.title}><span className="font-semibold text-foreground">{note.title}</span>{note.detail ? <span> {note.detail}</span> : null}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
 
 function SectionEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{children}</p>;
+  return <p className="rounded-card border border-dashed border-input px-4 py-10 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
 function csvCell(value: string | number) {

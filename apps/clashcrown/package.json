@@ -20,6 +20,8 @@
     "@statsconnect/site-monitoring": "workspace:*",
     "@statsconnect/site-nav": "workspace:*",
     "@statsconnect/site-storage": "workspace:*",
+    "@statsconnect/site-theme": "workspace:*",
+    "@statsconnect/site-ui": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/router-plugin": "^1.168.29",
