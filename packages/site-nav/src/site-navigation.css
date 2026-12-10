@@ -346,12 +346,9 @@
   white-space: nowrap;
 }
 .sc-nav__wordmark[aria-current="page"] { color: var(--sc-fg-1); }
-.sc-nav__wordmark--network {
-  font-family: var(--sc-font-sans);
-  font-size: 18px;
-  letter-spacing: normal;
-  text-transform: none;
-}
+
+/* With no wordmark (the Hub), the first link's text lines up with the page edge. */
+.sc-nav__inner > .sc-nav__links:first-child { margin-left: calc(-1 * var(--sc-space-3)); }
 
 .sc-nav__links {
   height: 100%;

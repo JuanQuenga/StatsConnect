@@ -351,11 +351,14 @@ function NetworkBrand({ currentSite, hubOrigin }: { currentSite: SiteId; hubOrig
   );
 }
 
-/** The one Game Switcher: every registry entry, icon plus label, accent underline on the current site. */
+/** Desktop Game Switcher entries: the Game Sites. The StatsConnect brand beside it is the way home. */
+const gameSiteEntries = sites.filter((site) => site.id !== hubGame.shellId);
+
+/** The one Game Switcher: every Game Site, icon plus label, accent underline on the current one. */
 function GameSwitcher({ currentSite, hubOrigin }: { currentSite: SiteId; hubOrigin?: string }) {
   return (
     <nav className="sc-nav__switcher" aria-label="Game Switcher">
-      {sites.map((site) => (
+      {gameSiteEntries.map((site) => (
         <ApplicationLink
           key={site.id}
           className="sc-nav__switcher-link"
@@ -539,13 +542,16 @@ export function SiteNavigation({
 
       <div className="sc-nav__site">
         <div className="sc-nav__inner">
-          <div className="sc-nav__brand">
-            {brand ?? (
-              <LinkAdapter href="/" className={isHub ? "sc-nav__wordmark sc-nav__wordmark--network" : "sc-nav__wordmark"} onNavigate={close}>
-                {isHub ? <StatsConnectWordmark /> : current.label}
-              </LinkAdapter>
-            )}
-          </div>
+          {/* On the Hub the StatsConnect brand in the row above already names the site. */}
+          {brand || !isHub ? (
+            <div className="sc-nav__brand">
+              {brand ?? (
+                <LinkAdapter href="/" className="sc-nav__wordmark" onNavigate={close}>
+                  {current.label}
+                </LinkAdapter>
+              )}
+            </div>
+          ) : null}
           <nav className="sc-nav__links" aria-label="Primary navigation">
             {links.map((link) => (
               <LinkAdapter key={link.href} href={link.href} className="sc-nav__link" onNavigate={close}>
