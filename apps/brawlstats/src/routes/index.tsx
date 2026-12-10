@@ -136,7 +136,7 @@ function HomePage() {
         })),
         featured: (
           <Card>
-            <CardHeader title={t("home.liveData")} level={2} action={<Link to="/leaderboards" className="sc-link text-sm">{t("nav.leaderboards")}</Link>} />
+            <CardHeader title={t("home.liveData")} level={2} action={<Link to="/leaderboards" className="sc-link">{t("nav.leaderboards")}</Link>} />
             <CardBody>
               <StatGrid columns={3}>
                 <StatCard label={t("home.topPlayer")} value={topPlayer ? trophies(topPlayer.trophies) : "—"} hint={topPlayer?.name} />
@@ -166,7 +166,7 @@ function HomePage() {
       ]}
     >
       <section aria-labelledby="home-events">
-        <SectionHeader id="home-events" title={t("home.activeEvents")} action={<Link to="/maps" className="sc-link text-sm">{t("home.allMaps")}</Link>} />
+        <SectionHeader id="home-events" title={t("home.activeEvents")} action={<Link to="/maps" className="sc-link">{t("home.allMaps")}</Link>} />
         <HomeListFeedback state={eventsState} error={eventsQuery.error} emptyTitle={t("home.noEvents")} emptyDetail={t("home.noEventsDetail")} />
         {eventsState === "ready" ? (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -180,7 +180,7 @@ function HomePage() {
       </section>
 
       <section aria-labelledby="home-newest">
-        <SectionHeader id="home-newest" title={t("home.newest")} action={<Link to="/brawlers" className="sc-link text-sm">{t("common.brawlers")}</Link>} />
+        <SectionHeader id="home-newest" title={t("home.newest")} action={<Link to="/brawlers" className="sc-link">{t("common.brawlers")}</Link>} />
         <HomeListFeedback state={catalogState} error={catalogQuery.error} emptyTitle={t("maps.noBrawlers")} />
         {catalogState === "ready" ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -223,13 +223,13 @@ function HomePage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section aria-labelledby="home-players" className="min-w-0">
-          <SectionHeader id="home-players" title={t("home.topPlayers")} action={<Link to="/leaderboards" className="sc-link text-sm">{t("nav.leaderboards")}</Link>} />
+          <SectionHeader id="home-players" title={t("home.topPlayers")} action={<Link to="/leaderboards" className="sc-link">{t("nav.leaderboards")}</Link>} />
           <HomeListFeedback state={playersState} error={playersQuery.error} emptyTitle={t("leaderboard.empty")} />
           {playersState === "ready" ? rankTable(playerRows, t("home.topPlayers"), t("common.player")) : null}
         </section>
 
         <section aria-labelledby="home-clubs" className="min-w-0">
-          <SectionHeader id="home-clubs" title={t("home.topClubs")} action={<Link to="/leaderboards" className="sc-link text-sm">{t("nav.leaderboards")}</Link>} />
+          <SectionHeader id="home-clubs" title={t("home.topClubs")} action={<Link to="/leaderboards" className="sc-link">{t("nav.leaderboards")}</Link>} />
           <HomeListFeedback state={clubsState} error={clubsQuery.error} emptyTitle={t("leaderboard.empty")} />
           {clubsState === "ready" ? rankTable(clubRows, t("home.topClubs"), t("common.clubs")) : null}
         </section>

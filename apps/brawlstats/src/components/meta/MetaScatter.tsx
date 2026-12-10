@@ -31,7 +31,7 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
   // On phones the plot is narrow, so drop x labels that would collide with the previous one.
   let lastTickX = -Infinity;
   const xTicks = USE_TICKS.filter((tick) => tick < maxUse).map((tick) => {
-    const crowded = x(tick) - lastTickX < 10;
+    const crowded = x(tick) - lastTickX < 12;
     if (!crowded) lastTickX = x(tick);
     return { tick, crowded };
   });
@@ -50,7 +50,7 @@ export function MetaScatter({ rows, medianUse, lookups, selected, onSelect }: {
             <span key={tick} aria-hidden className="absolute right-full mr-2 -translate-y-1/2 text-caption text-sc-fg-3 tabular-nums" style={{ top: `${y(tick)}%` }}>{tick}%</span>
           ))}
           {xTicks.map(({ tick, crowded }) => (
-            <span key={tick} aria-hidden className={cn("absolute top-full mt-1.5 -translate-x-1/2 text-caption text-sc-fg-3 tabular-nums", crowded && "max-sm:hidden")} style={{ left: `${x(tick)}%` }}>{tick}%</span>
+            <span key={tick} aria-hidden className={cn("absolute top-full mt-1.5 -translate-x-1/2 text-caption text-sc-fg-3 tabular-nums", crowded && "hidden")} style={{ left: `${x(tick)}%` }}>{tick}%</span>
           ))}
           <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-sc-line-2" style={{ top: `${midY}%` }} />
           <span aria-hidden className="absolute inset-y-0 border-l border-dashed border-sc-line-2" style={{ left: `${medianX}%` }} />

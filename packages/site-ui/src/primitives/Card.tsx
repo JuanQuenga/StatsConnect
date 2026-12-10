@@ -65,7 +65,7 @@ export function LinkCard({ href, title, description, icon, className }: LinkCard
         <span className="sc-card__link-title">{title}</span>
         {description ? <span className="sc-card__link-description">{description}</span> : null}
       </span>
-      <span className="sc-card__chevron" aria-hidden="true">›</span>
+      <span className="sc-card__chevron" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 4 4 4-4 4" /></svg></span>
     </SiteUiLink>
   );
 }

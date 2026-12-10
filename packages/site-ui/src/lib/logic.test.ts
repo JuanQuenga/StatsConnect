@@ -58,6 +58,18 @@ test("partitionColumns keeps rank, entity and one primary metric on mobile", () 
   assert.equal(result.primaryKey, "trophies");
 });
 
+test("pinned columns stay visible on mobile whatever their role", () => {
+  const columns = [
+    { key: "metric", role: "entity" as const },
+    { key: "first", role: "metric" as const, primary: true },
+    { key: "second", role: "metric" as const, pinned: true },
+    { key: "note", role: "text" as const },
+  ];
+  const result = partitionColumns(columns);
+  assert.deepEqual(result.pinned.map((c) => c.key), ["metric", "first", "second"]);
+  assert.deepEqual(result.collapsed.map((c) => c.key), ["note"]);
+});
+
 test("an explicitly primary metric wins over the first metric", () => {
   const columns = [
     { key: "player", role: "entity" as const },
@@ -125,4 +137,48 @@ test("sparkline points span the box and handle flat series", () => {
   assert.equal(sparklinePoints([5, 5, 5], 60, 20), "0,10 30,10 60,10");
   assert.equal(sparklinePoints([7], 60, 20), "0,10 60,10");
   assert.equal(sparklinePoints([], 60, 20), "");
+});
+
+test("statValueEm estimates formatted numbers, CJK and unknown nodes", async () => {
+  const { statValueEm } = await import("./stat-grid.ts");
+  assert.ok(statValueEm("8,249,369") > statValueEm("14,000"));
+  assert.ok(statValueEm("超级") > statValueEm("ab"));
+  assert.equal(statValueEm(null), 5);
+});
+
+test("statGridColumns: two columns at phone widths, never more than fit, even splits preferred", async () => {
+  const { statGridColumns, statGridOrphanSpan } = await import("./stat-grid.ts");
+  // Six profile stats in a 324px phone card.
+  assert.equal(statGridColumns({ count: 6, max: 6, cardWidth: 120, width: 320 }), 2);
+  // Six stats at tablet width: 3 + 3, not 4 + 2.
+  assert.equal(statGridColumns({ count: 6, max: 6, cardWidth: 120, width: 560 }), 3);
+  assert.equal(statGridColumns({ count: 6, max: 6, cardWidth: 120, width: 1120 }), 6);
+  // `max` caps the count; one card is one column.
+  assert.equal(statGridColumns({ count: 6, max: 4, cardWidth: 100, width: 1120 }), 3);
+  assert.equal(statGridColumns({ count: 1, cardWidth: 100, width: 1120 }), 1);
+  // Three wide values at phone width: 2 + a full-width third.
+  assert.equal(statGridColumns({ count: 3, max: 3, cardWidth: 150, width: 320 }), 2);
+  assert.equal(statGridOrphanSpan(3, 2), 2);
+  assert.equal(statGridOrphanSpan(6, 3), null);
+});
+
+test("statGridPlan never plans more columns than the widest value fits", async () => {
+  const { statGridBreakpoints, statGridGap, statGridPlan } = await import("./stat-grid.ts");
+  const plan = statGridPlan(
+    [
+      { label: "Trophies", value: "14,000", delta: "1,204" },
+      { label: "3-crown wins", value: "12,345" },
+      { label: "Cards found", value: "121/121" },
+      { label: "Total donations", value: "1,204,511" },
+      { label: "Win rate", value: "54.2%" },
+      { label: "Challenge max wins", value: "20" },
+    ],
+    6,
+  );
+  plan.columns.forEach((columns, index) => {
+    const width = Math.max(statGridBreakpoints[index]!, 240);
+    assert.ok(columns * plan.cardWidth + (columns - 1) * statGridGap <= width || columns === 1, `breakpoint ${width}px: ${columns} columns of ${plan.cardWidth}px`);
+  });
+  assert.equal(plan.columns[2], 2, "320px container: two columns");
+  assert.equal(plan.columns.at(-1), 6);
 });

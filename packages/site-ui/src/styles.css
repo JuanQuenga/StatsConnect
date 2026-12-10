@@ -227,6 +227,24 @@
   margin-bottom: var(--sc-space-3);
 }
 
+.sc-section-header__action {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: end;
+  gap: var(--sc-space-2);
+  font-size: var(--sc-text-caption);
+  line-height: var(--sc-text-caption-line);
+  color: var(--sc-fg-3);
+}
+
+/* "All maps", "Leaderboards": the same caption-size link in a section or card header. */
+.sc-section-header__action .sc-link,
+.sc-card__action .sc-link {
+  font-weight: 600;
+}
+
 .sc-section-header__title {
   font-size: var(--sc-text-label);
   line-height: var(--sc-text-label-line);
@@ -263,12 +281,6 @@
   transition-timing-function: var(--sc-ease);
 }
 
-.sc-btn:disabled,
-.sc-btn[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .sc-btn__icon {
   display: inline-flex;
   width: 16px;
@@ -287,7 +299,7 @@
   color: var(--game-on-accent);
 }
 
-.sc-btn--primary:hover:not(:disabled) {
+.sc-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in oklab, var(--game-accent) 86%, var(--sc-fg-1));
 }
 
@@ -296,7 +308,7 @@
   background: var(--sc-bg-2);
 }
 
-.sc-btn--secondary:hover:not(:disabled) {
+.sc-btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--sc-bg-3);
 }
 
@@ -309,7 +321,7 @@
   color: var(--sc-fg-2);
 }
 
-.sc-btn--ghost:hover:not(:disabled) {
+.sc-btn--ghost:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--sc-bg-2);
   color: var(--sc-fg-1);
 }
@@ -320,7 +332,7 @@
   color: var(--sc-negative);
 }
 
-.sc-btn--danger:hover:not(:disabled) {
+.sc-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: color-mix(in oklab, var(--sc-negative) 60%, var(--sc-line-2));
 }
 
@@ -340,6 +352,32 @@
 .sc-btn--icon-sm {
   width: var(--sc-row-control-compact);
   height: var(--sc-row-control-compact);
+}
+
+.sc-btn--primary:active:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in oklab, var(--game-accent) 88%, var(--sc-bg-0));
+}
+
+.sc-btn--secondary:active:not(:disabled, [aria-disabled="true"]),
+.sc-btn--danger:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--sc-bg-1);
+}
+
+/* Disabled, every variant: a neutral bg-2 control with fg-3 text (4.7:1), never
+   a faded accent and never an opacity trick, so the label stays readable.
+   Ghost keeps its transparent surface. Placed after the variants so it wins. */
+.sc-btn:disabled,
+.sc-btn[aria-disabled="true"] {
+  border-color: var(--sc-line-1);
+  background: var(--sc-bg-2);
+  color: var(--sc-fg-3);
+  cursor: not-allowed;
+}
+
+.sc-btn--ghost:disabled,
+.sc-btn--ghost[aria-disabled="true"] {
+  border-color: transparent;
+  background: transparent;
 }
 
 /* ---------------------------------------------------------------------------
@@ -482,34 +520,151 @@
 }
 
 .sc-card__chevron {
+  display: inline-flex;
+  flex: none;
   color: var(--sc-fg-3);
-  font-size: var(--sc-text-title);
+  transition-property: color, transform;
+  transition-duration: var(--sc-duration);
+  transition-timing-function: var(--sc-ease);
 }
 
 .sc-card--link:hover .sc-card__chevron {
   color: var(--game-accent);
+  transform: translateX(2px);
 }
 
 /* ---------------------------------------------------------------------------
  * StatCard
  * ------------------------------------------------------------------------- */
+/* StatGrid renders a host that is the size container; the column count per
+   width band comes from inline --sc-stat-c<i> / --sc-stat-o<i> (lib/stat-grid.ts).
+   The breakpoints below must match `statGridBreakpoints`. */
+.sc-stat-grid-host {
+  container: sc-stats / inline-size;
+  min-width: 0;
+}
+
+/* Without a plan (hand-written markup): as many >=132px columns as fit, capped
+   at --sc-stat-columns. */
 .sc-stat-grid {
   --sc-stat-columns: 4;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(132px, (100% - (var(--sc-stat-columns) - 1) * var(--sc-space-2)) / var(--sc-stat-columns)), 1fr));
   gap: var(--sc-space-2);
 }
 
-@media (min-width: 1024px) {
-  .sc-stat-grid {
-    grid-template-columns: repeat(var(--sc-stat-columns), minmax(0, 1fr));
+.sc-stat-grid--planned {
+  --_cols: var(--sc-stat-c0, 2);
+  --_orphan: var(--sc-stat-o0, auto);
+  grid-template-columns: repeat(var(--_cols), minmax(0, 1fr));
+}
+
+.sc-stat-grid--planned > :last-child {
+  grid-column: var(--_orphan);
+}
+
+@container sc-stats (min-width: 280px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c1);
+    --_orphan: var(--sc-stat-o1);
   }
 }
 
+@container sc-stats (min-width: 320px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c2);
+    --_orphan: var(--sc-stat-o2);
+  }
+}
+
+@container sc-stats (min-width: 360px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c3);
+    --_orphan: var(--sc-stat-o3);
+  }
+}
+
+@container sc-stats (min-width: 400px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c4);
+    --_orphan: var(--sc-stat-o4);
+  }
+}
+
+@container sc-stats (min-width: 480px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c5);
+    --_orphan: var(--sc-stat-o5);
+  }
+}
+
+@container sc-stats (min-width: 560px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c6);
+    --_orphan: var(--sc-stat-o6);
+  }
+}
+
+@container sc-stats (min-width: 640px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c7);
+    --_orphan: var(--sc-stat-o7);
+  }
+}
+
+@container sc-stats (min-width: 720px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c8);
+    --_orphan: var(--sc-stat-o8);
+  }
+}
+
+@container sc-stats (min-width: 800px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c9);
+    --_orphan: var(--sc-stat-o9);
+  }
+}
+
+@container sc-stats (min-width: 960px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c10);
+    --_orphan: var(--sc-stat-o10);
+  }
+}
+
+@container sc-stats (min-width: 1120px) {
+  .sc-stat-grid--planned {
+    --_cols: var(--sc-stat-c11);
+    --_orphan: var(--sc-stat-o11);
+  }
+}
+
+/* Cards in a grid share rows (subgrid), so label, value and hint line up across
+   a row and every card is as tall as the tallest. (No size containment on the
+   card: it would turn the subgrid off.) */
+.sc-stat-grid > .sc-stat {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 2px;
+  align-content: start;
+}
+
+/* In a planned grid every value shares one size, stepped down from the card's
+   size only when the widest value (--sc-stat-em) would not fit one column's
+   content width (host width / columns - card padding and border). */
+.sc-stat-grid--planned > .sc-stat .sc-stat__value {
+  font-size: min(var(--_value-size), ((100cqi - (var(--_cols) - 1) * var(--sc-space-2)) / var(--_cols) - var(--_chrome)) / (var(--sc-stat-em, 1) * var(--_value-em-scale)));
+}
+
 .sc-stat {
+  --_value-size: var(--sc-text-stat);
+  --_value-em-scale: 1;
+  --_chrome: 26px; /* horizontal padding + border */
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 2px;
   min-width: 0;
   margin: 0;
@@ -519,25 +674,29 @@
   background: var(--sc-bg-1);
 }
 
+/* Labels wrap between words (never mid-word, never an ellipsis); the grid
+   sizes its columns so the longest word fits. */
 .sc-stat__label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  overflow: hidden;
+  min-width: 0;
   font-size: var(--sc-text-label);
   line-height: var(--sc-text-label-line);
   font-weight: 600;
   letter-spacing: var(--sc-text-label-tracking);
   text-transform: uppercase;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  text-wrap: balance;
   color: var(--sc-fg-2);
 }
 
 .sc-stat__icon {
   display: inline-flex;
+  flex: none;
   width: 14px;
   height: 14px;
+  margin-top: 1px;
   color: var(--sc-fg-3);
 }
 
@@ -552,16 +711,26 @@
   align-items: baseline;
   gap: 2px var(--sc-space-2);
   margin: 0;
-  font-size: var(--sc-text-stat);
+  font-size: var(--_value-size);
   line-height: var(--sc-text-stat-line);
   font-weight: var(--sc-weight-strong);
   color: var(--sc-fg-1);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* The number itself never wraps or truncates; the delta wraps under it. */
+.sc-stat__value > .sc-num {
+  min-width: 0;
+}
+
+.sc-stat--xl {
+  --_value-size: var(--sc-text-stat-xl);
+  --_value-em-scale: 0.8;
 }
 
 .sc-stat--xl .sc-stat__value {
   font-family: var(--sc-font-display);
-  font-size: var(--sc-text-stat-xl);
   line-height: var(--sc-text-stat-xl-line);
   font-weight: 700;
 }
@@ -970,6 +1139,18 @@
   padding-inline: 10px;
 }
 
+/* Disabled field: dimmer border, fg-3 value (4.7:1 on bg-2), no hover change. */
+.sc-input:has(.sc-input__field:disabled) {
+  border-color: var(--sc-line-1);
+  color: var(--sc-fg-3);
+  cursor: not-allowed;
+}
+
+.sc-input__field:disabled {
+  color: var(--sc-fg-3);
+  cursor: not-allowed;
+}
+
 .sc-input__icon {
   display: inline-flex;
   flex-shrink: 0;
@@ -1054,6 +1235,14 @@
   border-color: var(--sc-focus-ring);
 }
 
+.sc-select:disabled,
+.sc-select[data-disabled] {
+  border-color: var(--sc-line-1);
+  background: var(--sc-bg-2);
+  color: var(--sc-fg-3);
+  cursor: not-allowed;
+}
+
 .sc-select--sm {
   height: var(--sc-row-control-compact);
   padding-inline: 10px var(--sc-space-2);
@@ -1070,8 +1259,15 @@
 
 .sc-select__icon {
   display: inline-flex;
+  flex: none;
   color: var(--sc-fg-3);
-  font-size: var(--sc-text-caption);
+  transition-property: transform;
+  transition-duration: var(--sc-duration);
+  transition-timing-function: var(--sc-ease);
+}
+
+.sc-select[data-popup-open] .sc-select__icon {
+  transform: rotate(180deg);
 }
 
 .sc-select__popup {
@@ -1128,8 +1324,11 @@
   background: var(--sc-bg-3-hover);
 }
 
+/* Disabled item: muted text that still clears 4.5:1 on bg-3, no highlight. */
 .sc-menu__item[data-disabled] {
-  opacity: 0.5;
+  background: transparent;
+  color: color-mix(in oklab, var(--sc-fg-3) 60%, var(--sc-fg-2));
+  cursor: not-allowed;
 }
 
 /* Lifted toward fg-1 so it clears 4.5:1 on the bg-3 floating surface. */
@@ -1332,6 +1531,50 @@
   display: none;
 }
 
+/* Edge fades on a tab row that scrolls: a scroll-driven animation grows a
+   24px mask at whichever edge still has tabs beyond it. A row that fits has no
+   active scroll timeline, so it stays unmasked. Browsers without scroll
+   timelines simply scroll without the fade. */
+@property --_fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --_fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sc-scroll-fade {
+  from {
+    --_fade-start: 0px;
+    --_fade-end: 24px;
+  }
+
+  10% {
+    --_fade-start: 24px;
+  }
+
+  90% {
+    --_fade-end: 24px;
+  }
+
+  to {
+    --_fade-start: 24px;
+    --_fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .sc-tabs__list {
+    mask-image: linear-gradient(90deg, transparent, var(--sc-fg-1) var(--_fade-start), var(--sc-fg-1) calc(100% - var(--_fade-end)), transparent);
+    animation: sc-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 .sc-tab {
   position: relative;
   display: inline-flex;
@@ -1384,9 +1627,15 @@
   background: var(--game-accent);
 }
 
-.sc-tab[data-disabled] {
-  opacity: 0.5;
+.sc-tab[data-disabled],
+.sc-tab[aria-disabled="true"] {
+  color: var(--sc-fg-3);
   cursor: not-allowed;
+}
+
+.sc-tab[data-disabled]:hover,
+.sc-tab[aria-disabled="true"]:hover {
+  color: var(--sc-fg-3);
 }
 
 .sc-tab__count {
@@ -1431,11 +1680,18 @@
   line-height: var(--sc-text-body-line);
 }
 
+/* A visible caption reads like a card header (same height, label type). */
 .sc-table__caption {
-  padding: var(--sc-space-3) var(--sc-space-4);
+  height: 44px;
+  padding: 0 var(--sc-space-4);
   border-bottom: 1px solid var(--sc-line-1);
+  font-size: var(--sc-text-label);
+  line-height: 44px;
   font-weight: 600;
+  letter-spacing: var(--sc-text-label-tracking);
+  text-transform: uppercase;
   text-align: start;
+  color: var(--sc-fg-1);
   caption-side: top;
 }
 
@@ -1496,8 +1752,9 @@
 }
 
 .sc-th__arrow {
-  font-size: 9px;
-  opacity: 0.55;
+  display: inline-flex;
+  flex: none;
+  opacity: 0.6;
 }
 
 .sc-th.is-sorted .sc-th__arrow {
@@ -1603,8 +1860,14 @@
   transition-duration: var(--sc-duration);
 }
 
+.sc-row-toggle > span {
+  display: inline-flex;
+  transition-property: transform;
+  transition-duration: var(--sc-duration);
+  transition-timing-function: var(--sc-ease);
+}
+
 .sc-row-toggle[aria-expanded="true"] > span {
-  display: inline-block;
   transform: rotate(180deg);
 }
 
@@ -1805,24 +2068,38 @@
  * ------------------------------------------------------------------------- */
 .sc-player {
   --_tint: color-mix(in oklab, var(--game-accent) 10%, var(--sc-bg-0));
+  --_radius: var(--sc-radius-card);
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--sc-space-4);
-  padding: var(--sc-space-5) var(--sc-space-5) 0;
+  padding: var(--sc-space-5) var(--sc-space-5) var(--_pad-end, 0);
   border: 1px solid var(--sc-line-1);
-  border-radius: var(--sc-radius-card);
+  border-radius: var(--_radius);
   background: linear-gradient(180deg, var(--_tint), var(--sc-bg-0) 85%);
   color: var(--sc-fg-1);
-  overflow: clip;
+  clip-path: inset(0 round var(--_radius));
+  overflow-x: clip;
 }
 
+/* The route tabs close the card flush; without them the stats need the same
+   bottom padding as the top. */
+.sc-player:not(:has(> .sc-player__tabs)) {
+  --_pad-end: var(--sc-space-5);
+}
+
+/* Accent top line (shared by .sc-player, .sc-hero and .sc-tile): a straight
+   2px rule laid over the top border, edge to edge, and cut by the card's outer
+   rounded edge (clip-path on the card, not overflow, which would clip it
+   inside the border and let the grey border show above its ends). */
 .sc-player::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  inset: -1px -1px auto;
+  z-index: 2;
   height: 2px;
   background: var(--game-accent);
+  pointer-events: none;
 }
 
 .sc-player__identity {
@@ -1977,22 +2254,27 @@
   line-height: var(--sc-text-caption-line);
 }
 
-.sc-player--compact .sc-stat-grid {
+.sc-player--compact .sc-stat-grid:not(.sc-stat-grid--planned) {
   grid-template-columns: repeat(var(--sc-stat-columns), minmax(0, 1fr));
 }
 
 .sc-player--compact .sc-stat {
+  --_value-size: var(--sc-text-body-lg);
+  --_chrome: 22px;
   padding: 6px 10px;
 }
 
 .sc-player--compact .sc-stat__value {
-  font-size: var(--sc-text-body-lg);
   line-height: var(--sc-text-body-lg-line);
 }
 
 @media (max-width: 639px) {
   .sc-player {
-    padding: var(--sc-space-4) var(--sc-space-4) 0;
+    padding: var(--sc-space-4) var(--sc-space-4) var(--_pad-end, 0);
+  }
+
+  .sc-player:not(:has(> .sc-player__tabs)) {
+    --_pad-end: var(--sc-space-4);
   }
 
   .sc-player__identity {
@@ -2003,6 +2285,12 @@
   .sc-player__avatar .sc-avatar {
     width: 56px;
     height: 56px;
+  }
+
+  /* 32/36 on phones: long and decorated names wrap less. */
+  .sc-player:not(.sc-player--compact) .sc-player__name {
+    font-size: calc(var(--sc-text-display-lg) * 0.8);
+    line-height: calc(var(--sc-text-display-lg-line) * 0.82);
   }
 
   .sc-player__actions {
@@ -2035,21 +2323,23 @@
   display: flex;
   align-items: center;
   height: var(--sc-hero-height);
-  overflow: clip;
   border: 1px solid var(--sc-line-1);
   border-radius: var(--sc-radius-hero);
   background: var(--sc-bg-0);
   color: var(--sc-fg-1);
   isolation: isolate;
+  clip-path: inset(0 round var(--sc-radius-hero));
+  overflow-x: clip;
 }
 
 .sc-hero::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  inset: -1px -1px auto;
   z-index: 2;
   height: 2px;
   background: var(--game-accent);
+  pointer-events: none;
 }
 
 .sc-hero__art {
@@ -2405,10 +2695,14 @@
   color: var(--sc-fg-3);
 }
 
+/* Up to two lines, then clamp: a headline is never cut to a few words. */
 .sc-news__item-title {
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .sc-news__loading {
@@ -2438,9 +2732,11 @@
   min-width: 0;
 }
 
+/* 3 x 2 on desktop, 2 columns on tablet, 1 on phones: descriptions stay on
+   one or two lines instead of wrapping into narrow six-up columns. */
 .sc-explore {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--sc-space-3);
 }
 
@@ -2483,11 +2779,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: clip;
   border: 1px solid var(--sc-line-1);
   border-radius: var(--sc-radius-card);
   background: var(--_tint);
   color: var(--sc-fg-1);
+  clip-path: inset(0 round var(--sc-radius-card));
+  overflow-x: clip;
   transition-property: border-color;
   transition-duration: var(--sc-duration);
 }
@@ -2495,10 +2792,11 @@
 .sc-tile::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  inset: -1px -1px auto;
   z-index: 1;
   height: 2px;
   background: var(--game-accent);
+  pointer-events: none;
 }
 
 .sc-tile:hover {
@@ -2658,6 +2956,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--sc-space-1);
   padding: var(--sc-space-6) var(--sc-space-5);
   border: 1px dashed var(--sc-line-2);
@@ -2710,4 +3009,15 @@
 .sc-chip--button[aria-pressed="true"] {
   border-color: var(--game-accent);
   background: var(--sc-bg-3);
+}
+
+.sc-chip--button:disabled {
+  border-color: var(--sc-line-1);
+  background: var(--sc-bg-2);
+  color: var(--sc-fg-3);
+  cursor: not-allowed;
+}
+
+.sc-chip--button:disabled .sc-chip__meta {
+  color: var(--sc-fg-3);
 }

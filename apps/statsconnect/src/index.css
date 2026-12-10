@@ -50,7 +50,7 @@
 .hub-prose h2 { color: var(--sc-fg-1); font-size: var(--sc-text-title); line-height: var(--sc-text-title-line); font-weight: 600; }
 
 /* Footer */
-.hub-footer { border-top: 1px solid var(--sc-line-1); background: var(--sc-bg-1); color: var(--sc-fg-2); }
+.hub-footer { border-top: 1px solid var(--sc-line-1); background: var(--sc-bg-1); color: var(--sc-fg-2); font-size: var(--sc-text-body); line-height: var(--sc-text-body-line); }
 .hub-footer__top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sc-space-5); padding-block: var(--sc-space-6) var(--sc-space-5); }
 @media (min-width: 900px) { .hub-footer__top { grid-template-columns: minmax(0, 1fr) auto; } }
 .hub-footer__logo { display: inline-flex; align-items: center; gap: var(--sc-space-2); color: var(--sc-fg-1); font: 700 var(--sc-text-title) / 1 var(--sc-font-display); text-transform: uppercase; text-decoration: none; }
@@ -61,6 +61,8 @@
 .hub-footer__links a { min-height: 28px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .hub-footer__links a:hover, .hub-footer__logo:hover { color: var(--sc-fg-1); }
 .hub-footer__community, .hub-footer__legal { padding-block: var(--sc-space-4); border-top: 1px solid var(--sc-line-1); }
+/* No support links configured: drop the empty band so two rules don't stack. */
+.hub-footer__community:not(:has(a, button, p)) { display: none; }
 
 /* iOS Safari zooms the page when a focused field is under 16px. */
 @media (pointer: coarse) {

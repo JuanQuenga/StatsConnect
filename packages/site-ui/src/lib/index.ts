@@ -6,3 +6,17 @@ export { assignTiersByScore, defaultTierDistribution, groupByTier, isTier, tiers
 export { clamp, rateFill, rateScale, rateTone, rateWidth, type RateKind, type RateTone } from "./rate.ts";
 export { podiumTone, type PodiumTone } from "./podium.ts";
 export { sparklinePoints } from "./sparkline.ts";
+export {
+  statCardMinWidth,
+  statDeltaPx,
+  statGridBreakpoints,
+  statGridColumns,
+  statGridGap,
+  statGridOrphanSpan,
+  statGridPlan,
+  statGridStyle,
+  statLabelWordPx,
+  statValueEm,
+  type StatGridItem,
+  type StatGridPlan,
+} from "./stat-grid.ts";

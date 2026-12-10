@@ -17,6 +17,7 @@ import {
   DialogClose,
   DialogContent,
   DialogTrigger,
+  EmptyState,
   Entity,
   EntityChip,
   FilterBar,
@@ -34,6 +35,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
+  Notice,
   Page,
   PlayerHeader,
   ProfilePage,
@@ -397,6 +399,7 @@ export default function Gallery() {
         {show("hub") ? <HubDemo /> : null}
         {show("patterns") ? <PatternsDemo sample={sample} /> : null}
         {show("primitives") ? <PrimitivesDemo sample={sample} /> : null}
+        {show("states") ? <StatesDemo sample={sample} /> : null}
         {show("frame") ? <FrameDemo /> : null}
 
         {!search.only ? (
@@ -741,7 +744,7 @@ function PrimitivesDemo({ sample }: { sample: GameSample }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16 }}>
         <Card>
           <CardHeader title="Button" level={3} />
-          <CardBody style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <CardBody style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <Button variant="primary" icon={<Star />}>Track</Button>
             <Button variant="secondary" icon={<RefreshCw />}>Refresh</Button>
             <Button variant="secondary" aria-pressed="true" icon={<Star />}>Tracked</Button>
@@ -888,6 +891,144 @@ function PrimitivesDemo({ sample }: { sample: GameSample }) {
         stickyHeader={false}
       />
       <DataTable caption="Loading" columns={battleColumns(sample)} rows={[]} getRowKey={(battle) => battle.id} loading loadingRows={3} stickyHeader={false} />
+    </DemoSection>
+  );
+}
+
+/* Real player names as they appear in battle logs: CJK, emoji, RTL, decorated. */
+const longNames = ["『火ITIES🥀』", "ᴸᴱᴳᴱᴺᴰ ᵏⁱⁿᵍ 👑 Ryuu", "محمد الأسطورة", "超级无敌战神小明同学", "xXx_TheVeryLongPlayerNameThatNeverEnds_xXx"];
+
+function StatesDemo({ sample }: { sample: GameSample }) {
+  const [chip, setChip] = useState("hog");
+  const bigStats: StatCardProps[] = [
+    { label: "Trophies", value: "14,000", delta: { value: "1,204", direction: "up" }, hint: "best 14,000" },
+    { label: "3-crown wins", value: "12,345", hint: "41% of wins" },
+    { label: "Cards found", value: "121/121", hint: "all cards" },
+    { label: "Win rate", value: "54.2%", hint: "last 25 battles" },
+    { label: "Total donations", value: "1,204,511", hint: "lifetime" },
+    { label: "Challenge max wins", value: "20", hint: "Grand Challenge" },
+  ];
+  return (
+    <DemoSection contained id="states" title="States" note="Disabled, pressed, loading, empty, error, long content and very large numbers">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16 }}>
+        <Card>
+          <CardHeader title="Disabled controls" level={3} />
+          <CardBody style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              <Button variant="primary" icon={<Star />} disabled>Copy to game</Button>
+              <Button variant="secondary" icon={<RefreshCw />} disabled>Refresh</Button>
+              <Button variant="ghost" disabled>Ghost</Button>
+              <Button variant="danger" disabled>Untrack</Button>
+              <Button variant="primary" size="sm" disabled>Small</Button>
+              <Button variant="secondary" size="icon" aria-label="Share" icon={<Share2 />} disabled />
+              <Button href="/players" variant="primary" aria-disabled="true">Link, aria-disabled</Button>
+            </div>
+            <Input type="search" aria-label="Disabled search" placeholder="Search is unavailable" icon={<Search />} disabled />
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              <Select label="Region" options={sample.filters[0]!.options.map((value) => ({ value, label: value }))} defaultValue={sample.filters[0]!.options[0]} disabled />
+            </div>
+            <Tabs defaultValue="a">
+              <TabsList aria-label="Tabs with a disabled tab">
+                <TabsTab value="a">Overview</TabsTab>
+                <TabsTab value="b">Battles</TabsTab>
+                <TabsTab value="c" disabled>Locked</TabsTab>
+              </TabsList>
+            </Tabs>
+            <div>
+            <Menu>
+              <MenuTrigger className="sc-btn sc-btn--secondary">
+                Menu with a disabled item <ChevronDown size={14} aria-hidden="true" />
+              </MenuTrigger>
+              <MenuContent>
+                <MenuItem>Copy tag</MenuItem>
+                <MenuItem disabled>Open in game (offline)</MenuItem>
+                <MenuItem tone="danger">Untrack</MenuItem>
+              </MenuContent>
+            </Menu>
+            </div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Pressed and selected" level={3} />
+          <CardBody style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              <Button variant="secondary" aria-pressed="true" icon={<Star />}>Tracked</Button>
+              <Button variant="secondary" aria-pressed="false" icon={<Star />}>Track</Button>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {sample.meta.slice(0, 4).map((entity) => (
+                <EntityChip key={entity.key} name={entity.name} icon={entity.icon} meta={`${(entity.winRate * 100).toFixed(1)}%`} onSelect={() => setChip(entity.key)} pressed={chip === entity.key} />
+              ))}
+            </div>
+            <Notice tone="negative" title="Couldn't load battles" role="alert" action={<Button size="sm" variant="secondary" icon={<RefreshCw />}>Retry</Button>}>
+              The game API timed out. Your last saved data is shown below.
+            </Notice>
+            <Notice tone="warning" title="Data is 3 days old">Refresh this profile to fetch the latest battles.</Notice>
+            <Notice tone="positive">Profile saved to your Hub.</Notice>
+          </CardBody>
+        </Card>
+      </div>
+
+      <div>
+      <SectionHeader title="StatGrid · six stats, very large numbers" />
+      <StatGrid>
+        {bigStats.map((stat) => (
+          <StatCard key={String(stat.label)} {...stat} />
+        ))}
+      </StatGrid>
+      </div>
+      <div>
+      <SectionHeader title="StatGrid · three stats in a narrow card" />
+      <div style={{ maxWidth: 420 }}>
+        <Card>
+          <CardHeader title="Live game data" level={3} />
+          <CardBody>
+            <StatGrid columns={3}>
+              <StatCard label="Top player" value="8,249,369" hint="ᴸᴱᴳᴱᴺᴰ ᵏⁱⁿᵍ 👑 Ryuu" />
+              <StatCard label="Top club" value="1,904,226" hint="Tribe Gaming" />
+              <StatCard label="Active events" value="12" hint="Newest: Brawl Ball" />
+            </StatGrid>
+          </CardBody>
+        </Card>
+      </div>
+      </div>
+
+      <div>
+      <SectionHeader title="Long names" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "start", gap: 16 }}>
+        <PlayerHeader compact name={longNames[0]} tag="#29C8PULJ9" avatar={sample.avatar} game={sample.game} group={{ name: "7 Dwarves 🏰 Esports" }} meta={["updated just now"]} stats={sample.player.stats.slice(0, 3)} />
+        <Card>
+          <CardHeader title="Entities" level={3} />
+          <CardBody style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {longNames.map((name) => (
+              <Entity key={name} name={name} sub="#2PP0LYQ" icon={gameIcons[sample.game]} href="/players/x" />
+            ))}
+          </CardBody>
+        </Card>
+      </div>
+      <div style={{ marginTop: 16 }}>
+      <PlayerHeader
+        name={longNames[4]}
+        tag="#9QPV2LYG"
+        avatar={undefined}
+        game={sample.game}
+        group={{ name: longNames[2]! }}
+        meta={["Legendary Arena", "King 15", "updated 2m ago"]}
+        stats={bigStats}
+        badges={<Badge tone="warning">Stale</Badge>}
+        {...profileActions()}
+      />
+      </div>
+      </div>
+
+      <div>
+      <SectionHeader title="Loading and empty" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
+        <HeroNews label="News loading" articles={[]} loading />
+        <EmptyState icon={<Swords />} title="No battles yet" detail="Play a match and refresh this profile to see it here." action={<Button variant="secondary" size="sm" icon={<RefreshCw />}>Refresh</Button>} />
+        <EmptyState compact title="Nothing tracked" detail="Track a profile to follow it across games." />
+      </div>
+      </div>
     </DemoSection>
   );
 }

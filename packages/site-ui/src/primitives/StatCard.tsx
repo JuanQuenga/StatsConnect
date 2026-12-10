@@ -1,5 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Children, isValidElement, type CSSProperties, type ReactNode } from "react";
 import { bem, cx } from "../lib/cx.ts";
+import { statGridPlan, statGridStyle, type StatGridItem } from "../lib/stat-grid.ts";
 
 export type StatDelta = {
   /** Already formatted, without sign glyph: "38", "1.2%". */
@@ -47,11 +48,32 @@ export function StatCard({ label, value, delta, hint, icon, size = "md", classNa
   );
 }
 
-/** A responsive row of StatCards (auto-fit, min 132px each; `columns` fixes the desktop count). */
+const plainText = (node: ReactNode): string | null => (typeof node === "string" || typeof node === "number" ? String(node) : null);
+
+/**
+ * A row of StatCards. The column count follows the grid's own width (a
+ * container query), never more columns than the widest value fits: two on a
+ * phone, three or more only when the values fit. `columns` caps the count
+ * (default: one per card, at most six). Every card in the grid shares one value
+ * size, which steps down before a number would clip, and label / value / hint
+ * line up across a row.
+ */
 export function StatGrid({ children, className, columns }: { children: ReactNode; className?: string; columns?: number }) {
+  const items: StatGridItem[] = Children.toArray(children)
+    .filter(isValidElement)
+    .map((child) => {
+      const props = (child.type === StatCard ? child.props : {}) as Partial<StatCardProps>;
+      return { value: plainText(props.value ?? null), label: plainText(props.label ?? null), delta: props.delta ? plainText(props.delta.value) : null };
+    });
+  const style = {
+    ...(columns ? { "--sc-stat-columns": columns } : {}),
+    ...(items.length ? statGridStyle(statGridPlan(items, columns)) : {}),
+  } as CSSProperties;
   return (
-    <div className={cx("sc-stat-grid", className)} style={columns ? ({ "--sc-stat-columns": columns } as CSSProperties) : undefined}>
-      {children}
+    <div className="sc-stat-grid-host">
+      <div className={cx("sc-stat-grid", items.length ? "sc-stat-grid--planned" : null, className)} style={style}>
+        {children}
+      </div>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   PlayerHeader,
   SiteUiLinkProvider,
   StatCard,
+  StatGrid,
   TabNav,
   Tabs,
   TabsList,
@@ -181,4 +182,19 @@ test("TierList renders S–D rows with labelled lists", () => {
   assert.match(html, /<section class="sc-tierlist" aria-label="Tier list">/);
   assert.equal(html.match(/class="sc-tier sc-tier--/g)?.length, 5);
   assert.match(html, /<ul class="sc-tier__items" aria-label="S tier">/);
+});
+
+test("StatGrid wraps the grid in a size container and writes a column plan", () => {
+  const html = renderToStaticMarkup(
+    h(StatGrid, {
+      columns: 3,
+      children: [
+        h(StatCard, { key: "a", label: "Top player", value: "8,249,369" }),
+        h(StatCard, { key: "b", label: "Top club", value: "1,904,226" }),
+        h(StatCard, { key: "c", label: "Events", value: "12" }),
+      ],
+    }),
+  );
+  assert.match(html, /^<div class="sc-stat-grid-host"><div class="sc-stat-grid sc-stat-grid--planned" style="--sc-stat-columns:3;--sc-stat-em:[\d.]+;--sc-stat-c0:\d/);
+  assert.match(html, /--sc-stat-o0:span 2/, "a lone third card spans the row at phone width");
 });

@@ -10,6 +10,8 @@ export type CollapsibleColumn = Readonly<{
   role?: ColumnRole;
   /** The metric that stays visible on mobile. Default: the first metric column. */
   primary?: boolean;
+  /** Stays visible on mobile whatever its role (side-by-side comparison columns). */
+  pinned?: boolean;
 }>;
 
 export type ColumnPartition<Column> = Readonly<{
@@ -35,7 +37,7 @@ export function partitionColumns<Column extends CollapsibleColumn>(columns: read
   let keptFallbackText = false;
   for (const column of columns) {
     const role = column.role ?? "text";
-    let keep = role === "rank" || role === "entity" || column.key === primaryKey;
+    let keep = role === "rank" || role === "entity" || column.key === primaryKey || column.pinned === true;
     // A table without an entity column keeps its first text column as the row label.
     if (!keep && !hasEntity && !keptFallbackText && role === "text") {
       keep = true;

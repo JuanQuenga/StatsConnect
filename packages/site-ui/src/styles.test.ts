@@ -66,7 +66,8 @@ test("CSS is unlayered, has no !important and no text-shadow or text-stroke", ()
 
 test("selectors stay low-specificity: no ids and no element-qualified classes", () => {
   const selectors = css.flatMap(({ file, text }) =>
-    [...text.matchAll(/(^|})\s*([^{}@][^{}]*?)\s*\{/g)].map((match) => ({ file, selector: match[2]!.trim() })),
+    // Lookbehind, so the "}" closing one rule doesn't hide the next selector.
+    [...text.matchAll(/(?<=^|\})\s*([^{}@][^{}]*?)\s*\{/g)].map((match) => ({ file, selector: match[1]!.trim() })),
   );
   const bad = selectors
     .filter(({ selector }) => !selector.startsWith("@") && !/^(from|to|\d+%)$/.test(selector))
@@ -89,4 +90,47 @@ test("game fonts appear only in the hero wordmark slot", () => {
 
 test("components carry no game conditionals", () => {
   assert.deepEqual(offenders(code, /===?\s*["'](?:clash-royale|brawl-stars|hub|cr|bs)["']/g), []);
+});
+
+/** Declarations of every rule whose selector list matches `selector`. */
+function rulesFor(selector: RegExp): string[] {
+  const text = css.find((entry) => entry.file === "styles.css")!.text;
+  return [...text.matchAll(/(?<=^|\})\s*([^{}@][^{}]*?)\s*\{([^{}]*)\}/g)].filter((match) => selector.test(match[1]!.trim())).map((match) => match[2]!);
+}
+
+test("disabled controls stay legible: no opacity trick and never an accent fill", () => {
+  const disabled = rulesFor(/^(?!.*:not\().*(:disabled|\[aria-disabled="true"\]|\[data-disabled\])/s);
+  assert.ok(disabled.length >= 6, "expected disabled rules for buttons, inputs, selects, tabs, menu items and chips");
+  for (const body of disabled) {
+    assert.ok(!/\bopacity\s*:/.test(body), `disabled rule uses opacity: ${body.trim()}`);
+    assert.ok(!/background[^;]*--game-accent/.test(body), `disabled rule keeps an accent fill: ${body.trim()}`);
+  }
+  const button = rulesFor(/^\.sc-btn:disabled,\s*\.sc-btn\[aria-disabled="true"\]$/).join("");
+  assert.match(button, /background:\s*var\(--sc-bg-2\)/);
+  assert.match(button, /color:\s*var\(--sc-fg-3\)/);
+});
+
+test("accent top lines lie over the top border, edge to edge, cut by a rounded clip-path", () => {
+  for (const block of ["sc-player", "sc-hero", "sc-tile"]) {
+    const card = rulesFor(new RegExp(`^\\.${block}$`)).join("");
+    const line = rulesFor(new RegExp(`^\\.${block}::before$`)).join("");
+    assert.match(card, /clip-path:\s*inset\(0 round /, `${block} clips with its outer radius`);
+    assert.ok(!/overflow:\s*clip/.test(card), `${block} must not clip inside its border (overflow: clip)`);
+    assert.match(line, /inset:\s*-1px -1px auto/, `${block}::before covers the top border`);
+    assert.match(line, /height:\s*2px/);
+  }
+});
+
+test("stat labels and values never truncate with an ellipsis", () => {
+  for (const body of rulesFor(/^\.sc-stat__(label|value)$/)) {
+    assert.ok(!/text-overflow:\s*ellipsis/.test(body));
+    assert.ok(!/overflow:\s*hidden/.test(body));
+  }
+});
+
+test("StatGrid container breakpoints match statGridBreakpoints", async () => {
+  const { statGridBreakpoints } = await import("./lib/stat-grid.ts");
+  const text = css.find((entry) => entry.file === "styles.css")!.text;
+  const widths = [...text.matchAll(/@container sc-stats \(min-width: (\d+)px\)\s*\{\s*\.sc-stat-grid--planned\s*\{\s*--_cols: var\(--sc-stat-c(\d+)\)/g)].map((match) => [Number(match[1]), Number(match[2])]);
+  assert.deepEqual(widths, statGridBreakpoints.slice(1).map((width, index) => [width, index + 1]));
 });

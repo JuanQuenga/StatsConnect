@@ -423,11 +423,11 @@ function BattleHistory({ battles }: { battles: PlayerBattle[] }) {
       width: "96px",
       cell: (battle) => (
         <span className={battle.trophyChange === undefined ? "text-muted-foreground" : battle.trophyChange >= 0 ? "text-positive" : "text-negative"}>
-          {battle.trophyChange === undefined ? "—" : `${battle.trophyChange > 0 ? "+" : ""}${battle.trophyChange}`}
+          {battle.trophyChange === undefined ? "—" : `${battle.trophyChange > 0 ? "+" : battle.trophyChange < 0 ? "−" : ""}${Math.abs(battle.trophyChange)}`}
         </span>
       ),
     },
-    { key: "date", header: t("common.date"), role: "text", width: "136px", cell: (battle) => <span className="text-caption text-muted-foreground tabular-nums">{date(battle.battleTimestamp, { dateStyle: "short", timeStyle: "short" })}</span> },
+    { key: "date", header: t("common.date"), role: "text", width: "156px", align: "end", cell: (battle) => <span className="text-caption text-muted-foreground tabular-nums">{date(battle.battleTimestamp, { dateStyle: "short", timeStyle: "short" })}</span> },
   ];
   return (
     <DataTable
