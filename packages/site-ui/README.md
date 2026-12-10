@@ -51,6 +51,29 @@ links are plain anchors. This mirrors `linkAdapter` in `@statsconnect/site-nav`.
   `!important`, `@layer`, text-shadow/stroke, id selectors, wordmark fonts
   outside the hero wordmark, and game conditionals.
 
+- Components that render as links (`Button` with `href`, `.sc-link`, tabs,
+  chips, entity names) carry colour-only `:any-link` guards, so an app reset
+  such as `.app :where(a) { color: inherit }` cannot grey them out.
+
+### Component behaviour worth knowing
+
+- **Disabled** controls (every `Button` variant, inputs, selects, tabs, menu
+  items, chips) are a neutral `bg-2` / `line-2` control with `fg-3` text
+  (4.7:1). Never an opacity fade, never a faded accent fill.
+- **Accent top line** (`PlayerHeader`, `GameHero`, Hub game tiles): a straight
+  2px rule over the top border, inset by the card's corner radius.
+- **`StatGrid`** plans its column count from the values and labels it is given
+  (`lib/stat-grid.ts`) and applies it with container queries: two across on a
+  phone-width card, more only when the widest value fits a 132px card (104px
+  with `density="compact"`). `columns` caps the count. Values share one size
+  (an `xl` card is the explicit exception) and step down before they would
+  clip; labels wrap between words; cards in a row share label/value/hint rows.
+- **`DataTable`** collapses to rank, entity and the primary metric (rest in an
+  expandable row) under a 640px container, or earlier (800–1280) when its fixed
+  px column widths would leave the entity column under 160px
+  (`tableCollapseWidth` in `lib/columns.ts`). Inside a flush `Card` (directly,
+  in its body or a tab panel) a table drops its own border.
+
 ## Layout
 
 | Export | What it is |

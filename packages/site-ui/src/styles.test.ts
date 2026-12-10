@@ -110,14 +110,17 @@ test("disabled controls stay legible: no opacity trick and never an accent fill"
   assert.match(button, /color:\s*var\(--sc-fg-3\)/);
 });
 
-test("accent top lines lie over the top border, edge to edge, cut by a rounded clip-path", () => {
+test("accent top lines: a straight 2px rule over the top border, inset by the card's radius, the same on every card", () => {
   for (const block of ["sc-player", "sc-hero", "sc-tile"]) {
     const card = rulesFor(new RegExp(`^\\.${block}$`)).join("");
     const line = rulesFor(new RegExp(`^\\.${block}::before$`)).join("");
-    assert.match(card, /clip-path:\s*inset\(0 round /, `${block} clips with its outer radius`);
+    assert.match(card, /--_radius:\s*var\(--sc-radius-(card|hero)\)/, `${block} names its radius`);
+    assert.match(card, /border-radius:\s*var\(--_radius\)/);
+    assert.match(card, /clip-path:\s*inset\(0 round var\(--_radius\)\)/, `${block} clips with its outer radius`);
     assert.ok(!/overflow:\s*clip/.test(card), `${block} must not clip inside its border (overflow: clip)`);
-    assert.match(line, /inset:\s*-1px -1px auto/, `${block}::before covers the top border`);
+    assert.match(line, /inset:\s*-1px var\(--_radius\) auto/, `${block}::before runs between the corner arcs`);
     assert.match(line, /height:\s*2px/);
+    assert.ok(!/border-radius/.test(line), `${block}::before has square ends`);
   }
 });
 
@@ -133,4 +136,17 @@ test("StatGrid container breakpoints match statGridBreakpoints", async () => {
   const text = css.find((entry) => entry.file === "styles.css")!.text;
   const widths = [...text.matchAll(/@container sc-stats \(min-width: (\d+)px\)\s*\{\s*\.sc-stat-grid--planned\s*\{\s*--_cols: var\(--sc-stat-c(\d+)\)/g)].map((match) => [Number(match[1]), Number(match[2])]);
   assert.deepEqual(widths, statGridBreakpoints.slice(1).map((width, index) => [width, index + 1]));
+});
+
+test("components rendered as links keep their colour under an app link reset (`.app :where(a) { color: inherit }`)", () => {
+  const guard = (selector: string) => rulesFor(new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)).join("");
+  assert.match(guard(".sc-btn--primary:any-link"), /color:\s*var\(--game-on-accent\)/, "primary link button keeps ink on the accent");
+  assert.match(guard(".sc-btn:any-link"), /color:\s*var\(--sc-fg-1\)/);
+  assert.match(guard(".sc-link:any-link"), /color:\s*var\(--game-accent\)/);
+  assert.match(guard(".sc-tab:any-link"), /color:\s*var\(--sc-fg-2\)/);
+  // Guards set colour only, so they never override an app's layout tweaks.
+  for (const body of rulesFor(/^\.sc-[\w-]+:any-link$/)) {
+    const properties = [...body.matchAll(/([\w-]+)\s*:/g)].map((match) => match[1]);
+    assert.deepEqual(properties.filter((name) => name !== "color" && name !== "pointer-events"), [], body);
+  }
 });

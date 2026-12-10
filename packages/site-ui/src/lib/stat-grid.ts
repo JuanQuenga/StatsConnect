@@ -19,12 +19,20 @@ export const statGridBreakpoints = [0, 280, 320, 360, 400, 480, 560, 640, 720, 8
 /** Grid gap in px (`--sc-space-2`). */
 export const statGridGap = 8;
 
-/** Horizontal padding (12 + 12) and border (1 + 1) of a StatCard, in px. */
-const cardChrome = 26;
-/** The narrowest card worth drawing. */
-const minCard = 88;
-/** Stat value size (`--sc-text-stat`), px. */
-const statPx = 20;
+/**
+ * Per density: horizontal padding + border of a StatCard (px), the narrowest
+ * card worth drawing (px) and the value size (px). `md` is the 132px floor the
+ * unplanned grid uses too, so a phone-width card (~326px) gets two columns and
+ * labels such as "3-crown wins" keep whole words; `compact` matches
+ * `.sc-player--compact .sc-stat` (16px values, 10px side padding).
+ */
+const densities = {
+  md: { chrome: 26, minCard: 132, statPx: 20 },
+  compact: { chrome: 22, minCard: 104, statPx: 16 },
+} as const;
+export type StatGridDensity = keyof typeof densities;
+/** An `xl` value is 36px Barlow Condensed, about 0.8 of Inter's advance per em. */
+const xlPx = 36 * 0.8;
 /** Label size (`--sc-text-label`), px, with +0.06em tracking, uppercase. */
 const labelCharPx = 8.4;
 /** Width of an unknown (non-text) value, in em. */
@@ -64,7 +72,6 @@ export function statLabelWordPx(label: string | null | undefined): number {
   return Math.ceil(longest * labelCharPx);
 }
 
-/** The narrowest card (px) that fits a value (allowing a small step-down) and the longest label word. */
 /** Width (px) of a delta beside the value: glyph, number, caption size, plus the 8px gap. */
 export function statDeltaPx(delta: string | number | null | undefined): number {
   if (delta === null || delta === undefined || delta === "") return 0;
@@ -72,9 +79,10 @@ export function statDeltaPx(delta: string | number | null | undefined): number {
 }
 
 /** The narrowest card (px) that fits a value (allowing a small step-down) with its delta, and the longest label word. */
-export function statCardMinWidth(valueEm: number, labelWordPx = 0, deltaPx = 0): number {
-  const valuePx = valueEm * statPx * minValueScale + deltaPx;
-  return Math.ceil(Math.max(minCard, valuePx + cardChrome, labelWordPx + cardChrome));
+export function statCardMinWidth(valueEm: number, labelWordPx = 0, deltaPx = 0, { density = "md", xl = false }: { density?: StatGridDensity; xl?: boolean } = {}): number {
+  const { chrome, minCard, statPx } = densities[density];
+  const valuePx = valueEm * (xl ? xlPx : statPx) * minValueScale + deltaPx;
+  return Math.ceil(Math.max(minCard, valuePx + chrome, labelWordPx + chrome));
 }
 
 /** Columns that fit `count` cards of at least `cardWidth` px in a container `width` px wide, capped at `max`. */
@@ -97,7 +105,7 @@ export function statGridOrphanSpan(count: number, columns: number): number | nul
   return columns > 1 && count % columns === 1 ? columns : null;
 }
 
-export type StatGridItem = { value?: string | number | null; label?: string | null; delta?: string | number | null };
+export type StatGridItem = { value?: string | number | null; label?: string | null; delta?: string | number | null; xl?: boolean };
 
 export type StatGridPlan = {
   /** Column count per breakpoint (same order as `statGridBreakpoints`). */
@@ -110,12 +118,12 @@ export type StatGridPlan = {
   cardWidth: number;
 };
 
-export function statGridPlan(items: readonly StatGridItem[], max?: number): StatGridPlan {
+export function statGridPlan(items: readonly StatGridItem[], max?: number, density: StatGridDensity = "md"): StatGridPlan {
   const valueEm = items.reduce((widest, item) => Math.max(widest, statValueEm(item.value)), 1);
   const labelPx = items.reduce((widest, item) => Math.max(widest, statLabelWordPx(item.label)), 0);
   const cardWidth = items.reduce(
-    (widest, item) => Math.max(widest, statCardMinWidth(statValueEm(item.value), labelPx, statDeltaPx(item.delta))),
-    statCardMinWidth(valueEm, labelPx),
+    (widest, item) => Math.max(widest, statCardMinWidth(statValueEm(item.value), labelPx, statDeltaPx(item.delta), { density, xl: item.xl })),
+    statCardMinWidth(valueEm, labelPx, 0, { density }),
   );
   const columns = statGridBreakpoints.map((width) => statGridColumns({ count: items.length, max, cardWidth, width: Math.max(width, 240) }));
   return { columns, orphanSpan: columns.map((count) => statGridOrphanSpan(items.length, count)), valueEm, cardWidth };

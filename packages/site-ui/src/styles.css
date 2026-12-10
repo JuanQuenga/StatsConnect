@@ -104,6 +104,16 @@
   text-decoration: underline;
 }
 
+/* Anchor guards. An app that resets links inside its shell with
+   `.app :where(a) { color: inherit }` ties with a single sc- class and loads
+   later, so it would win and grey out a link, tab or primary button label.
+   `:any-link` adds one pseudo-class of specificity to anchors only, and these
+   guards set nothing but colour. State rules (hover, selected, disabled) carry
+   at least the same specificity and come later, so they still win. */
+.sc-link:any-link {
+  color: var(--game-accent);
+}
+
 .sc-link-quiet {
   color: inherit;
   text-decoration: none;
@@ -136,6 +146,10 @@
   transform: translateY(-200%);
 }
 
+.sc-skip-link:any-link {
+  color: var(--game-on-accent);
+}
+
 .sc-skip-link:focus-visible {
   transform: none;
 }
@@ -147,7 +161,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  /* The viewport, not 100% of an ancestor that may have no height, so a short
+     page (an error, an empty result) keeps its footer at the bottom. */
+  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--sc-bg-0);
   color: var(--sc-fg-1);
   font-size: var(--sc-text-body);
@@ -205,11 +222,13 @@
   font-weight: 700;
   text-transform: uppercase;
   color: var(--sc-fg-1);
+  text-wrap: balance;
 }
 
 .sc-page-header__description {
   max-width: 72ch;
   color: var(--sc-fg-2);
+  text-wrap: pretty;
 }
 
 .sc-page-header__meta {
@@ -294,8 +313,16 @@
   height: 16px;
 }
 
+.sc-btn:any-link {
+  color: var(--sc-fg-1);
+}
+
 .sc-btn--primary {
   background: var(--game-accent);
+  color: var(--game-on-accent);
+}
+
+.sc-btn--primary:any-link {
   color: var(--game-on-accent);
 }
 
@@ -317,7 +344,8 @@
   color: var(--game-accent);
 }
 
-.sc-btn--ghost {
+.sc-btn--ghost,
+.sc-btn--ghost:any-link {
   color: var(--sc-fg-2);
 }
 
@@ -329,6 +357,10 @@
 .sc-btn--danger {
   border-color: var(--sc-line-2);
   background: var(--sc-bg-2);
+  color: var(--sc-negative);
+}
+
+.sc-btn--danger:any-link {
   color: var(--sc-negative);
 }
 
@@ -363,15 +395,22 @@
   background: var(--sc-bg-1);
 }
 
-/* Disabled, every variant: a neutral bg-2 control with fg-3 text (4.7:1), never
-   a faded accent and never an opacity trick, so the label stays readable.
-   Ghost keeps its transparent surface. Placed after the variants so it wins. */
+/* Disabled, every variant: a neutral bg-2 control with a line-2 border and
+   fg-3 text (4.7:1 on bg-2), never a faded accent and never an opacity trick,
+   so the label stays readable. Ghost keeps its transparent surface (fg-3 is
+   5.1:1 on bg-1). Placed after the variants (and their :any-link guards, same
+   specificity) so it wins; a disabled link also stops taking clicks. */
 .sc-btn:disabled,
 .sc-btn[aria-disabled="true"] {
-  border-color: var(--sc-line-1);
+  border-color: var(--sc-line-2);
   background: var(--sc-bg-2);
   color: var(--sc-fg-3);
   cursor: not-allowed;
+}
+
+.sc-btn[aria-disabled="true"]:any-link {
+  color: var(--sc-fg-3);
+  pointer-events: none;
 }
 
 .sc-btn--ghost:disabled,
@@ -457,8 +496,11 @@
   padding: 0;
 }
 
-/* A table inside a flush card uses the card's border. */
-.sc-card--flush > .sc-table-wrap {
+/* A table inside a flush card uses the card's border, also when it sits in
+   the card's body or a tab panel, so the two borders never double up. */
+.sc-card--flush > .sc-table-wrap,
+.sc-card--flush > .sc-card__body > .sc-table-wrap,
+.sc-card--flush .sc-tabs__panel > .sc-table-wrap {
   border: 0;
   border-radius: 0;
 }
@@ -651,6 +693,12 @@
   align-content: start;
 }
 
+/* When any card has a hint, every row reserves the hint line (the third of
+   each card's three rows), so cards in different rows are the same height. */
+.sc-stat-grid:has(> .sc-stat > .sc-stat__hint) {
+  grid-auto-rows: auto auto minmax(var(--sc-text-caption-line), auto);
+}
+
 /* In a planned grid every value shares one size, stepped down from the card's
    size only when the widest value (--sc-stat-em) would not fit one column's
    content width (host width / columns - card padding and border). */
@@ -813,6 +861,7 @@
 .sc-notice {
   --_tone: var(--sc-fg-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sc-space-3);
   padding: var(--sc-space-3) var(--sc-space-4);
@@ -857,10 +906,13 @@
 
 .sc-notice__body {
   display: flex;
-  flex: 1;
+  /* Under ~16rem of text the action wraps onto its own line instead of
+     squeezing the message into a narrow column. */
+  flex: 1 1 16rem;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  text-wrap: pretty;
 }
 
 .sc-notice__title {
@@ -871,6 +923,7 @@
 .sc-notice__action {
   flex: none;
   align-self: center;
+  margin-inline-start: auto;
 }
 
 /* Accent is a signal: accent text and border on a neutral chip, never an accent fill. */
@@ -898,6 +951,10 @@
   white-space: nowrap;
 }
 
+.sc-chip:any-link {
+  color: var(--sc-fg-1);
+}
+
 .sc-chip:not(:has(.sc-entity__icon)) {
   padding-inline-start: 10px;
 }
@@ -917,6 +974,10 @@
   border-style: dashed;
   border-color: var(--sc-line-2);
   background: transparent;
+  color: var(--sc-fg-2);
+}
+
+.sc-chip--add:any-link {
   color: var(--sc-fg-2);
 }
 
@@ -974,6 +1035,10 @@
   color: var(--sc-fg-1);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.sc-entity__name:any-link {
+  color: var(--sc-fg-1);
 }
 
 .sc-entity__sub {
@@ -1139,9 +1204,10 @@
   padding-inline: 10px;
 }
 
-/* Disabled field: dimmer border, fg-3 value (4.7:1 on bg-2), no hover change. */
+/* Disabled field: the resting bg-2 / line-2 control with an fg-3 value and
+   placeholder (4.7:1 on bg-2), no hover change, no opacity. */
 .sc-input:has(.sc-input__field:disabled) {
-  border-color: var(--sc-line-1);
+  border-color: var(--sc-line-2);
   color: var(--sc-fg-3);
   cursor: not-allowed;
 }
@@ -1237,7 +1303,7 @@
 
 .sc-select:disabled,
 .sc-select[data-disabled] {
-  border-color: var(--sc-line-1);
+  border-color: var(--sc-line-2);
   background: var(--sc-bg-2);
   color: var(--sc-fg-3);
   cursor: not-allowed;
@@ -1527,6 +1593,17 @@
   scrollbar-width: none;
 }
 
+/* Tabs that open a flush card run edge to edge under its header; 4px of list
+   padding plus the tab's 12px puts the first label on the header's 16px
+   content edge, as the PlayerHeader's route tabs do. */
+.sc-card--flush > .sc-tabs {
+  gap: 0;
+}
+
+.sc-card--flush > .sc-tabs > .sc-tabs__list {
+  padding-inline: var(--sc-space-1);
+}
+
 .sc-tabs__list::-webkit-scrollbar {
   display: none;
 }
@@ -1596,6 +1673,10 @@
   cursor: pointer;
   transition-property: color;
   transition-duration: var(--sc-duration);
+}
+
+.sc-tab:any-link {
+  color: var(--sc-fg-2);
 }
 
 .sc-tab:focus-visible {
@@ -1724,7 +1805,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sc-space-1);
-  max-width: 100%;
+  /* The -6px margins let the hover chip bleed into the cell padding; count
+     them, or a header such as "Trophies" ellipsises in a 112px column. */
+  max-width: calc(100% + 12px);
   height: 28px;
   margin-inline: -6px;
   padding: 0 6px;
@@ -1833,6 +1916,11 @@
   text-align: center;
 }
 
+/* The empty message spanning only the visible columns, shown while collapsed. */
+.sc-table__empty--collapsed {
+  display: none;
+}
+
 .sc-col--toggle {
   display: none;
   width: 44px;
@@ -1919,6 +2007,14 @@
     display: table-cell;
   }
 
+  .sc-table__empty:not(.sc-table__empty--collapsed) {
+    display: none;
+  }
+
+  .sc-table__empty--collapsed {
+    display: table-cell;
+  }
+
   .sc-tr-detail:not([hidden]) {
     display: table-row;
   }
@@ -1951,6 +2047,218 @@
   }
 
   .sc-entity__sub {
+    max-width: 100%;
+    line-height: var(--sc-text-caption-line);
+  }
+}
+
+/* Wide tables collapse earlier: DataTable adds sc-table-wrap--collapse-<n>
+   when its fixed column widths would leave the entity column under 160px
+   (lib/columns.ts `tableCollapseWidth`). Same rules as the 640px collapse. */
+@container (max-width: 799px) {
+  .sc-table-wrap--collapse-800 .sc-col--collapsible {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-col--toggle {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-table__empty:not(.sc-table__empty--collapsed) {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-table__empty--collapsed {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-tr-detail:not([hidden]) {
+    display: table-row;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-td,
+  .sc-table-wrap--collapse-800 .sc-th {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .sc-table-wrap--collapse-800 .sc-cell--rank {
+    width: 40px;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-col--toggle {
+    width: 40px;
+    padding-inline: var(--sc-space-1);
+    text-overflow: clip;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-entity__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-entity__name {
+    max-width: 100%;
+    line-height: 18px;
+  }
+
+  .sc-table-wrap--collapse-800 .sc-entity__sub {
+    max-width: 100%;
+    line-height: var(--sc-text-caption-line);
+  }
+}
+@container (max-width: 959px) {
+  .sc-table-wrap--collapse-960 .sc-col--collapsible {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-col--toggle {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-table__empty:not(.sc-table__empty--collapsed) {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-table__empty--collapsed {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-tr-detail:not([hidden]) {
+    display: table-row;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-td,
+  .sc-table-wrap--collapse-960 .sc-th {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .sc-table-wrap--collapse-960 .sc-cell--rank {
+    width: 40px;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-col--toggle {
+    width: 40px;
+    padding-inline: var(--sc-space-1);
+    text-overflow: clip;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-entity__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-entity__name {
+    max-width: 100%;
+    line-height: 18px;
+  }
+
+  .sc-table-wrap--collapse-960 .sc-entity__sub {
+    max-width: 100%;
+    line-height: var(--sc-text-caption-line);
+  }
+}
+@container (max-width: 1119px) {
+  .sc-table-wrap--collapse-1120 .sc-col--collapsible {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-col--toggle {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-table__empty:not(.sc-table__empty--collapsed) {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-table__empty--collapsed {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-tr-detail:not([hidden]) {
+    display: table-row;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-td,
+  .sc-table-wrap--collapse-1120 .sc-th {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-cell--rank {
+    width: 40px;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-col--toggle {
+    width: 40px;
+    padding-inline: var(--sc-space-1);
+    text-overflow: clip;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-entity__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-entity__name {
+    max-width: 100%;
+    line-height: 18px;
+  }
+
+  .sc-table-wrap--collapse-1120 .sc-entity__sub {
+    max-width: 100%;
+    line-height: var(--sc-text-caption-line);
+  }
+}
+@container (max-width: 1279px) {
+  .sc-table-wrap--collapse-1280 .sc-col--collapsible {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-col--toggle {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-table__empty:not(.sc-table__empty--collapsed) {
+    display: none;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-table__empty--collapsed {
+    display: table-cell;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-tr-detail:not([hidden]) {
+    display: table-row;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-td,
+  .sc-table-wrap--collapse-1280 .sc-th {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-cell--rank {
+    width: 40px;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-col--toggle {
+    width: 40px;
+    padding-inline: var(--sc-space-1);
+    text-overflow: clip;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-entity__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-entity__name {
+    max-width: 100%;
+    line-height: 18px;
+  }
+
+  .sc-table-wrap--collapse-1280 .sc-entity__sub {
     max-width: 100%;
     line-height: var(--sc-text-caption-line);
   }
@@ -2088,14 +2396,16 @@
   --_pad-end: var(--sc-space-5);
 }
 
-/* Accent top line (shared by .sc-player, .sc-hero and .sc-tile): a straight
-   2px rule laid over the top border, edge to edge, and cut by the card's outer
-   rounded edge (clip-path on the card, not overflow, which would clip it
-   inside the border and let the grey border show above its ends). */
+/* Accent top line (identical on .sc-player, .sc-hero and .sc-tile): a straight,
+   full-strength 2px rule laid over the top border and inset by the card's own
+   corner radius, so it runs exactly between the two corner arcs. It never
+   bends round a corner (a curved band thins to a sliver there) and its ends
+   are square at every DPR. Each card sets --_radius for its border-radius,
+   clip-path and this inset. */
 .sc-player::before {
   content: "";
   position: absolute;
-  inset: -1px -1px auto;
+  inset: -1px var(--_radius) auto;
   z-index: 2;
   height: 2px;
   background: var(--game-accent);
@@ -2149,6 +2459,7 @@
   letter-spacing: 0.01em;
   text-transform: uppercase;
   color: var(--sc-fg-1);
+  text-wrap: balance;
 }
 
 .sc-player__badges {
@@ -2319,23 +2630,24 @@
 
 .sc-hero {
   --_tint: color-mix(in oklab, var(--game-accent) 10%, var(--sc-bg-0));
+  --_radius: var(--sc-radius-hero);
   position: relative;
   display: flex;
   align-items: center;
   height: var(--sc-hero-height);
   border: 1px solid var(--sc-line-1);
-  border-radius: var(--sc-radius-hero);
+  border-radius: var(--_radius);
   background: var(--sc-bg-0);
   color: var(--sc-fg-1);
   isolation: isolate;
-  clip-path: inset(0 round var(--sc-radius-hero));
+  clip-path: inset(0 round var(--_radius));
   overflow-x: clip;
 }
 
 .sc-hero::before {
   content: "";
   position: absolute;
-  inset: -1px -1px auto;
+  inset: -1px var(--_radius) auto;
   z-index: 2;
   height: 2px;
   background: var(--game-accent);
@@ -2458,6 +2770,7 @@
   font-size: var(--sc-text-body-lg);
   line-height: var(--sc-text-body-lg-line);
   color: var(--sc-fg-2);
+  text-wrap: pretty;
 }
 
 .sc-hero__search {
@@ -2491,6 +2804,10 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+.sc-scope:any-link {
+  color: var(--sc-fg-2);
 }
 
 .sc-scope:hover {
@@ -2583,6 +2900,14 @@
 @media (min-width: 640px) and (max-width: 1023px) {
   .sc-hero__art {
     inset: 0 0 0 20%;
+  }
+
+  /* The copy column (up to 600px) covers most of a tablet-width hero, so the
+     solid scrim reaches further and the art shows only past the copy. */
+  .sc-hero__scrim {
+    background:
+      linear-gradient(90deg, var(--_tint) 0%, var(--_tint) 58%, color-mix(in oklab, var(--_tint) 70%, transparent) 76%, transparent 96%),
+      linear-gradient(0deg, color-mix(in oklab, var(--sc-bg-0) 60%, transparent) 0%, transparent 35%);
   }
 }
 
@@ -2701,6 +3026,10 @@
   text-decoration: none;
 }
 
+.sc-news__item:any-link {
+  color: var(--sc-fg-1);
+}
+
 .sc-news__item:hover .sc-news__item-title {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -2757,6 +3086,38 @@
   gap: var(--sc-space-3);
 }
 
+/* Four cards never leave one alone on a row: 2 x 2 from tablet, 4 across
+   once four fit at their 260px minimum. */
+@media (min-width: 640px) {
+  .sc-explore:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .sc-explore:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Title-only link cards are short: two across on a phone, up to six on desktop. */
+.sc-explore:not(:has(.sc-card__link-description)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+}
+
+/* Six title-only cards: 3 x 2 on a tablet, one row of six on desktop. */
+@media (min-width: 640px) {
+  .sc-explore:not(:has(.sc-card__link-description)):has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .sc-explore:not(:has(.sc-card__link-description)):has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
 .sc-explore > li {
   display: flex;
 }
@@ -2792,15 +3153,16 @@
 
 .sc-tile {
   --_tint: color-mix(in oklab, var(--game-accent) 10%, var(--sc-bg-1));
+  --_radius: var(--sc-radius-card);
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--sc-line-1);
-  border-radius: var(--sc-radius-card);
+  border-radius: var(--_radius);
   background: var(--_tint);
   color: var(--sc-fg-1);
-  clip-path: inset(0 round var(--sc-radius-card));
+  clip-path: inset(0 round var(--_radius));
   overflow-x: clip;
   transition-property: border-color;
   transition-duration: var(--sc-duration);
@@ -2809,7 +3171,7 @@
 .sc-tile::before {
   content: "";
   position: absolute;
-  inset: -1px -1px auto;
+  inset: -1px var(--_radius) auto;
   z-index: 1;
   height: 2px;
   background: var(--game-accent);
@@ -2851,6 +3213,10 @@
 }
 
 .sc-tile__body {
+  /* Pulled up over the art's fade. As a flex item it takes z-index without
+     being positioned, so it paints above the positioned <img> art while the
+     title link's full-tile hit area (::after) still resolves to the tile. */
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--sc-space-1);
@@ -2931,6 +3297,10 @@
   z-index: 1;
   color: var(--sc-fg-2);
   text-decoration: none;
+}
+
+.sc-tile__sublink:any-link {
+  color: var(--sc-fg-2);
 }
 
 .sc-tile__sublink:hover {
@@ -3027,6 +3397,7 @@
   font-size: var(--sc-text-title);
   line-height: var(--sc-text-title-line);
   font-weight: 600;
+  text-wrap: balance;
 }
 
 .sc-empty__detail {
@@ -3034,6 +3405,7 @@
   margin: 0;
   font-size: var(--sc-text-body);
   line-height: var(--sc-text-body-line);
+  text-wrap: pretty;
 }
 
 .sc-empty__action {

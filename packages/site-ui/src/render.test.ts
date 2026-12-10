@@ -197,7 +197,8 @@ test("StatGrid wraps the grid in a size container and writes a column plan", () 
     }),
   );
   assert.match(html, /^<div class="sc-stat-grid-host"><div class="sc-stat-grid sc-stat-grid--planned" style="--sc-stat-columns:3;--sc-stat-em:[\d.]+;--sc-stat-c0:\d/);
-  assert.match(html, /--sc-stat-o0:span 2/, "a lone third card spans the row at phone width");
+  assert.match(html, /--sc-stat-c1:2;--sc-stat-o1:span 2/, "a lone third card spans the row at phone width");
+  assert.match(html, /--sc-stat-c0:1;/, "one column under 280px");
 });
 
 test("SponsorSlot is off by default and reserves fixed space when enabled", () => {
@@ -207,4 +208,14 @@ test("SponsorSlot is off by default and reserves fixed space when enabled", () =
   assert.match(html, /<aside aria-label="Advertisement" class="sc-sponsor sc-sponsor--inline">/);
   assert.match(html, /<p class="sc-sponsor__label">Advertisement<\/p>/);
   assert.match(html, /<div class="sc-sponsor__body">Slot body<\/div>/);
+});
+
+test("DataTable spanning cells never span columns that collapse away", () => {
+  // entity and the primary metric stay; win rate and clan collapse.
+  const empty = renderToStaticMarkup(h(DataTable<Row>, { columns, rows: [], getRowKey: (row) => row.tag, caption: "Players" }));
+  assert.match(empty, /<td class="sc-td sc-table__empty" colSpan="4">/);
+  assert.match(empty, /<td class="sc-td sc-table__empty sc-table__empty--collapsed" colSpan="2">/);
+  const filled = renderToStaticMarkup(h(DataTable<Row>, { columns, rows, getRowKey: (row) => row.tag, caption: "Players" }));
+  // Visible while collapsed: 2 kept columns + the toggle column.
+  assert.match(filled, /class="sc-tr-detail" hidden=""><td colSpan="3">/);
 });

@@ -1,6 +1,6 @@
 import { Children, isValidElement, type CSSProperties, type ReactNode } from "react";
 import { bem, cx } from "../lib/cx.ts";
-import { statGridPlan, statGridStyle, type StatGridItem } from "../lib/stat-grid.ts";
+import { statGridPlan, statGridStyle, type StatGridDensity, type StatGridItem } from "../lib/stat-grid.ts";
 
 export type StatDelta = {
   /** Already formatted, without sign glyph: "38", "1.2%". */
@@ -58,16 +58,27 @@ const plainText = (node: ReactNode): string | null => (typeof node === "string" 
  * size, which steps down before a number would clip, and label / value / hint
  * line up across a row.
  */
-export function StatGrid({ children, className, columns }: { children: ReactNode; className?: string; columns?: number }) {
+export function StatGrid({
+  children,
+  className,
+  columns,
+  density = "md",
+}: {
+  children: ReactNode;
+  className?: string;
+  columns?: number;
+  /** `compact` plans for the 16px values of a compact PlayerHeader. */
+  density?: StatGridDensity;
+}) {
   const items: StatGridItem[] = Children.toArray(children)
     .filter(isValidElement)
     .map((child) => {
       const props = (child.type === StatCard ? child.props : {}) as Partial<StatCardProps>;
-      return { value: plainText(props.value ?? null), label: plainText(props.label ?? null), delta: props.delta ? plainText(props.delta.value) : null };
+      return { value: plainText(props.value ?? null), label: plainText(props.label ?? null), delta: props.delta ? plainText(props.delta.value) : null, xl: props.size === "xl" };
     });
   const style = {
     ...(columns ? { "--sc-stat-columns": columns } : {}),
-    ...(items.length ? statGridStyle(statGridPlan(items, columns)) : {}),
+    ...(items.length ? statGridStyle(statGridPlan(items, columns, density)) : {}),
   } as CSSProperties;
   return (
     <div className="sc-stat-grid-host">

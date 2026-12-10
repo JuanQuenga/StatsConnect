@@ -1,5 +1,5 @@
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
-import { partitionColumns, type ColumnRole } from "../lib/columns.ts";
+import { partitionColumns, tableCollapseWidth, type ColumnRole } from "../lib/columns.ts";
 import { bem, cx } from "../lib/cx.ts";
 import { podiumTone } from "../lib/podium.ts";
 import { ariaSort, nextSort, sortRows, type SortDirection, type SortState, type SortValue } from "../lib/sort.ts";
@@ -66,7 +66,9 @@ function alignOf<Row>(column: DataTableColumn<Row>): "start" | "end" | "center" 
  * A real `<table>`: sortable headers are buttons inside `<th aria-sort>`, the
  * entity cell is the row header, 40px rows, podium tints for ranks 1–3. Under
  * 640px it keeps rank, entity and the primary metric and moves the rest into
- * an expandable detail row, so the page never scrolls sideways.
+ * an expandable detail row, so the page never scrolls sideways. A table whose
+ * fixed px column widths leave its entity column under 160px collapses at a
+ * wider container width (800–1280, from `tableCollapseWidth`).
  */
 export function DataTable<Row>({
   columns,
@@ -92,6 +94,7 @@ export function DataTable<Row>({
   const sort = controlledSort !== undefined ? controlledSort : uncontrolledSort;
   const baseId = useId();
   const { collapsed } = useMemo(() => partitionColumns(columns), [columns]);
+  const collapseWidth = useMemo(() => tableCollapseWidth(columns), [columns]);
   const collapsedKeys = useMemo(() => new Set(collapsed.map((column) => column.key)), [collapsed]);
   // The detail toggle column only exists when there are data rows to expand.
   const hasDetail = collapsed.length > 0 && !loading && rows.length > 0;
@@ -128,9 +131,13 @@ export function DataTable<Row>({
       sort?.key === column.key && "is-sorted",
     );
   const totalColumns = columns.length + (hasDetail ? 1 : 0);
+  // Collapsed, hidden columns create no table columns, so a spanning cell must
+  // span only the visible ones: a larger colSpan adds empty tracks and squeezes
+  // the visible header into part of the width.
+  const visibleColumns = columns.length - collapsed.length + (hasDetail ? 1 : 0);
 
   return (
-    <div className={cx(bem("sc-table-wrap", { sticky: stickyHeader }), className)}>
+    <div className={cx(bem("sc-table-wrap", { sticky: stickyHeader, [`collapse-${collapseWidth}`]: collapseWidth > 640 }), className)}>
       <table className="sc-table" aria-busy={loading || undefined}>
         <caption className={showCaption ? "sc-table__caption" : "sc-visually-hidden"}>{caption}</caption>
         <thead>
@@ -181,6 +188,11 @@ export function DataTable<Row>({
               <td className="sc-td sc-table__empty" colSpan={totalColumns}>
                 {empty}
               </td>
+              {collapsed.length ? (
+                <td className="sc-td sc-table__empty sc-table__empty--collapsed" colSpan={columns.length - collapsed.length}>
+                  {empty}
+                </td>
+              ) : null}
             </tr>
           ) : null}
           {!loading &&
@@ -217,7 +229,8 @@ export function DataTable<Row>({
                   </tr>
                   {hasDetail ? (
                     <tr id={detailId} className="sc-tr-detail" hidden={!isOpen}>
-                      <td colSpan={totalColumns}>
+                      {/* Only shown while the table is collapsed. */}
+                      <td colSpan={visibleColumns}>
                         <dl className="sc-tr-detail__list">
                           {collapsed.map((column) => (
                             <div key={column.key} className="sc-tr-detail__item">

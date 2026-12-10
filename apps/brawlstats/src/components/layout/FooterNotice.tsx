@@ -60,25 +60,28 @@ export function FooterNotice() {
           </ul>
         </nav>
       </div>
-      <div className="mx-auto max-w-page border-t border-border px-4 pt-5 pb-8 text-caption text-sc-fg-3 sm:px-6 lg:px-8">
-        <CommunityLinks
-          supportUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_URL}
-          monthlySupportUrl={import.meta.env.VITE_STATSCONNECT_MONTHLY_SUPPORT_URL}
-          supportPortalUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_PORTAL_URL}
-          locale={locale}
-        />
-        <p className="mt-3 max-w-3xl">
-          {legalBefore}
-          <a
-            className="text-primary underline-offset-2 hover:underline"
-            href="https://supercell.com/en/fan-content-policy/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {policy}
-          </a>
-          {legalAfter}
-        </p>
+      {/* The divider spans the content column, not the gutters. */}
+      <div className="mx-auto max-w-page px-4 sm:px-6 lg:px-8">
+        <div className="border-t border-border pt-5 pb-8 text-caption text-sc-fg-3">
+          <CommunityLinks
+            supportUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_URL}
+            monthlySupportUrl={import.meta.env.VITE_STATSCONNECT_MONTHLY_SUPPORT_URL}
+            supportPortalUrl={import.meta.env.VITE_STATSCONNECT_SUPPORT_PORTAL_URL}
+            locale={locale}
+          />
+          <p className="mt-3 max-w-3xl">
+            {legalBefore}
+            <a
+              className="text-primary underline-offset-2 hover:underline"
+              href="https://supercell.com/en/fan-content-policy/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {policy}
+            </a>
+            {legalAfter}
+          </p>
+        </div>
       </div>
     </footer>
   );

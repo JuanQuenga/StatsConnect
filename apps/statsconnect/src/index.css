@@ -44,6 +44,12 @@
 .hub-rows > li + li { border-top: 1px solid var(--sc-line-1); }
 .hub-rows__name { min-width: 0; font-weight: 600; }
 
+/* The shared community panel (packages/monetization) as a Network Shell card:
+   8px radius, line-1 hairline on bg-1, card padding; the page stack sets the
+   gap above it. */
+.sc-page .community-panel { margin-top: 0; padding: var(--sc-space-4); border-color: var(--sc-line-1); border-radius: var(--sc-radius-card); background: var(--sc-bg-1); color: var(--sc-fg-2); }
+.sc-page .community-panel h2 { color: var(--sc-fg-1); font-size: var(--sc-text-body-lg); line-height: var(--sc-text-body-lg-line); font-weight: 600; }
+
 /* Long-form copy (privacy) */
 .hub-prose { display: flex; flex-direction: column; gap: var(--sc-space-5); max-width: calc(72ch + 2 * var(--sc-gutter-desktop)); color: var(--sc-fg-2); font-size: var(--sc-text-body-lg); line-height: var(--sc-text-body-lg-line); }
 .hub-prose section { display: flex; flex-direction: column; gap: var(--sc-space-2); }

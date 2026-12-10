@@ -61,7 +61,7 @@ function ConnectionsPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="sc-eyebrow sc-muted">No connected profiles</p>
+                  <p className="sc-muted">No connected profiles</p>
                 )}
               </CardBody>
             </Card>

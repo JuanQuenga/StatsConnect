@@ -206,12 +206,12 @@ function PlayNow({
             <div className="flex items-center gap-3 border-b border-border px-4 py-3">
               <img src={gameModeImageUrl(eventModeId(event.event?.mode))} alt="" className="size-9 rounded-md" />
               <div className="min-w-0 flex-1">
-                <p className="text-label uppercase text-muted-foreground">{readableMode(event.event?.mode)}</p>
-                <p className="truncate text-sm text-muted-foreground">{event.event?.map || t("common.unknownMap")}</p>
+                <p className="text-label uppercase text-sc-fg-3">{readableMode(event.event?.mode)}</p>
+                <p className="truncate text-sm font-medium text-foreground" title={event.event?.map || undefined}>{event.event?.map || t("common.unknownMap")}</p>
               </div>
-              {event.event?.id ? <Link to="/maps/$mapId" params={{ mapId: String(event.event.id) }} className="sc-link text-sm">{t("assistant.mapStats")}</Link> : null}
+              {event.event?.id ? <Link to="/maps/$mapId" params={{ mapId: String(event.event.id) }} className="sc-link shrink-0 text-caption font-semibold">{t("assistant.mapStats")}</Link> : null}
             </div>
-            <div className="flex flex-col gap-2 p-3">
+            <div className="flex flex-col gap-2 p-4">
               {suggestions.map((suggestion, rank) => {
                 const meta = catalogMap.get(suggestion.brawlerId);
                 // Showdown placements have no wins or losses, so only the use rate means anything.
@@ -231,7 +231,7 @@ function PlayNow({
                   </div>
                 );
               })}
-              {!suggestions.length ? <p className="text-sm text-muted-foreground">{t("assistant.noSamples")}</p> : null}
+              {!suggestions.length ? <p className="text-sm text-sc-fg-3">{t("assistant.noSamples")}</p> : null}
             </div>
           </Card>
         );

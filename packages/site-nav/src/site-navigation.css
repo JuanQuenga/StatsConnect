@@ -17,6 +17,9 @@
   --sc-nav-site-height: var(--sc-topbar-site);
   --sc-nav-mobile-height: 56px;
   --sc-nav-sticky-height: calc(var(--sc-nav-network-height) + var(--sc-nav-site-height));
+  /* The page gutter (.sc-page in site-ui): 16 / 24 / 32 from 0 / 640 / 1024px.
+     On :root too, so the Omnisearch dialog (outside the header) shares it. */
+  --sc-nav-gutter: var(--sc-gutter-mobile);
 }
 
 .sc-nav {
@@ -67,11 +70,26 @@
   background: var(--sc-bg-0);
 }
 
+@media (min-width: 640px) {
+  :root,
+  .sc-nav { --sc-nav-gutter: var(--sc-gutter-tablet); }
+}
+
+@media (min-width: 1024px) {
+  :root,
+  .sc-nav { --sc-nav-gutter: var(--sc-gutter-desktop); }
+}
+
+/* One container with the page: the same 1280px box and the same gutters as
+   .sc-page, so the wordmark's left edge and the search box's right edge sit on
+   the page content edges at every width. */
 .sc-nav__network-inner,
 .sc-nav__inner {
-  width: min(var(--sc-page-width), calc(100% - 2 * var(--sc-gutter-desktop)));
+  width: 100%;
+  max-width: var(--sc-page-width);
   height: 100%;
   margin: 0 auto;
+  padding-inline: var(--sc-nav-gutter);
   display: flex;
   align-items: stretch;
 }
@@ -119,9 +137,10 @@
   font-size: var(--sc-text-label);
   font-weight: 600;
   white-space: nowrap;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--sc-duration) var(--sc-ease), background-color var(--sc-duration) var(--sc-ease);
 }
 
+.sc-nav__switcher-link:any-link { color: var(--sc-fg-2); }
 .sc-nav__switcher-link:hover { color: var(--sc-fg-1); background: var(--sc-bg-1); }
 .sc-nav__switcher-link[aria-current="page"] { color: var(--sc-fg-1); }
 
@@ -132,6 +151,7 @@
   bottom: -1px;
   left: var(--sc-space-3);
   height: 2px;
+  border-radius: 2px 2px 0 0;
   content: "";
   background: var(--sc-nav-accent);
 }
@@ -180,7 +200,7 @@
   font-weight: 650;
   letter-spacing: var(--sc-text-label-tracking);
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--sc-duration) var(--sc-ease), background-color var(--sc-duration) var(--sc-ease);
 }
 
 .sc-nav__language:hover,
@@ -217,8 +237,9 @@
   color: var(--sc-fg-2);
   font-size: var(--sc-text-label);
   font-weight: 600;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--sc-duration) var(--sc-ease), background-color var(--sc-duration) var(--sc-ease);
 }
+.sc-nav__account:any-link { color: var(--sc-fg-2); }
 .sc-nav__account:hover,
 .sc-nav__account-menu[open] > .sc-nav__account { color: var(--sc-fg-1); background: var(--sc-bg-2); }
 .sc-nav__account > img,
@@ -326,6 +347,37 @@
 }
 .sc-nav__links::-webkit-scrollbar { display: none; }
 
+/* A link row that overflows (long site menus between 861 and ~1180px) fades
+   at the edge that still has links beyond it, instead of cutting a label in
+   half at the search box. A scroll-driven animation grows the mask; a row
+   that fits has no scroll range and stays unmasked. */
+@property --sc-nav-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sc-nav-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sc-nav-scroll-fade {
+  from { --sc-nav-fade-start: 0px; --sc-nav-fade-end: 24px; }
+  10% { --sc-nav-fade-start: 24px; }
+  90% { --sc-nav-fade-end: 24px; }
+  to { --sc-nav-fade-start: 24px; --sc-nav-fade-end: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  .sc-nav__links {
+    mask-image: linear-gradient(90deg, transparent, var(--sc-fg-1) var(--sc-nav-fade-start), var(--sc-fg-1) calc(100% - var(--sc-nav-fade-end)), transparent);
+    animation: sc-nav-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 .sc-nav__link {
   position: relative;
   padding: 0 var(--sc-space-3);
@@ -336,8 +388,9 @@
   font-size: var(--sc-text-body);
   font-weight: 550;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color var(--sc-duration) var(--sc-ease);
 }
+.sc-nav__link:any-link { color: var(--sc-fg-2); }
 .sc-nav__link:hover,
 .sc-nav__link[aria-current="page"] { color: var(--sc-fg-1); }
 
@@ -363,7 +416,7 @@
   font-size: var(--sc-text-body);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: border-color var(--sc-duration) var(--sc-ease), color var(--sc-duration) var(--sc-ease);
 }
 .sc-omni-trigger:hover { border-color: var(--sc-fg-3); color: var(--sc-fg-2); }
 .sc-omni-trigger:focus-visible { outline: 2px solid var(--game-accent); outline-offset: 1px; }
@@ -495,7 +548,10 @@
 }
 
 .sc-omni__option { position: relative; }
-.sc-omni__option[aria-selected="true"] { background: var(--sc-bg-2); }
+/* The keyboard/pointer highlight lifts the row like a highlighted menu item
+   (bg-3-hover on the bg-3 panel); the 2px accent edge marks it without
+   relying on colour alone. */
+.sc-omni__option[aria-selected="true"] { background: var(--sc-bg-3-hover); }
 .sc-omni__option[aria-selected="true"]::before {
   position: absolute;
   top: 0;
@@ -515,6 +571,7 @@
   color: var(--sc-fg-1);
   text-decoration: none;
 }
+.sc-omni__link:any-link { color: var(--sc-fg-1); }
 .sc-omni__link:focus-visible { outline: 2px solid var(--game-accent); outline-offset: -2px; }
 
 .sc-omni__game {
@@ -563,7 +620,7 @@
   border: 1px solid var(--sc-line-2);
   border-radius: var(--sc-radius-control);
   background: var(--sc-bg-2);
-  transition: border-color 0.15s ease;
+  transition: border-color var(--sc-duration) var(--sc-ease);
 }
 .sc-search__bar:focus-within { border-color: var(--game-accent); }
 .sc-search__bar input {
@@ -656,7 +713,9 @@
 .sc-nav__mobile-backdrop { display: none; }
 
 @media (max-width: 1100px) {
-  .sc-nav__search { width: 220px; flex-basis: 220px; }
+  .sc-nav__search { width: 200px; flex-basis: 200px; }
+  .sc-nav__link { padding: 0 var(--sc-space-2); }
+  .sc-nav__link[aria-current="page"]::after { right: var(--sc-space-2); left: var(--sc-space-2); }
   .sc-omni-trigger .sc-omni-kbd { display: none; }
   .sc-nav__account { width: var(--sc-row-control-compact); padding: var(--sc-space-1); }
   .sc-nav__account-copy { display: none; }
@@ -684,7 +743,10 @@
     display: flex;
     align-items: center;
     gap: var(--sc-space-1);
-    padding: 0 max(var(--sc-space-2), env(safe-area-inset-right, 0px)) 0 max(var(--sc-space-3), env(safe-area-inset-left, 0px));
+    /* The portal starts on the page gutter; a 44px action button has 12px of
+       air round its 20px glyph, so the end padding is the gutter minus 12px
+       and the last glyph ends on the gutter too. */
+    padding: 0 max(calc(var(--sc-nav-gutter) - 12px), env(safe-area-inset-right, 0px)) 0 max(var(--sc-nav-gutter), env(safe-area-inset-left, 0px));
     overflow: hidden;
     border-bottom: 1px solid var(--sc-line-1);
     background: var(--sc-bg-0);
@@ -958,6 +1020,7 @@
     color: var(--sc-fg-2);
     font-size: var(--sc-text-body);
   }
+  .sc-nav__mobile-profile:any-link { color: var(--sc-fg-2); }
   .sc-nav__mobile-profile small { overflow: hidden; color: var(--sc-fg-3); text-overflow: ellipsis; white-space: nowrap; }
 
   .sc-nav__mobile-tools {
@@ -987,7 +1050,7 @@
   .sc-nav__mobile-tools .sc-nav__language > svg:first-of-type { width: 16px; height: 16px; }
   .sc-nav__mobile-tools .sc-nav__language-chevron { margin-left: auto; }
 
-  .sc-omni { padding: var(--sc-space-2); }
+  .sc-omni { padding: var(--sc-space-2) var(--sc-nav-gutter); }
   .sc-omni__panel { max-height: min(100%, 560px); }
   .sc-omni__game { width: auto; }
   .sc-omni__game span { display: none; }
@@ -1016,5 +1079,15 @@
   .sc-omni * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* The link-row edge fade is scroll-linked, not motion: keep it. */
+@media (prefers-reduced-motion: reduce) {
+  @supports (animation-timeline: scroll()) {
+    .sc-nav .sc-nav__links {
+      animation: sc-nav-scroll-fade linear both !important;
+      animation-timeline: scroll(self inline) !important;
+    }
   }
 }

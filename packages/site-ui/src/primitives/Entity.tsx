@@ -9,7 +9,12 @@ function Icon({ icon, size, round }: { icon?: EntityIcon; size: number; round?: 
   if (icon === undefined || icon === null) return null;
   return (
     <span className={cx("sc-entity__icon", round && "sc-entity__icon--round")} style={{ width: size, height: size }} aria-hidden="true">
-      {typeof icon === "string" ? <img src={icon} alt="" width={size} height={size} loading="lazy" decoding="async" /> : icon}
+      {typeof icon === "string" ? (
+        // A failed image leaves the neutral bg-2 slot instead of a broken-image glyph.
+        <img src={icon} alt="" width={size} height={size} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />
+      ) : (
+        icon
+      )}
     </span>
   );
 }
@@ -25,20 +30,23 @@ export type EntityProps = {
   className?: string;
 };
 
-/** Entity cell: 24px icon, name (link when `href`), caption. Left-aligned. */
+/** Plain text of a node, for a `title` on text that may be cut with an ellipsis. */
+const textOf = (node: ReactNode): string | undefined => (typeof node === "string" || typeof node === "number" ? String(node) : undefined);
+
+/** Entity cell: 24px icon, name (link when `href`), caption. Left-aligned. Name and caption truncate with an ellipsis and carry the full text as a tooltip. */
 export function Entity({ name, href, icon, sub, round, className }: EntityProps) {
   return (
     <span className={cx("sc-entity", className)}>
       <Icon icon={icon} size={24} round={round} />
       <span className="sc-entity__text">
         {href ? (
-          <SiteUiLink href={href} className="sc-entity__name sc-link-quiet">
+          <SiteUiLink href={href} className="sc-entity__name sc-link-quiet" title={textOf(name)}>
             {name}
           </SiteUiLink>
         ) : (
-          <span className="sc-entity__name">{name}</span>
+          <span className="sc-entity__name" title={textOf(name)}>{name}</span>
         )}
-        {sub ? <span className="sc-entity__sub">{sub}</span> : null}
+        {sub ? <span className="sc-entity__sub" title={textOf(sub)}>{sub}</span> : null}
       </span>
     </span>
   );
@@ -64,7 +72,7 @@ export function EntityChip({ name, href, icon, meta, onSelect, pressed, label, c
   const body = (
     <>
       <Icon icon={icon} size={20} />
-      <span className="sc-chip__name">{name}</span>
+      <span className="sc-chip__name" title={label ? undefined : textOf(name)}>{name}</span>
       {meta ? <span className="sc-chip__meta sc-num">{meta}</span> : null}
     </>
   );

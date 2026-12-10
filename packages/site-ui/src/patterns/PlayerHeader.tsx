@@ -143,7 +143,7 @@ export function PlayerHeader({
         {actions.length ? <div className="sc-player__actions">{actions.map((action, index) => <span key={index}>{action}</span>)}</div> : null}
       </div>
       {shownStats.length ? (
-        <StatGrid className="sc-player__stats" columns={compact ? shownStats.length : Math.max(shownStats.length, 4)}>
+        <StatGrid className="sc-player__stats" columns={compact ? shownStats.length : Math.max(shownStats.length, 4)} density={compact ? "compact" : "md"}>
           {shownStats.map((stat, index) => (
             <StatCard key={index} {...stat} />
           ))}

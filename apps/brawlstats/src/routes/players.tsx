@@ -356,14 +356,12 @@ function PlayerAnalyticsPanel({
       <Card flush>
         <CardHeader level={3} id="performance-title" title={t("player.performance")} />
         <Tabs defaultValue="history">
-          <div className="px-4">
-            <TabsList>
-              <TabsTab value="history">{t("player.battleHistory")}</TabsTab>
-              <TabsTab value="modes">{t("player.modes")}</TabsTab>
-              <TabsTab value="brawlers">{t("common.brawlers")}</TabsTab>
-              <TabsTab value="windows">{t("player.windows")}</TabsTab>
-            </TabsList>
-          </div>
+          <TabsList>
+            <TabsTab value="history">{t("player.battleHistory")}</TabsTab>
+            <TabsTab value="modes">{t("player.modes")}</TabsTab>
+            <TabsTab value="brawlers">{t("common.brawlers")}</TabsTab>
+            <TabsTab value="windows">{t("player.windows")}</TabsTab>
+          </TabsList>
           <TabsPanel value="history">
             {battles.length ? <BattleHistory battles={battles} /> : <LiveBattleFallback battles={liveBattles} />}
             {analytics?.hasMore ? (
@@ -410,7 +408,7 @@ function BattleHistory({ battles }: { battles: PlayerBattle[] }) {
       role: "text",
       width: "120px",
       cell: (battle) => (
-        <Badge tone={battle.result === "victory" || battle.rank === 1 ? "positive" : battle.result === "defeat" ? "negative" : "neutral"}>
+        <Badge className="capitalize" tone={battle.result === "victory" || battle.rank === 1 ? "positive" : battle.result === "defeat" ? "negative" : "neutral"}>
           {battle.rank ? `#${battle.rank}` : battle.result}{battle.starPlayer ? ` · ${t("common.star")}` : ""}
         </Badge>
       ),

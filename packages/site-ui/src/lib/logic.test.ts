@@ -182,3 +182,61 @@ test("statGridPlan never plans more columns than the widest value fits", async (
   assert.equal(plan.columns[2], 2, "320px container: two columns");
   assert.equal(plan.columns.at(-1), 6);
 });
+
+test("statGridPlan: the owner's six-stat Clash profile is two across on a phone, three on a tablet, six on desktop", async () => {
+  const { statGridBreakpoints, statGridPlan } = await import("./stat-grid.ts");
+  const at = (plan: { columns: number[] }, width: number) => plan.columns[statGridBreakpoints.filter((breakpoint: number) => breakpoint <= width).length - 1]!;
+  const plan = statGridPlan(
+    [
+      { label: "Trophies", value: "14,000" },
+      { label: "Best", value: "14,000" },
+      { label: "Win rate", value: "59.9%" },
+      { label: "Wins", value: "40,657" },
+      { label: "3-crown wins", value: "12,155" },
+      { label: "Cards found", value: "123" },
+    ],
+    6,
+  );
+  // 390px viewport: 358px card minus 2 x 16px padding.
+  assert.equal(at(plan, 326), 2);
+  assert.equal(at(plan, 672), 3);
+  assert.equal(at(plan, 1166), 6);
+  assert.ok(plan.cardWidth >= 132, "never narrower than the unplanned grid's 132px floor");
+});
+
+test("statGridPlan: compact density fits three short stats in a 360px card; an xl value needs a wider card", async () => {
+  const { statCardMinWidth, statGridBreakpoints, statGridPlan } = await import("./stat-grid.ts");
+  const items = [
+    { label: "Trophies", value: "7,412" },
+    { label: "Win rate", value: "54.2%" },
+    { label: "Best", value: "7,650" },
+  ];
+  const at = (plan: { columns: number[] }, width: number) => plan.columns[statGridBreakpoints.filter((breakpoint: number) => breakpoint <= width).length - 1]!;
+  assert.equal(at(statGridPlan(items, 3, "compact"), 360), 3);
+  assert.equal(at(statGridPlan(items, 3), 360), 2);
+  assert.ok(statCardMinWidth(9, 0, 0, { xl: true }) > statCardMinWidth(9));
+});
+
+test("tableCollapseWidth: ranking tables keep the 640px collapse; wide fixed-column tables collapse earlier", async () => {
+  const { tableCollapseWidth } = await import("./columns.ts");
+  const ranking = [
+    { key: "rank", role: "rank" as const, width: "56px" },
+    { key: "name", role: "entity" as const },
+    { key: "trophies", role: "metric" as const, width: "112px" },
+    { key: "rate", role: "metric" as const, width: "112px" },
+    { key: "clan", role: "text" as const, width: "160px" },
+  ];
+  assert.equal(tableCollapseWidth(ranking), 640);
+  // Clash battle log: result, opponent, two 236px deck strips, crowns, trophies.
+  const battles = [
+    { key: "result", role: "text" as const, width: "52px" },
+    { key: "opponent", role: "entity" as const },
+    { key: "deck", role: "text" as const, width: "236px" },
+    { key: "crowns", role: "metric" as const, width: "72px" },
+    { key: "opponentDeck", role: "text" as const, width: "236px" },
+    { key: "trophies", role: "metric" as const, primary: true, width: "80px" },
+  ];
+  assert.equal(tableCollapseWidth(battles), 800);
+  // Nothing collapsible: nothing to gain from collapsing.
+  assert.equal(tableCollapseWidth([{ key: "name", role: "entity" }, { key: "v", role: "metric", width: "900px" }]), 640);
+});

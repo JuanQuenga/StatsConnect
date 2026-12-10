@@ -47,3 +47,30 @@ export function partitionColumns<Column extends CollapsibleColumn>(columns: read
   }
   return { pinned, collapsed, primaryKey };
 }
+
+/** Container widths (px) a table can collapse below. 640 is the default (phones and narrow side columns). */
+export const tableCollapseWidths = [640, 800, 960, 1120, 1280] as const;
+export type TableCollapseWidth = (typeof tableCollapseWidths)[number];
+
+/** The narrowest an entity (or other flexible) column may get before the table collapses. */
+const flexibleMin = { entity: 160, text: 96, metric: 72, rank: 56 } as const;
+
+/**
+ * The container width under which a table must collapse so its flexible
+ * columns (no fixed px width, the entity above all) keep a readable minimum:
+ * the sum of fixed px widths plus each flexible column's minimum, rounded to
+ * the nearest of `tableCollapseWidths` (640 at least). A table whose
+ * fixed columns already fill a tablet-width container (two 380px deck columns)
+ * collapses at 800 rather than squeezing its opponent column to nothing.
+ */
+export function tableCollapseWidth(columns: readonly (CollapsibleColumn & { width?: string })[]): TableCollapseWidth {
+  // Nothing to fold away: collapsing would change nothing.
+  if (!partitionColumns(columns).collapsed.length) return 640;
+  const needed = columns.reduce((sum, column) => {
+    const px = column.width && /^\d+(\.\d+)?px$/.test(column.width.trim()) ? Number.parseFloat(column.width) : null;
+    return sum + (px ?? flexibleMin[column.role ?? "text"]);
+  }, 0);
+  // The nearest threshold (ties round up): a flexible column may lose up to
+  // 80px of its minimum just above the threshold, never collapse early by more.
+  return tableCollapseWidths.reduce((best, width) => (Math.abs(width - needed) <= Math.abs(best - needed) ? width : best));
+}
