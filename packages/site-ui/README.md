@@ -61,8 +61,9 @@ links are plain anchors. This mirrors `linkAdapter` in `@statsconnect/site-nav`.
   items, chips) are a neutral `bg-2` / `line-2` control with `fg-3` text
   (4.7:1). Never an opacity fade, never a faded accent fill.
 - **No accent stripes.** Cards keep an even 1px hairline on every side; game
-  identity comes from the season art and the 10% ambient tint. A tile's hover
-  border mixes in the accent on all four sides.
+  identity comes from the season art and the 10% ambient tint. Hover only
+  steps the border up to `line-2`. Cards clip their art with `overflow: hidden`
+  (never `clip-path`, which cuts the border's anti-aliased corners).
 - **`StatGrid`** plans its column count from the values and labels it is given
   (`lib/stat-grid.ts`) and applies it with container queries: two across on a
   phone-width card, more only when the widest value fits a 132px card (104px

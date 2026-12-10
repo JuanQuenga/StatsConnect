@@ -772,7 +772,7 @@
       color-mix(in oklab, var(--sc-bg-0) 66%, transparent) 55%,
       color-mix(in oklab, var(--sc-bg-0) 88%, transparent)
     );
-    border-bottom: 2px solid var(--sc-nav-accent);
+    border-bottom: 1px solid var(--sc-line-1);
   }
 
   .sc-nav__mobile-bar > * { position: relative; z-index: 1; }

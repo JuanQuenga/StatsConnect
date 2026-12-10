@@ -115,6 +115,10 @@ test("cards carry no one-sided accent stripes", () => {
     assert.deepEqual(rulesFor(new RegExp(`^\\.${block}::before$`)), [], `${block} has no accent stripe pseudo-element`);
     const card = rulesFor(new RegExp(`^\\.${block}$`)).join("");
     assert.match(card, /border:\s*1px solid var\(--sc-line-1\)/, `${block} keeps an even hairline border`);
+    // clip-path on the border box cuts the border's own anti-aliased corner pixels
+    // (the ragged corners the owner saw); overflow: hidden clips inside the border.
+    assert.ok(!/clip-path/.test(card), `${block} must not clip its border with clip-path`);
+    assert.match(card, /overflow:\s*hidden/, `${block} clips its art inside the border`);
   }
   for (const entry of css) {
     assert.ok(!/inset\s+[1-9]px\s+0\s+0\s+var\(--(game-accent|sc-rank|sc-info|sc-positive|sc-negative|sc-warning)/.test(entry.text), `${entry.file}: coloured inset edge stripe`);

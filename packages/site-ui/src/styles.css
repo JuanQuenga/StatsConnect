@@ -2373,8 +2373,7 @@
   border-radius: var(--_radius);
   background: linear-gradient(180deg, var(--_tint), var(--sc-bg-0) 85%);
   color: var(--sc-fg-1);
-  clip-path: inset(0 round var(--_radius));
-  overflow-x: clip;
+  overflow: hidden;
 }
 
 /* The route tabs close the card flush; without them the stats need the same
@@ -2611,8 +2610,7 @@
   background: var(--sc-bg-0);
   color: var(--sc-fg-1);
   isolation: isolate;
-  clip-path: inset(0 round var(--_radius));
-  overflow-x: clip;
+  overflow: hidden;
 }
 
 
@@ -3124,15 +3122,14 @@
   border-radius: var(--_radius);
   background: var(--_tint);
   color: var(--sc-fg-1);
-  clip-path: inset(0 round var(--_radius));
-  overflow-x: clip;
+  overflow: hidden;
   transition-property: border-color;
   transition-duration: var(--sc-duration);
 }
 
 
 .sc-tile:hover {
-  border-color: color-mix(in oklab, var(--game-accent) 45%, var(--sc-line-2));
+  border-color: var(--sc-line-2);
 }
 
 .sc-tile__art {

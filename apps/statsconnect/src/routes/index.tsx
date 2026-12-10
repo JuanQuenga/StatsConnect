@@ -33,12 +33,6 @@ const gameTiles: readonly HubGameTile[] = games.map((game) => ({
   ],
 }));
 
-const steps = [
-  { title: "Choose your game", detail: games.map((game) => game.name).join(" or ") + "." },
-  { title: "Drop in your player tag", detail: "You’ll find it in your in-game profile." },
-  { title: "Make yourself at home", detail: "Your player is here when you come back." },
-] as const;
-
 function HomePage() {
   const auth = useStatsConnectAuth();
   const connected = auth.profiles.length > 0;
@@ -132,24 +126,19 @@ function YourProfiles({
         </>
       ) : (
         <Card>
-          <CardHeader level={3} title="Bring your player along." eyebrow="Connect a profile" />
-          <CardBody className="hub-stack">
-            <p className="sc-muted">Your tag connects the dots. Save a player profile for each game and pick up where you left off.</p>
-            <ol className="hub-steps hub-steps--row">
-              {steps.map((step, index) => (
-                <li key={step.title}>
-                  <span className="sc-num">{String(index + 1).padStart(2, "0")}</span>
-                  <div>
-                    <strong>{step.title}</strong>
-                    <p className="sc-muted">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div>
-              <Button variant="primary" href="/connect">Connect a profile</Button>
-            </div>
-          </CardBody>
+          <CardHeader level={3} title="Connect your players" />
+          <ul className="hub-claim">
+            {games.map((game) => (
+              <li key={game.id} data-game={game.id}>
+                <img className="hub-claim__icon" src={gameIcons[game.id]} width={36} height={36} alt="" />
+                <div className="hub-claim__text">
+                  <span className="hub-claim__name">{game.name}</span>
+                  <span className="hub-claim__detail">{game.description}</span>
+                </div>
+                <Button size="sm" variant="secondary" href={`/connect/${game.id}`}>Connect</Button>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </>

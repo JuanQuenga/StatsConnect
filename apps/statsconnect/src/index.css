@@ -26,9 +26,16 @@
 .hub-pre { max-height: 12rem; overflow: auto; margin-top: var(--sc-space-2); padding: var(--sc-space-3); border: 1px solid var(--sc-line-1); border-radius: var(--sc-radius-control); background: var(--sc-bg-0); white-space: pre-wrap; }
 .hub-error { min-height: 100vh; justify-content: center; }
 
-/* Numbered steps (Hub home, connect) */
+/* Home: one row per game to connect, like the settings rows */
+.hub-claim > li { display: flex; align-items: center; gap: var(--sc-space-3); padding: var(--sc-space-3) var(--sc-space-4); }
+.hub-claim > li + li { border-top: 1px solid var(--sc-line-1); }
+.hub-claim__icon { flex: none; border-radius: var(--sc-radius-control); }
+.hub-claim__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.hub-claim__name { color: var(--sc-fg-1); font-weight: 600; }
+.hub-claim__detail { color: var(--sc-fg-3); font-size: var(--sc-text-caption); line-height: var(--sc-text-caption-line); }
+
+/* Numbered steps (connect) */
 .hub-steps { display: flex; flex-direction: column; gap: var(--sc-space-3); }
-.hub-steps--row { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .hub-steps li { display: flex; align-items: flex-start; gap: var(--sc-space-3); }
 .hub-steps li > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 1px solid var(--sc-line-2); border-radius: var(--sc-radius-pill); color: var(--game-accent); font-size: var(--sc-text-caption); font-weight: 600; }
 .hub-list { display: grid; gap: var(--sc-space-1); padding-left: var(--sc-space-4); list-style: disc; color: var(--sc-fg-2); }
