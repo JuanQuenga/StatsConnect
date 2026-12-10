@@ -53,10 +53,16 @@ export default defineConfig({
   publicDir: "public",
   server: mobileDev
     ? {
-        https: {
-          cert: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_CERT")),
-          key: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_KEY")),
-        },
+        // HTTPS for the phone gateway (pnpm dev:mobile); plain http for the
+        // local gateway (pnpm dev:local), which sets no certificate.
+        ...(process.env.STATSCONNECT_MOBILE_CERT
+          ? {
+              https: {
+                cert: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_CERT")),
+                key: readFileSync(requiredMobileDevValue("STATSCONNECT_MOBILE_KEY")),
+              },
+            }
+          : {}),
         proxy: {
           "/bs": {
             changeOrigin: true,

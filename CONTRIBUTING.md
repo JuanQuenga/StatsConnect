@@ -128,6 +128,14 @@ pnpm dev:clashcrown
 
 The root `pnpm dev` runs the canonical backend and Hub together. It does not run both Game Sites.
 
+To run the Hub and both Game Sites together on one local origin, so the Game Switcher works, run:
+
+```sh
+pnpm dev:local
+```
+
+It serves `http://localhost:5173`, with `/bs/*` and `/cr/*` proxied to their own Vite servers on the next two ports, and uses `CONVEX_URL` from `packages/backend/.env.local` for `VITE_CONVEX_URL`. It needs no certificates and does not change the Convex deployment's `SITE_URL`, so Google sign-in is not set up. Set `VITE_CONVEX_SITE_URL` to point the Brawl Stars HTTP API at another deployment.
+
 To publish the exact current checkout for phone review, run:
 
 ```sh

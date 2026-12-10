@@ -13,6 +13,7 @@
     "estimate:crawler-cost": "node scripts/estimate-crawler-cost.mjs",
     "dev": "pnpm --parallel --filter @statsconnect/backend --filter statsconnect dev",
     "dev:mobile": "node scripts/mobile-dev.ts",
+    "dev:local": "node scripts/local-dev.ts",
     "dev:hub": "pnpm --filter statsconnect dev",
     "dev:brawlstats": "pnpm --filter brawlstats.io dev",
     "dev:clashcrown": "pnpm --filter clash-crown dev",
