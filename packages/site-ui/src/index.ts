@@ -32,6 +32,7 @@ export { Select, type SelectOption, type SelectProps } from "./primitives/Select
 export { Separator } from "./primitives/Separator.tsx";
 export { Skeleton, SkeletonText, type SkeletonProps } from "./primitives/Skeleton.tsx";
 export { Sparkline, type SparklineProps } from "./primitives/Sparkline.tsx";
+export { SponsorSlot, type SponsorSlotProps, type SponsorSlotVariant } from "./primitives/SponsorSlot.tsx";
 export { StatCard, StatGrid, type StatCardProps, type StatDelta } from "./primitives/StatCard.tsx";
 export { TabNav, Tabs, TabsList, TabsPanel, TabsTab, type TabNavItem } from "./primitives/Tabs.tsx";
 

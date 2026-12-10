@@ -2750,3 +2750,50 @@
   border-color: var(--game-accent);
   background: var(--sc-bg-3);
 }
+
+/* ---------------------------------------------------------------------------
+ * Sponsor / upsell slot: reserved height for zero layout shift, neutral card.
+ * ------------------------------------------------------------------------- */
+.sc-sponsor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-space-2);
+  width: 100%;
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-line-1);
+  border-radius: var(--sc-radius-card);
+  background: var(--sc-bg-1);
+  color: var(--sc-fg-2);
+  contain: layout style;
+}
+
+.sc-sponsor__label {
+  margin: 0;
+  color: var(--sc-fg-3);
+  font-size: var(--sc-text-label);
+  line-height: var(--sc-text-label-line);
+  font-weight: 600;
+  letter-spacing: var(--sc-text-label-tracking);
+  text-transform: uppercase;
+}
+
+.sc-sponsor__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.sc-sponsor--banner .sc-sponsor__body {
+  min-height: 90px;
+}
+
+.sc-sponsor--inline .sc-sponsor__body {
+  min-height: 100px;
+}
+
+.sc-sponsor--card .sc-sponsor__body {
+  min-height: 250px;
+}

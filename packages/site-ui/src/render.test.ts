@@ -12,6 +12,7 @@ import {
   LeaderboardTable,
   PlayerHeader,
   SiteUiLinkProvider,
+  SponsorSlot,
   StatCard,
   TabNav,
   Tabs,
@@ -175,4 +176,13 @@ test("TierList renders S–D rows with labelled lists", () => {
   assert.match(html, /<section class="sc-tierlist" aria-label="Tier list">/);
   assert.equal(html.match(/class="sc-tier sc-tier--/g)?.length, 5);
   assert.match(html, /<ul class="sc-tier__items" aria-label="S tier">/);
+});
+
+test("SponsorSlot is off by default and reserves fixed space when enabled", () => {
+  assert.equal(renderToStaticMarkup(h(SponsorSlot, {})), "");
+  assert.equal(renderToStaticMarkup(h(SponsorSlot, { enabled: false }, "Hidden")), "");
+  const html = renderToStaticMarkup(h(SponsorSlot, { enabled: true, variant: "inline", label: "Advertisement" }, "Slot body"));
+  assert.match(html, /<aside aria-label="Advertisement" class="sc-sponsor sc-sponsor--inline">/);
+  assert.match(html, /<p class="sc-sponsor__label">Advertisement<\/p>/);
+  assert.match(html, /<div class="sc-sponsor__body">Slot body<\/div>/);
 });
