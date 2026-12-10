@@ -67,7 +67,8 @@
 .hub-footer { border-top: 1px solid var(--sc-line-1); background: var(--sc-bg-1); color: var(--sc-fg-2); font-size: var(--sc-text-body); line-height: var(--sc-text-body-line); }
 .hub-footer__top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sc-space-5); padding-block: var(--sc-space-6) var(--sc-space-5); }
 @media (min-width: 900px) { .hub-footer__top { grid-template-columns: minmax(0, 1fr) auto; } }
-.hub-footer__logo { display: inline-flex; align-items: center; gap: var(--sc-space-2); color: var(--sc-fg-1); font: 700 var(--sc-text-title) / 1 var(--sc-font-display); text-transform: uppercase; text-decoration: none; }
+.hub-footer__logo { display: inline-flex; align-items: center; gap: var(--sc-space-2); color: var(--sc-fg-1); font-size: var(--sc-text-title); text-decoration: none; }
+.hub-footer__logo svg { width: 28px; height: 28px; flex: none; }
 .hub-footer__brand p { margin-top: var(--sc-space-2); max-width: 20rem; }
 .hub-footer__links { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--sc-space-5); }
 @media (min-width: 900px) { .hub-footer__links { grid-template-columns: repeat(3, minmax(9rem, auto)); } }

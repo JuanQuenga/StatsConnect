@@ -17,6 +17,7 @@ import {
 } from "@/components/AppErrorPage";
 import { PersonalizationProvider } from "@/components/personalization/PersonalizationProvider";
 import { routeTree } from "./routeTree.gen";
+import "@statsconnect/site-theme/fonts.css";
 import "virtual:statsconnect-skins.css";
 // Tailwind + every legacy stylesheet in `@layer legacy`, then the unlayered Network Shell.
 import "./styles/app.css";

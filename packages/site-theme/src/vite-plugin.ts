@@ -89,10 +89,13 @@ export function scopedThemeTargets(season: Season, app?: GameId): {
   };
 }
 
+/** The StatsConnect network mark (Nexus Tiles), shipped as SVG. */
+const NETWORK_MARK = "statsconnect-mark.svg";
+
 /** Every file the generated modules reference, as absolute paths. */
 export function referencedFiles(season: Season = currentSeason, app?: GameId): string[] {
   const scope = scopedThemeTargets(season, app);
-  const files = new Set<string>([sourceFile(brandPath("portal-frame.webp"))]);
+  const files = new Set<string>([sourceFile(brandPath(NETWORK_MARK))]);
   for (const game of games) {
     const skin = skins[game.id];
     files.add(sourceFile(brandPath(skin.icon)));
@@ -150,20 +153,11 @@ async function optimizeAssetsForBuild(season: Season, app?: GameId): Promise<Opt
   const fonts = new Map<string, string>();
   const tasks: Promise<void>[] = [];
 
-  // Portal frame: 512x512 source -> 128w WebP (rendered 24-48px)
-  tasks.push((async () => {
-    const src = readFileSync(sourceFile(brandPath("portal-frame.webp")));
-    const key = hashKey(src, "portal-frame:128:webp:82");
-    const file = await ensureCachedFile(cacheDir, "portal-frame", "webp", key, () =>
-      sharp(src).resize({ width: 128, withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
-    );
-    brand.set("portal-frame.webp", file);
-  })());
-
   // Game icons: 180x180 PNG -> 64w WebP (rendered 16-28px; <=4kB so Vite can inline)
   for (const game of games) {
     const iconFile = skins[game.id].icon;
-    if (iconFile === "portal-frame.webp") continue;
+    // Vector icons (the network mark) ship as SVG; only raster icons are resized.
+    if (iconFile.endsWith(".svg")) continue;
     tasks.push((async () => {
       const src = readFileSync(sourceFile(brandPath(iconFile)));
       const key = hashKey(src, `${iconFile}:64:webp:82`);
@@ -291,8 +285,7 @@ function seasonArtModule(season: Season, app: GameId | undefined, optimized: Opt
     const file = optimized?.brand.get(iconFile) ?? sourceFile(brandPath(iconFile));
     return `  ${JSON.stringify(game.id)}: ${reference(file)},`;
   });
-  const portalFrameFile = optimized?.brand.get("portal-frame.webp") ?? sourceFile(brandPath("portal-frame.webp"));
-  const portalFrame = reference(portalFrameFile);
+  const networkMark = reference(sourceFile(brandPath(NETWORK_MARK)));
 
   return [
     ...imports,
@@ -300,7 +293,7 @@ function seasonArtModule(season: Season, app: GameId | undefined, optimized: Opt
     `export const seasonArt = {\n${artEntries.join("\n")}\n};`,
     `export const seasonArtSources = {\n${sourceEntries.join("\n")}\n};`,
     `export const gameIcons = {\n${icons.join("\n")}\n};`,
-    `export const portalFrame = ${portalFrame};`,
+    `export const networkMark = ${networkMark};`,
     "",
   ].join("\n");
 }

@@ -139,14 +139,6 @@ function enhanceSiteShellHtml(
       output = output
         .replace(/data-game="hub"/, `data-game="${escapeHtml(game.id)}"`)
         .replace(/<meta name="theme-color" content="[^"]*"\s*\/>/, `<meta name="theme-color" content="${escapeHtml(appManifest.themeColor)}" />`);
-      if (site === "cr") {
-        // Clash Royale migration is in progress; keep its Google Fonts link intact until it imports @statsconnect/site-theme/fonts.css.
-        extraTags.push(
-          '<link rel="preconnect" href="https://fonts.googleapis.com" />',
-          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
-          '<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />',
-        );
-      }
       extraTags.push(
         `<script>window.__statsConnectShellManifest=${safeInlineJson(shellManifest)};</script>`,
         `<link rel="modulepreload" crossorigin href="${escapeHtml(appManifest.entry)}" />`,

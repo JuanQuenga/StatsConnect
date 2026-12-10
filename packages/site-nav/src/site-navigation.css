@@ -102,9 +102,7 @@
   flex: none;
   border-right: 1px solid var(--sc-line-1);
   color: var(--sc-fg-1);
-  font-size: var(--sc-text-label);
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  font-size: var(--sc-text-body);
 }
 
 .sc-nav__network-mark {
@@ -112,8 +110,20 @@
   height: 20px;
   display: block;
   flex: none;
-  object-fit: contain;
+  color: var(--sc-fg-1);
 }
+
+/* StatsConnect wordmark: weight contrast, not colour; tight tracking. */
+.sc-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--sc-font-sans);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sc-wordmark__stats { color: var(--sc-fg-1); font-weight: 700; }
+.sc-wordmark__connect { color: var(--sc-fg-2); font-weight: 450; }
 
 .sc-nav__switcher {
   min-width: 0;
@@ -336,6 +346,12 @@
   white-space: nowrap;
 }
 .sc-nav__wordmark[aria-current="page"] { color: var(--sc-fg-1); }
+.sc-nav__wordmark--network {
+  font-family: var(--sc-font-sans);
+  font-size: 18px;
+  letter-spacing: normal;
+  text-transform: none;
+}
 
 .sc-nav__links {
   height: 100%;
@@ -795,65 +811,35 @@
 
   .sc-nav__mobile-portal {
     position: relative;
-    width: 48px;
-    height: 48px;
+    width: 40px;
+    height: 40px;
     flex: none;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--sc-line-1);
+    border-radius: var(--sc-radius-control);
+    background: var(--sc-bg-2);
+  }
+
+  .sc-nav__mobile-portal-mark {
+    width: 26px;
+    height: 26px;
     display: block;
-  }
-
-  .sc-nav__mobile-portal-frame,
-  .sc-nav__mobile-portal-core,
-  .sc-nav__mobile-portal-character {
-    position: absolute;
-    display: block;
-    max-width: none;
-  }
-
-  .sc-nav__mobile-portal-frame {
-    inset: 0;
-    z-index: 3;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    -webkit-mask-image: radial-gradient(circle at center, transparent 0 27.4%, currentColor 28.8%);
-    mask-image: radial-gradient(circle at center, transparent 0 27.4%, currentColor 28.8%);
-  }
-
-  .sc-nav__mobile-portal-well {
-    position: absolute;
-    inset: 15%;
-    z-index: 2;
-    display: block;
-  }
-
-  .sc-nav__mobile-portal-core-window {
-    position: absolute;
-    inset: 0;
-    display: block;
-    clip-path: circle(31% at center);
-  }
-
-  .sc-nav__mobile-portal-core {
-    left: 50%;
-    top: 52%;
-    width: 142.86%;
-    height: 142.86%;
-    object-fit: contain;
-    transform: translate(-50%, -50%);
+    color: var(--sc-fg-1);
   }
 
   .sc-nav__mobile-portal-character {
-    left: 10%;
-    top: 7%;
-    z-index: 4;
-    width: 80%;
-    height: 80%;
-    clip-path: inset(0 0 19% 0);
-    background: var(--game-art-bust) center / contain no-repeat;
+    position: absolute;
+    inset: 3px 3px 0;
+    display: block;
+    background: var(--game-art-bust) center bottom / contain no-repeat;
     animation: sc-nav-character-rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   .sc-nav__mobile-identity-copy { min-width: 0; display: grid; gap: 2px; }
+
+  .sc-nav__mobile-wordmark { font-size: var(--sc-text-body); }
 
   .sc-nav__mobile-identity-copy strong {
     overflow: hidden;

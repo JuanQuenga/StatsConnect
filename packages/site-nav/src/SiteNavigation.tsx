@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Componen
 import { gameByShellId, games, hubGame, type GameShellId, type GameSiteShellId } from "@statsconnect/site-theme/games";
 import { ApplicationLink } from "./ApplicationLink";
 import { gameSwitcherHref } from "./navigation-targets";
-import { gameIcon, hasCharacterBust, networkMarkUrl } from "./nav-art";
+import { gameIcon, hasCharacterBust } from "./nav-art";
+import { StatsConnectMark, StatsConnectWordmark } from "./StatsConnectBrand";
 import { defaultOmnisearchLabels, Omnisearch, OmnisearchTrigger, SearchGlyph, useOmnisearchShortcut, type OmnisearchLabels } from "./Omnisearch";
 import type { OmnisearchItem, OmnisearchProvider } from "./omnisearch-model";
 import "./site-navigation.css";
@@ -344,8 +345,8 @@ function NetworkBrand({ currentSite, hubOrigin }: { currentSite: SiteId; hubOrig
       aria-label={`${hubGame.label} hub`}
       aria-current={currentSite === hubGame.shellId ? "page" : undefined}
     >
-      <img className="sc-nav__network-mark" src={networkMarkUrl} alt="" aria-hidden="true" decoding="async" />
-      <strong>{hubGame.label}</strong>
+      <StatsConnectMark className="sc-nav__network-mark" />
+      <StatsConnectWordmark />
     </ApplicationLink>
   );
 }
@@ -523,19 +524,14 @@ export function SiteNavigation({
       <div className="sc-nav__mobile-bar">
         <button type="button" className="sc-nav__mobile-identity" aria-label={`Switch game. Current site: ${current.label}. ${currentGameLabel}`} aria-expanded={open && openedSection === "games"} aria-controls={mobileMenuId} onClick={() => openSheet("games")}>
           <span className="sc-nav__mobile-portal" aria-hidden="true">
-            <img className="sc-nav__mobile-portal-frame" src={networkMarkUrl} alt="" />
             {showBust ? (
               <span className="sc-nav__mobile-portal-character" key={currentSite} />
             ) : (
-              <span className="sc-nav__mobile-portal-well">
-                <span className="sc-nav__mobile-portal-core-window">
-                  <img className="sc-nav__mobile-portal-core" src={networkMarkUrl} alt="" />
-                </span>
-              </span>
+              <StatsConnectMark className="sc-nav__mobile-portal-mark" />
             )}
           </span>
           <span className="sc-nav__mobile-identity-copy">
-            <strong>{hubGame.label}</strong>
+            <StatsConnectWordmark className="sc-nav__mobile-wordmark" />
             <span className="sc-nav__mobile-identity-label" key={currentSite} data-wordmark={isHub ? undefined : ""}>{currentGameLabel}</span>
           </span>
           <span className="sc-nav__mobile-identity-chevron" aria-hidden="true">
@@ -550,8 +546,8 @@ export function SiteNavigation({
         <div className="sc-nav__inner">
           <div className="sc-nav__brand">
             {brand ?? (
-              <LinkAdapter href="/" className="sc-nav__wordmark" onNavigate={close}>
-                {current.label}
+              <LinkAdapter href="/" className={isHub ? "sc-nav__wordmark sc-nav__wordmark--network" : "sc-nav__wordmark"} onNavigate={close}>
+                {isHub ? <StatsConnectWordmark /> : current.label}
               </LinkAdapter>
             )}
           </div>

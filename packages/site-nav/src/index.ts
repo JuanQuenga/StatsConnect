@@ -49,3 +49,4 @@ export type {
   SiteNavigationProfile,
   SiteNavigationProps,
 } from "./SiteNavigation";
+export { StatsConnectMark, StatsConnectWordmark } from "./StatsConnectBrand";
