@@ -22,7 +22,7 @@ export async function applyClashDeltas(
           .withIndex("by_day_and_mode_and_deck", (q) =>
             q.eq("day", delta.day).eq("mode", delta.mode).eq("deckHash", delta.deckHash)
           )
-          .unique(),
+          .first(),
       ),
     );
     await Promise.all(
@@ -56,7 +56,7 @@ export async function applyClashDeltas(
           .withIndex("by_day_and_mode_and_card", (q) =>
             q.eq("day", delta.day).eq("mode", delta.mode).eq("cardId", delta.cardId)
           )
-          .unique(),
+          .first(),
       ),
     );
     await Promise.all(
@@ -78,7 +78,7 @@ export async function applyClashDeltas(
           .withIndex("by_day_and_mode_and_tower", (q) =>
             q.eq("day", delta.day).eq("mode", delta.mode).eq("towerCardId", delta.towerCardId)
           )
-          .unique(),
+          .first(),
       ),
     );
     await Promise.all(
@@ -104,7 +104,7 @@ export async function applyClashDeltas(
               .eq("deckHash", delta.deckHash)
               .eq("oppDeckHash", delta.oppDeckHash)
           )
-          .unique(),
+          .first(),
       ),
     );
     await Promise.all(
@@ -128,7 +128,7 @@ export async function applyClashDeltas(
         ctx.db
           .query("cardSummaryRuns")
           .withIndex("by_mode_and_day", (q) => q.eq("mode", mode).eq("day", day))
-          .unique(),
+          .first(),
       ),
     );
     await Promise.all(

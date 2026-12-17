@@ -571,6 +571,8 @@ export const clashTables = {
     cursor: v.number(),
     rangeEnd: v.optional(v.number()),
     nextChunk: v.optional(v.number()),
+    /** Fold protocol version; missing means legacy v1 battle-chunked state. */
+    version: v.optional(v.number()),
     updatedAt: v.number(),
   }),
 

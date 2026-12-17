@@ -260,7 +260,7 @@
       "headers": [
         {
           "key": "X-Robots-Tag",
-          "value": "noindex, follow"
+          "value": "noindex, nofollow"
         }
       ]
     },
@@ -269,7 +269,7 @@
       "headers": [
         {
           "key": "X-Robots-Tag",
-          "value": "noindex, follow"
+          "value": "noindex, nofollow"
         }
       ]
     }
@@ -293,7 +293,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+          "value": "(?i).*(?:facebookexternalhit|facebot|discordbot|slackbot|twitterbot|whatsapp|telegrambot|linkedinbot|pinterest|embedly|quora|vkshare|skypeuripreview|redditbot|bluesky|mastodon|iframely|opengraph|unfurl).*"
         }
       ],
       "destination": "/api/club-preview?game=cr&tag=:tag"
@@ -309,7 +309,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+          "value": "(?i).*(?:facebookexternalhit|facebot|discordbot|slackbot|twitterbot|whatsapp|telegrambot|linkedinbot|pinterest|embedly|quora|vkshare|skypeuripreview|redditbot|bluesky|mastodon|iframely|opengraph|unfurl).*"
         }
       ],
       "destination": "/api/club-preview?game=bs&tag=:clubTag"
@@ -320,7 +320,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+          "value": "(?i).*(?:facebookexternalhit|facebot|discordbot|slackbot|twitterbot|whatsapp|telegrambot|linkedinbot|pinterest|embedly|quora|vkshare|skypeuripreview|redditbot|bluesky|mastodon|iframely|opengraph|unfurl).*"
         }
       ],
       "destination": "/api/profile-preview?game=cr&tag=:tag"
@@ -336,7 +336,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*"
+          "value": "(?i).*(?:facebookexternalhit|facebot|discordbot|slackbot|twitterbot|whatsapp|telegrambot|linkedinbot|pinterest|embedly|quora|vkshare|skypeuripreview|redditbot|bluesky|mastodon|iframely|opengraph|unfurl).*"
         }
       ],
       "destination": "/api/profile-preview?game=bs&tag=:playerTag"

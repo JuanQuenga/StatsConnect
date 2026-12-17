@@ -10,7 +10,7 @@ test("shared clans and clubs unfurl with their name, roster, and trophies but st
   assert.match(html, /<title>Mega Stars · Clash Royale clan · StatsConnect<\/title>/);
   assert.ok(html.includes('content="47/50 members · 61,234 trophies · Invite only. See every member&#39;s trophies and activity in Mega Stars on StatsConnect."'));
   assert.ok(html.includes('<link rel="canonical" href="https://statsconnect.app/clash-royale/clans/2PP" />'));
-  assert.ok(html.includes('<meta name="robots" content="noindex, follow" />'));
+  assert.ok(html.includes('<meta name="robots" content="noindex, nofollow" />'));
   assert.equal((html.match(/<title>/g) ?? []).length, 1);
   assert.equal((html.match(/<meta name="description"/g) ?? []).length, 1);
   const club = clubMetadata(shell, { game: "bs", tag: "QVLRCJQ0" }, brawlClub({ name: "Spike Squad", trophies: 900000, members: [{}, {}, {}], type: "open" }));

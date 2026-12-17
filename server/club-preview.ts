@@ -63,5 +63,5 @@ export function clubMetadata(shell: string, identity: ClubIdentity, club?: ClubS
   const description = club
     ? `${facts}. See every member's trophies and activity in ${club.name} on StatsConnect.`
     : `Explore this ${game} ${group} on StatsConnect.`;
-  return injectDocumentHead(shell, [...pageHeadTags(title, description, clubUrl(identity)), '<meta name="robots" content="noindex, follow" />']);
+  return injectDocumentHead(shell, [...pageHeadTags(title, description, clubUrl(identity)), '<meta name="robots" content="noindex, nofollow" />']);
 }

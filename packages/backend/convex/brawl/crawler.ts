@@ -196,14 +196,14 @@ export const crawl = internalAction({
       job: "crawl",
     });
     const { intake, flushTelemetry } = createBufferedIntake(ctx, { consumer: "crawler", runId });
-    const batchSize = integerEnv("BRAWL_CRAWL_BATCH", 8, 25);
+    const batchSize = integerEnv("BRAWL_CRAWL_BATCH", 5, 25);
     const hourlyLimit = boundedInteger(
       process.env.BRAWL_CRAWL_MAX_CALLS_PER_HOUR,
-      500,
+      100,
       0,
       10_000,
     );
-    const revisitMinutes = integerEnv("BRAWL_CRAWL_REVISIT_MINUTES", 30, 24 * 60);
+    const revisitMinutes = integerEnv("BRAWL_CRAWL_REVISIT_MINUTES", 60, 24 * 60);
     const revisitMs = revisitMinutes * 60 * 1_000;
     const profileIntervalMs = integerEnv("BRAWL_PROFILE_INTERVAL_HOURS", 12, 168) * 60 * 60 * 1_000;
     let fetched = 0;

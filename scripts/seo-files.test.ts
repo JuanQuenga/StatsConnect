@@ -49,6 +49,11 @@ test("robots.txt allows crawling except each site's exclusions and advertises th
       assert.equal(robots.includes(`Disallow: ${prefix}${excluded}\n`), true, `${prefix}${excluded}`);
     }
   }
+  assert.equal(robots.includes("Allow: /clash-royale/clans/search\n"), true);
+  assert.equal(robots.includes("Disallow: /clash-royale/players/\n"), true);
+  assert.equal(robots.includes("Disallow: /clash-royale/clans/\n"), true);
+  assert.equal(robots.includes("Disallow: /brawl-stars/players?\n"), true);
+  assert.equal(robots.includes("Disallow: /brawl-stars/clubs?\n"), true);
   assert.equal(robots.includes(`\nSitemap: ${hubGame.origin}/sitemap.xml\n`), true);
 });
 

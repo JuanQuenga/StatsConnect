@@ -5,6 +5,7 @@ import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { backgroundCronEnabled } from "../cronPolicy";
 import { FOLD_CHUNK_ENTRIES, decodeFoldInput, foldBattle, foldEntries, newFoldMaps } from "./foldPolicy";
+import { BRAWL_SNAPSHOT_KEYS } from "./stats";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -97,7 +98,7 @@ export const foldPending = internalAction({
     }
 
     if (totalBattles > 0) {
-      for (const key of ["meta:all", "trends:all:7", "trends:all:30"] as const) {
+      for (const key of BRAWL_SNAPSHOT_KEYS) {
         await ctx.runMutation(internal.brawl.stats.materializeSnapshot, { key });
       }
     }

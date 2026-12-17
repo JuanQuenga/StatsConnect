@@ -375,7 +375,7 @@ export const communityActivity = query({
           .withIndex("by_club_tag_and_recorded_at", (q) =>
             q.eq("clubTag", club.tag).gte("recordedAt", cutoff),
           )
-          .take(200);
+          .take(50);
         return {
           tag: club.tag,
           name: club.name,

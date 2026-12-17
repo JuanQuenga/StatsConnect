@@ -24,12 +24,12 @@ export function backgroundCronEnabled(env: Record<string, string | undefined>): 
  * 7-day scan, which reads up to 60,000 rows and moves slowly, runs twice a day.
  */
 export const ROLLUP_ALL_WINDOWS = [1, 7] as const;
-export const ROLLUP_FAST_INTERVAL_MINUTES = 360;
-export const ROLLUP_FULL_INTERVAL_MINUTES = 360;
+export const ROLLUP_FAST_INTERVAL_MINUTES = 1440;
+export const ROLLUP_FULL_INTERVAL_MINUTES = 1440;
 
 export type RollupCronKind = "fast" | "full";
 
-/** Windows one cron invocation recomputes; both windows now share a 6-hour deferred fold & rollup tick. */
+/** Windows one cron invocation recomputes; both windows share a once-daily deferred fold & rollup tick. */
 export function rollupWindowsForCron(_kind: RollupCronKind): number[] {
   return [...ROLLUP_ALL_WINDOWS];
 }

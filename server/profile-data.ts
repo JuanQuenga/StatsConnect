@@ -13,7 +13,7 @@ export type ProfileIdentity = { game: "cr" | "bs"; tag: string };
 export type LoadedProfile = { game: "cr"; player: Player } | { game: "bs"; player: PlayerProfile; analytics?: ProfileCardAnalytics };
 export type LoadProfileOptions = { includeAnalytics?: boolean; includeBattles?: boolean };
 
-export const profileCacheControl = "public, max-age=60, s-maxage=300, stale-while-revalidate=300";
+export const profileCacheControl = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 export const profileImageCacheControl = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 
 const convexClients = new Map<string, ConvexHttpClient>();
@@ -95,12 +95,32 @@ export async function loadProfile(
   const { convexUrl, convexSiteUrl } = await configuredBackend();
   if (identity.game === "cr") {
     const client = convexHttpClient(convexUrl);
+    if (!includeBattles && !includeAnalytics) {
+      const preview = await client.action(api.clash.clashApi.getPlayerPreview, { tag: identity.tag });
+      return {
+        game: "cr",
+        player: mapPlayerBundle({
+          player: {
+            data: {
+              tag: `#${preview.tag}`,
+              name: preview.name,
+              ...(preview.trophies !== undefined ? { trophies: preview.trophies } : {}),
+            },
+            fetchedAt: preview.fetchedAt,
+            stale: preview.stale,
+          },
+          battles: { data: [], fetchedAt: preview.fetchedAt, stale: preview.stale },
+          chests: { data: { items: [] }, fetchedAt: preview.fetchedAt, stale: preview.stale },
+        }),
+      };
+    }
     const payload = await client.action(api.clash.clashApi.getPlayerBundle, { tag: identity.tag });
     return { game: "cr", player: mapPlayerBundle(payload) };
   }
   const url = new URL("/api/player", convexSiteUrl);
   url.searchParams.set("tag", `#${identity.tag}`);
   if (!includeBattles) url.searchParams.set("includeBattles", "0");
+  if (!includeBattles && !includeAnalytics) url.searchParams.set("preview", "1");
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`Player lookup failed with ${response.status}`);
   const payload = record(await response.json());

@@ -16,14 +16,13 @@ export function profileMetadata(shell: string, identity: ProfileIdentity, profil
     : `Explore this ${game} player profile on StatsConnect.`;
   const image = profile ? profileImageUrl(identity) : "https://statsconnect.app/og.png";
   const url = profileUrl(identity);
-  // Per-player pages are programmatic data views; keep them out of search
-  // indexes until they carry unique rendered value, while link discovery
-  // (follow) stays intact.
+  // Per-player pages are programmatic data views with unbounded opponent/clan
+  // graphs; keep them out of search indexes and block link spidering.
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
-    '<meta name="robots" content="noindex, follow" />',
+    '<meta name="robots" content="noindex, nofollow" />',
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="StatsConnect" />`,
     `<meta property="og:title" content="${escapeHtml(title)}" />`,

@@ -707,10 +707,36 @@ export const getMetaTrends = internalQuery({
   handler: async (ctx, args) => computeMetaTrends(ctx, args),
 });
 
+export const BRAWL_SNAPSHOT_KEYS = [
+  "meta:all",
+  "meta:0-499",
+  "meta:500-999",
+  "meta:1000+",
+  "trends:all:7",
+  "trends:all:30",
+  "trends:all:90",
+  "trends:0-499:7",
+  "trends:0-499:30",
+  "trends:500-999:7",
+  "trends:500-999:30",
+  "trends:1000+:7",
+  "trends:1000+:30",
+] as const;
+
 const snapshotKeyValidator = v.union(
   v.literal("meta:all"),
+  v.literal("meta:0-499"),
+  v.literal("meta:500-999"),
+  v.literal("meta:1000+"),
   v.literal("trends:all:7"),
   v.literal("trends:all:30"),
+  v.literal("trends:all:90"),
+  v.literal("trends:0-499:7"),
+  v.literal("trends:0-499:30"),
+  v.literal("trends:500-999:7"),
+  v.literal("trends:500-999:30"),
+  v.literal("trends:1000+:7"),
+  v.literal("trends:1000+:30"),
 );
 
 export const getMetaSnapshot = internalQuery({
@@ -733,12 +759,13 @@ export const materializeSnapshot = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const now = Date.now();
+    const parts = args.key.split(":");
     const data =
-      args.key === "meta:all"
-        ? await computeMetaResearch(ctx, "all")
+      parts[0] === "meta"
+        ? await computeMetaResearch(ctx, parts[1] as TrophyBucketFilter)
         : await computeMetaTrends(ctx, {
-            trophyBucket: "all",
-            window: args.key === "trends:all:7" ? "7" : "30",
+            trophyBucket: parts[1] as TrophyBucketFilter,
+            window: parts[2] as "7" | "30" | "90",
             now,
           });
     const payload = JSON.stringify(data);

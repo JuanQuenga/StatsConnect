@@ -30,6 +30,10 @@ describe("pruneBatch", () => {
         });
       });
     }
+    vi.setSystemTime(NOW - 10 * DAY);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("clashSeenBattles", { fingerprint: "old", battleTime: NOW - 10 * DAY });
+    });
     vi.setSystemTime(NOW);
     const oldDay = dayKey(NOW - 60 * DAY);
     const today = dayKey(NOW);
@@ -99,12 +103,11 @@ describe("pruneBatch", () => {
           });
         }
       }
-      await ctx.db.insert("clashSeenBattles", { fingerprint: "old", battleTime: NOW - 10 * DAY });
       await ctx.db.insert("clashSeenBattles", { fingerprint: "new", battleTime: NOW });
     });
 
     const payloads = await t.mutation(internal.clash.meta.pruneBatch, { phase: "payloads" });
-    expect(payloads).toEqual({ deleted: 8, more: true });
+    expect(payloads).toEqual({ deleted: 12, more: true });
 
     let deleted = payloads.deleted;
     let pending = [...PRUNE_PHASES];
@@ -136,5 +139,36 @@ describe("pruneBatch", () => {
       directory: ["RECENT"],
       activity: ["battle-91d"],
     });
+  });
+
+  test("ledger prune bounds by min(seenCutoff, foldCursor) and stops cleanly when fold is behind", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+
+    // Folded row: older than both seenCutoff and foldCursor -> deleted.
+    vi.setSystemTime(NOW - 10 * DAY);
+    await t.run((ctx) => ctx.db.insert("clashSeenBattles", { fingerprint: "folded-old", battleTime: NOW - 10 * DAY }));
+
+    // Unfolded row: older than seenCutoff (3d) but newer than foldCursor (8d) -> preserved.
+    vi.setSystemTime(NOW - 5 * DAY);
+    await t.run((ctx) => ctx.db.insert("clashSeenBattles", { fingerprint: "unfolded-old", battleTime: NOW - 5 * DAY }));
+
+    vi.setSystemTime(NOW);
+    await t.run((ctx) =>
+      ctx.db.insert("clashFoldState", {
+        cursor: NOW - 8 * DAY,
+        updatedAt: NOW - 8 * DAY,
+      }),
+    );
+
+    const first = await t.mutation(internal.clash.meta.pruneBatch, { phase: "ledger" });
+    expect(first).toEqual({ deleted: 1, more: false });
+
+    // Second pass does not spin or delete the unfolded row.
+    const second = await t.mutation(internal.clash.meta.pruneBatch, { phase: "ledger" });
+    expect(second).toEqual({ deleted: 0, more: false });
+
+    const remaining = await t.run((ctx) => ctx.db.query("clashSeenBattles").collect());
+    expect(remaining.map((row) => row.fingerprint)).toEqual(["unfolded-old"]);
   });
 });

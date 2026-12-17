@@ -94,4 +94,14 @@ describe("recordProfile", () => {
     expect(history[0].brawlerCount).toBe(1);
     expect("brawlers" in history[0]).toBe(false);
   });
+
+  test("getPlayerPreview returns compact directory metadata", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = convexTest(schema, modules);
+    vi.setSystemTime(START);
+    expect(await t.query(internal.brawl.players.getPlayerPreview, { tag: "#2PP" })).toBeNull();
+    await t.mutation(internal.brawl.players.recordProfile, profile(55000));
+    const preview = await t.query(internal.brawl.players.getPlayerPreview, { tag: "#2pp" });
+    expect(preview).toMatchObject({ tag: "2PP", name: "Player", trophies: 55000 });
+  });
 });

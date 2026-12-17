@@ -343,8 +343,8 @@ function configuration(environment: Environment): { baseUrl: string; token: stri
 }
 
 export function clashCacheTtlMs(environment: Environment = process.env): number {
-  const seconds = Number(environment.CLASH_ROYALE_CACHE_TTL_SECONDS ?? 900);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : 900_000;
+  const seconds = Number(environment.CLASH_ROYALE_CACHE_TTL_SECONDS ?? 1800);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : 1_800_000;
 }
 
 export function apiErrorMessage(status: number, body: ApiErrorBody = {}): string {
@@ -549,13 +549,18 @@ export function clashUpstream(ctx: ActionCtx): ClashUpstream {
   });
 }
 
-export function createBufferedClashUpstream(ctx: ActionCtx): {
+export function createBufferedClashUpstream(
+  ctx: ActionCtx,
+  options: { logSuccess?: boolean } = {},
+): {
   upstream: ClashUpstream;
   flush: () => Promise<void>;
 } {
+  const logSuccess = options.logSuccess ?? true;
   const logs: ClashUpstreamObservation[] = [];
   const upstream = createClashUpstream({
     observe: async (observation) => {
+      if (!logSuccess && observation.ok) return;
       logs.push(observation);
     },
   });

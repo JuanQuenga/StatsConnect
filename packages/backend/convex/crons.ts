@@ -10,7 +10,7 @@ const crons = cronJobs();
 
 crons.interval(
   "hub: poll due watch targets",
-  { minutes: 15 },
+  { minutes: 30 },
   internal.hub.cacheAccess.refreshDueWatchTargets,
 );
 crons.interval(
@@ -31,12 +31,12 @@ crons.interval(
 
 crons.interval(
   "brawl: discover ranked players and club members",
-  { hours: 6 },
+  { hours: 12 },
   internal.brawl.crawler.discover,
 );
 crons.interval(
   "brawl: crawl due player battle logs",
-  { minutes: 2 },
+  { minutes: 12 },
   internal.brawl.crawler.crawl,
 );
 crons.interval(
@@ -46,7 +46,7 @@ crons.interval(
 );
 crons.interval(
   "brawl: prune expired crawler telemetry",
-  { hours: 1 },
+  { hours: 6 },
   internal.brawl.crawler.prune,
 );
 
@@ -58,7 +58,7 @@ crons.interval(
 );
 crons.interval(
   "clash: crawl battle logs",
-  { minutes: 5 },
+  { minutes: 15 },
   internal.clash.crawler.crawl,
   {},
 );
@@ -70,13 +70,13 @@ crons.interval(
 );
 crons.interval(
   "clash: prune expired rows",
-  { hours: 1 },
+  { hours: 6 },
   internal.clash.crawler.prune,
   {},
 );
 crons.interval(
   "clash: observe tracked clans",
-  { hours: 1 },
+  { hours: 2 },
   internal.clash.clanManagementActions.pollTrackedClans,
   {},
 );

@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import type { PaginationResult } from "convex/server";
 import { internalAction } from "../_generated/server";
 import type { ActionCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -24,8 +23,10 @@ declare const process: { env: Record<string, string | undefined> };
 /** How long a claimed target stays off the queue while its fetch is in flight. */
 const LEASE_MS = 5 * 60 * 1000;
 /** Battle logs hold 25 battles, so polling faster than this mostly re-reads old rows. */
-const REVISIT_SECONDS = 45 * 60;
-const MAX_ROLLUP_ROWS = 60_000;
+const REVISIT_SECONDS = 60 * 60;
+/** Max decks per (day, mode) read for multi-day rollups via by_day_and_mode_and_uses. */
+const WINDOW_DECKS_PER_MODE_DAY = 250;
+const WINDOW_MIN_DAILY_USES = 2;
 /** Retention transactions and wall-clock one prune tick may spend on a backlog. */
 const PRUNE_MAX_CALLS = 300;
 const PRUNE_MAX_RUN_MS = 5 * 60 * 1000;
@@ -317,14 +318,14 @@ export const crawl = internalAction({
     const disabled = cronDisabled();
     if (disabled) return disabled;
     const { upstream, flush } = createBufferedClashUpstream(ctx);
-    const batch = Math.min(args.batch ?? envNumber("CLASH_CRAWL_BATCH", 8), 50);
+    const batch = Math.min(args.batch ?? envNumber("CLASH_CRAWL_BATCH", 6), 50);
 
     try {
       return await run(ctx, "crawl", async (): Promise<RunResult> => {
         if (!envEnabled("CLASH_CRAWLER_ENABLED")) {
           return { note: "Crawler disabled by CLASH_CRAWLER_ENABLED.", counters: { disabled: 1 } };
         }
-        const perRunLimit = Math.min(batch, envNumber("CLASH_CRAWL_REQUEST_BUDGET_PER_RUN", 8));
+        const perRunLimit = Math.min(batch, envNumber("CLASH_CRAWL_REQUEST_BUDGET_PER_RUN", 6));
         const tick: {
           granted: number;
           used: number;
@@ -333,7 +334,7 @@ export const crawl = internalAction({
         } = await ctx.runMutation(internal.clash.meta.beginCrawlTick, {
           limit: perRunLimit,
           leaseMs: LEASE_MS,
-          dailyLimit: envNumber("CLASH_CRAWL_DAILY_REQUEST_BUDGET", 4_000),
+          dailyLimit: envNumber("CLASH_CRAWL_DAILY_REQUEST_BUDGET", 1_000),
         });
         if (tick.granted === 0 && tick.used >= tick.limit) {
           return {
@@ -552,47 +553,33 @@ async function aggregateToday(ctx: ActionCtx, minUses: number, limit: number) {
   return { byMode, totals, rowsRead, truncated: false };
 }
 
-async function aggregateWindow(ctx: ActionCtx, days: number) {
+/**
+ * Multi-day deck ranking aggregation using the uses-descending index per
+ * (day, mode) so we skip the long tail of 1-use decks instead of scanning
+ * 60,000 rows through `deckStatsForDay`. Denominators come from `cardStats`.
+ */
+async function aggregateWindow(ctx: ActionCtx, days: number, limit: number) {
   const byMode = new Map<MetaMode, Map<string, Aggregate>>();
   const totals = new Map<MetaMode, number>();
   let rowsRead = 0;
-  let truncated = false;
+  const perDayLimit = Math.min(Math.max(limit, WINDOW_DECKS_PER_MODE_DAY), MAX_RANKING_SIZE);
 
   for (let offset = 0; offset < days; offset += 1) {
-    const day = Number(
-      new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "")
-    );
-    let cursor: string | null = null;
-
-    for (;;) {
-      // Annotated to break the TypeScript circularity between this action and
-      // the query it calls.
-      const page: PaginationResult<Doc<"deckStats">> = await ctx.runQuery(internal.clash.meta.deckStatsForDay, {
-        day,
-        cursor,
-        numItems: 512
-      });
-      rowsRead += page.page.length;
-
-      for (const row of page.page) {
-        const mode = row.mode as MetaMode;
-        const decks = byMode.get(mode) ?? new Map<string, Aggregate>();
-        foldDeckRow(decks, row);
-        byMode.set(mode, decks);
-        totals.set(mode, (totals.get(mode) ?? 0) + row.uses);
-      }
-
-      if (page.isDone) break;
-      cursor = page.continueCursor;
-      if (rowsRead >= MAX_ROLLUP_ROWS) {
-        truncated = true;
-        break;
-      }
+    const day = dayKey(Date.now() - offset * 86_400_000);
+    for (const mode of META_MODES) {
+      const result: { rows: Doc<"deckStats">[]; totalUses: number; docsRead: number } = await ctx.runQuery(
+        internal.clash.meta.rankableDecksForDay,
+        { day, mode, minUses: WINDOW_MIN_DAILY_USES, limit: perDayLimit }
+      );
+      rowsRead += result.docsRead;
+      const decks = byMode.get(mode) ?? new Map<string, Aggregate>();
+      for (const row of result.rows) foldDeckRow(decks, row);
+      byMode.set(mode, decks);
+      totals.set(mode, (totals.get(mode) ?? 0) + result.totalUses);
     }
-    if (truncated) break;
   }
 
-  return { byMode, totals, rowsRead, truncated };
+  return { byMode, totals, rowsRead, truncated: false };
 }
 
 export const rollup = internalAction({
@@ -611,11 +598,14 @@ export const rollup = internalAction({
 
     return run(ctx, "rollup", async (): Promise<RunResult> => {
       let folded = 0;
+      let foldError: string | undefined;
       try {
-        const foldResult = await ctx.runAction(internal.clash.fold.foldPending, {});
+        const foldResult = await ctx.runAction(internal.clash.foldNode.foldPending, {});
         folded = foldResult.battles;
-      } catch {
-        // Pending battles stay in the ledger until the next run succeeds.
+      } catch (error) {
+        // Pending battles stay in the ledger until the next run succeeds, but
+        // surface the error in the run note so a stuck fold never goes unseen.
+        foldError = error instanceof Error ? error.message : String(error);
       }
 
       let written = 0;
@@ -625,7 +615,7 @@ export const rollup = internalAction({
       for (const windowDays of windows.length ? windows : [...ROLLUP_ALL_WINDOWS]) {
         const { byMode, totals, rowsRead: read, truncated } = windowDays === 1
           ? await aggregateToday(ctx, minDeckUses, topN)
-          : await aggregateWindow(ctx, windowDays);
+          : await aggregateWindow(ctx, windowDays, topN);
         rowsRead += read;
         if (truncated) truncatedWindows.push(windowDays);
 
@@ -680,9 +670,8 @@ export const rollup = internalAction({
         // Snapshots are optional accelerators over live queries.
       }
 
-      const note = truncatedWindows.length
-        ? `${written} rows (${folded} folded); windows ${truncatedWindows.join(", ")}d hit the ${MAX_ROLLUP_ROWS}-row read cap and are partial`
-        : `${written} ranking rows from ${rowsRead} daily aggregates (${folded} folded)`;
+      const baseNote = `${written} ranking rows from ${rowsRead} daily aggregates (${folded} folded)`;
+      const note = foldError ? `${baseNote}; fold error: ${foldError}` : baseNote;
 
       return {
         note,
@@ -693,6 +682,7 @@ export const rollup = internalAction({
           truncated: truncatedWindows.length,
           summaryPairs: summaries.pairs,
           summaries: summaries.materialized,
+          ...(foldError ? { foldFailed: 1 } : {}),
         },
       };
     });

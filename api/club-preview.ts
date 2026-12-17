@@ -10,7 +10,7 @@ export async function GET(request: Request): Promise<Response> {
     return new Response("Club page is temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   if (!identity) return new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-  const robots = { "X-Robots-Tag": "noindex, follow" };
+  const robots = { "X-Robots-Tag": "noindex, nofollow" };
   try {
     const club = await loadClub(identity);
     return new Response(clubMetadata(shell, identity, club), {
@@ -28,7 +28,7 @@ export async function HEAD(request: Request): Promise<Response> {
   return new Response(null, {
     status: 200,
     headers: identity
-      ? { "Content-Type": "text/html; charset=utf-8", "Cache-Control": profileCacheControl, "X-Robots-Tag": "noindex, follow" }
+      ? { "Content-Type": "text/html; charset=utf-8", "Cache-Control": profileCacheControl, "X-Robots-Tag": "noindex, nofollow" }
       : { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
 }

@@ -493,7 +493,9 @@ export const analytics = query({
     if (!tag) return { battles: [], hasMore: false, capped: false, summaries: [], streaks: { current: 0, currentResult: "unknown" as const, longestWin: 0 }, activity: [], modes: [], brawlers: [] };
     const limit = Math.min(Math.max(Math.floor(args.limit ?? 50), 1), 100);
     // Caller-supplied time keeps the query deterministic for caching.
-    const cutoff = Math.min(args.now ?? Date.now(), Date.now()) - 90 * 86_400_000;
+    // Profile-image card calls pass limit=1 and only render the 30-day summary.
+    const lookbackDays = limit === 1 ? 30 : 90;
+    const cutoff = Math.min(args.now ?? Date.now(), Date.now()) - lookbackDays * 86_400_000;
     const page = await ctx.db
       .query("playerBattles")
       .withIndex("by_player_and_battle_time", (q) =>
@@ -516,14 +518,15 @@ export const analytics = query({
         brawlers: [],
       };
     }
+    const maxRecentRows = limit === 1 ? 250 : 500;
     const recentProbe = await ctx.db
       .query("playerBattles")
       .withIndex("by_player_and_battle_time", (q) =>
         q.eq("playerTag", tag).gte("battleTimestamp", cutoff),
       )
       .order("desc")
-      .take(1_001);
-    const recent = recentProbe.slice(0, 1_000).map(battleView);
+      .take(maxRecentRows + 1);
+    const recent = recentProbe.slice(0, maxRecentRows).map(battleView);
     const currentResult = recent[0]?.result ?? "unknown";
     let current = 0;
     for (const row of recent) {
@@ -555,7 +558,7 @@ export const analytics = query({
       battles,
       nextCursor: hasMore ? battles.at(-1)?.battleTimestamp : undefined,
       hasMore,
-      capped: recentProbe.length > 1_000,
+      capped: recentProbe.length > maxRecentRows,
       summaries: [7, 30, 90].map((days) => summarize(recent, days)),
       streaks: { current, currentResult, longestWin },
       activity: [...activityMap].sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ day, ...value })),
@@ -574,6 +577,38 @@ export const directorySize = query({
   handler: async (ctx) => {
     const rows = await ctx.db.query("brawlPlayerDirectory").take(1_001);
     return { count: Math.min(rows.length, 1_000), capped: rows.length > 1_000 };
+  },
+});
+
+export const getPlayerPreview = internalQuery({
+  args: { tag: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      tag: v.string(),
+      name: v.string(),
+      trophies: v.optional(v.number()),
+      clubName: v.optional(v.string()),
+      iconId: v.optional(v.number()),
+      updatedAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const tag = cleanTag(args.tag);
+    if (!tag) return null;
+    const existing = await ctx.db
+      .query("brawlPlayerDirectory")
+      .withIndex("by_tag", (q) => q.eq("tag", tag))
+      .unique();
+    if (!existing) return null;
+    return {
+      tag: existing.tag,
+      name: existing.name,
+      ...(existing.trophies !== undefined ? { trophies: existing.trophies } : {}),
+      ...(existing.clubName !== undefined ? { clubName: existing.clubName } : {}),
+      ...(existing.iconId !== undefined ? { iconId: existing.iconId } : {}),
+      updatedAt: existing.updatedAt,
+    };
   },
 });
 
