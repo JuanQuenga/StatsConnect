@@ -5,17 +5,70 @@ import { computeCardReport, computeDeckReport, computeTowerReport } from "./anal
 import {
   accumulateObservations,
   decodeClashFoldInput,
+  entriesToClashFoldDeltas,
   newClashFoldDeltas,
+  type ClashFoldEntry,
 } from "./foldPolicy";
 import { applyClashDeltas } from "./foldStore";
 import type { DeckObservation } from "./lib/battles";
 import { metaMode } from "./schema";
 
-const FOLD_PAGE_ROWS = 500;
+const FOLD_PAGE_ROWS = 1_500;
 const FOLD_SETTLE_MS = 60_000;
 const FOLD_FIRST_RUN_LOOKBACK_MS = 48 * 60 * 60 * 1_000;
-const MAX_FOLD_WINDOW_MS = 6 * 60 * 60 * 1_000;
-const CHUNK_ENTRIES = 500;
+const MAX_FOLD_WINDOW_MS = 24 * 60 * 60 * 1_000;
+const LEGACY_RECOVERY_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1_000;
+const FOLD_PROTOCOL_VERSION = 2;
+
+const clashFoldEntry = v.union(
+  v.object({
+    table: v.literal("deck"),
+    day: v.number(),
+    mode: metaMode,
+    deckHash: v.string(),
+    cardIds: v.array(v.number()),
+    evolutionIds: v.array(v.number()),
+    uses: v.number(),
+    wins: v.number(),
+    crowns: v.number(),
+    trophySum: v.number(),
+    trophySamples: v.number(),
+    arenaIds: v.array(v.number()),
+    arenaNames: v.array(v.string()),
+  }),
+  v.object({
+    table: v.literal("card"),
+    day: v.number(),
+    mode: metaMode,
+    cardId: v.number(),
+    uses: v.number(),
+    wins: v.number(),
+  }),
+  v.object({
+    table: v.literal("tower"),
+    day: v.number(),
+    mode: metaMode,
+    towerCardId: v.number(),
+    uses: v.number(),
+    wins: v.number(),
+  }),
+  v.object({
+    table: v.literal("matchup"),
+    day: v.number(),
+    mode: metaMode,
+    deckHash: v.string(),
+    oppDeckHash: v.string(),
+    cardIds: v.array(v.number()),
+    oppCardIds: v.array(v.number()),
+    uses: v.number(),
+    wins: v.number(),
+  }),
+  v.object({
+    table: v.literal("touched"),
+    mode: metaMode,
+    day: v.number(),
+  }),
+);
 
 export const beginFold = internalMutation({
   args: {},
@@ -27,11 +80,18 @@ export const beginFold = internalMutation({
   handler: async (ctx) => {
     const now = Date.now();
     const state = await ctx.db.query("clashFoldState").first();
-    if (state?.rangeEnd !== undefined) {
+    // Resume an open v2 range. If a legacy v1 range was wedged on an oversized
+    // battle chunk, recover cleanly from the recent 7-day window so folding
+    // and retention both unblock automatically on the next run.
+    if (state?.rangeEnd !== undefined && state.version === FOLD_PROTOCOL_VERSION) {
       return { rangeStart: state.cursor, rangeEnd: state.rangeEnd, nextChunk: state.nextChunk ?? 0 };
     }
     const rawEnd = now - FOLD_SETTLE_MS;
-    let start = state ? state.cursor : now - FOLD_FIRST_RUN_LOOKBACK_MS;
+    let start = state
+      ? state.rangeEnd !== undefined && state.version !== FOLD_PROTOCOL_VERSION
+        ? Math.max(state.cursor, now - LEGACY_RECOVERY_LOOKBACK_MS)
+        : state.cursor
+      : now - FOLD_FIRST_RUN_LOOKBACK_MS;
     let end = Math.min(rawEnd, start + MAX_FOLD_WINDOW_MS);
     if (end < rawEnd) {
       const firstInWindow = await ctx.db
@@ -53,10 +113,22 @@ export const beginFold = internalMutation({
     }
     end = Math.max(end, start);
     if (state) {
-      await ctx.db.patch(state._id, { cursor: start, rangeEnd: end, nextChunk: 0, updatedAt: now });
+      await ctx.db.patch(state._id, {
+        cursor: start,
+        rangeEnd: end,
+        nextChunk: 0,
+        version: FOLD_PROTOCOL_VERSION,
+        updatedAt: now,
+      });
       return { rangeStart: start, rangeEnd: end, nextChunk: 0 };
     }
-    await ctx.db.insert("clashFoldState", { cursor: start, rangeEnd: end, nextChunk: 0, updatedAt: now });
+    await ctx.db.insert("clashFoldState", {
+      cursor: start,
+      rangeEnd: end,
+      nextChunk: 0,
+      version: FOLD_PROTOCOL_VERSION,
+      updatedAt: now,
+    });
     return { rangeStart: start, rangeEnd: end, nextChunk: 0 };
   },
 });
@@ -82,6 +154,31 @@ export const foldPage = internalQuery({
       isDone: page.isDone,
       continueCursor: page.continueCursor,
     };
+  },
+});
+
+export const applyFoldEntriesChunk = internalMutation({
+  args: {
+    rangeEnd: v.number(),
+    index: v.number(),
+    entries: v.array(clashFoldEntry),
+  },
+  returns: v.object({ applied: v.boolean() }),
+  handler: async (ctx, args) => {
+    const state = await ctx.db.query("clashFoldState").first();
+    if (
+      !state ||
+      state.version !== FOLD_PROTOCOL_VERSION ||
+      state.rangeEnd !== args.rangeEnd ||
+      (state.nextChunk ?? 0) !== args.index
+    ) {
+      return { applied: false };
+    }
+    if (args.entries.length > 0) {
+      await applyClashDeltas(ctx, entriesToClashFoldDeltas(args.entries as ClashFoldEntry[]), Date.now());
+    }
+    await ctx.db.patch(state._id, { nextChunk: args.index + 1, updatedAt: Date.now() });
+    return { applied: true };
   },
 });
 
@@ -123,6 +220,7 @@ export const finishFold = internalMutation({
       cursor: args.rangeEnd,
       rangeEnd: undefined,
       nextChunk: undefined,
+      version: FOLD_PROTOCOL_VERSION,
       updatedAt: Date.now(),
     });
     return { finished: true };
@@ -133,57 +231,8 @@ export const foldPending = internalAction({
   args: {},
   returns: v.object({ battles: v.number(), chunks: v.number(), finished: v.boolean() }),
   handler: async (ctx): Promise<{ battles: number; chunks: number; finished: boolean }> => {
-    let totalBattles = 0;
-    let totalChunks = 0;
-    const startedAt = Date.now();
-
-    for (;;) {
-      const range: { rangeStart: number; rangeEnd: number; nextChunk: number } =
-        await ctx.runMutation(internal.clash.fold.beginFold, {});
-      const foldPayloads: string[] = [];
-      let cursor: string | null = null;
-      for (;;) {
-        const page: { folds: string[]; rows: number; isDone: boolean; continueCursor: string } =
-          await ctx.runQuery(internal.clash.fold.foldPage, {
-            rangeStart: range.rangeStart,
-            rangeEnd: range.rangeEnd,
-            cursor,
-          });
-        foldPayloads.push(...page.folds);
-        if (page.isDone) break;
-        cursor = page.continueCursor;
-      }
-
-      const chunks = Math.ceil(foldPayloads.length / CHUNK_ENTRIES);
-      for (let index = range.nextChunk; index < chunks; index += 1) {
-        const applied: { applied: boolean } = await ctx.runMutation(internal.clash.fold.applyFoldChunk, {
-          rangeEnd: range.rangeEnd,
-          index,
-          folds: foldPayloads.slice(index * CHUNK_ENTRIES, (index + 1) * CHUNK_ENTRIES),
-        });
-        if (!applied.applied) {
-          return { battles: totalBattles, chunks: totalChunks, finished: false };
-        }
-      }
-
-      const done: { finished: boolean } = await ctx.runMutation(internal.clash.fold.finishFold, {
-        rangeEnd: range.rangeEnd,
-        chunks,
-      });
-      if (!done.finished) {
-        return { battles: totalBattles, chunks: totalChunks, finished: false };
-      }
-
-      totalBattles += foldPayloads.length;
-      totalChunks += chunks;
-
-      const hasBacklog = Date.now() - range.rangeEnd > 2 * 60 * 60 * 1_000;
-      if (!hasBacklog || Date.now() - startedAt >= 4 * 60 * 1_000) {
-        break;
-      }
-    }
-
-    return { battles: totalBattles, chunks: totalChunks, finished: true };
+    const result = await ctx.runAction(internal.clash.foldNode.foldPending, {});
+    return { battles: result.battles, chunks: result.chunks, finished: result.finished };
   },
 });
 

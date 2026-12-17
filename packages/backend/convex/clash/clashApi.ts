@@ -2,6 +2,12 @@ import { actionGeneric, anyApi } from "convex/server";
 import type { GenericActionCtx, GenericDataModel } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import {
+  decodeCachedBattles,
+  decodeCachedPlayer,
+  encodeCachedBattles,
+  encodeCachedPlayer,
+} from "./cacheCodec";
+import {
   clashCacheTtlMs,
   createBufferedClashUpstream,
   GLOBAL_LOCATION_ID,
@@ -238,6 +244,103 @@ async function saveCache(
   return fetchedAt;
 }
 
+const PREVIEW_DIRECTORY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Lightweight preview for social link unfurling (OG title/description).
+ * Reads a ~200 B directory row when fresh; otherwise reads/fetches only the
+ * player document — never the 25-battle log, upcoming chests, or 50 opponent
+ * directory writes.
+ */
+export const getPlayerPreview = actionGeneric({
+  args: { tag: v.string() },
+  returns: v.object({
+    tag: v.string(),
+    name: v.string(),
+    trophies: v.optional(v.number()),
+    fetchedAt: v.number(),
+    stale: v.boolean(),
+  }),
+  handler: async (ctx, args) => {
+    const tag = normalizeActionTag(args.tag);
+    const now = Date.now();
+    const known = (await ctx.runQuery(playersApi.getPreview, { tag })) as {
+      tag: string;
+      name: string;
+      trophies?: number;
+      updatedAt: number;
+    } | null;
+    if (known && known.trophies !== undefined && now - known.updatedAt < PREVIEW_DIRECTORY_TTL_MS) {
+      return {
+        tag: known.tag,
+        name: known.name,
+        trophies: known.trophies,
+        fetchedAt: known.updatedAt,
+        stale: false,
+      };
+    }
+
+    const key = `player:${tag}`;
+    const playerCache = (await ctx.runQuery(cacheApi.get, { key })) as CacheDocument | null;
+    if (playerCache && playerCache.expiresAt > now) {
+      const player = decodeCachedPlayer(playerCache.payload);
+      return {
+        tag,
+        name: player.name,
+        ...(player.trophies !== undefined ? { trophies: player.trophies } : {}),
+        fetchedAt: playerCache.fetchedAt,
+        stale: false,
+      };
+    }
+
+    const { upstream, flush } = createBufferedClashUpstream(ctx, { logSuccess: false });
+    try {
+      const player = interactiveData(await upstream.player(tag));
+      const fetchedAt = Date.now();
+      await ctx.runMutation(cacheApi.put, {
+        key,
+        kind: "player",
+        payload: encodeCachedPlayer(player),
+        fetchedAt,
+        expiresAt: fetchedAt + clashCacheTtlMs(),
+      });
+      await rememberPlayers(ctx, [
+        { tag: player.tag, name: player.name, clanTag: player.clan?.tag, clanName: player.clan?.name, trophies: player.trophies },
+      ]);
+      return {
+        tag,
+        name: player.name,
+        ...(player.trophies !== undefined ? { trophies: player.trophies } : {}),
+        fetchedAt,
+        stale: false,
+      };
+    } catch (error) {
+      if (playerCache) {
+        const player = decodeCachedPlayer(playerCache.payload);
+        return {
+          tag,
+          name: player.name,
+          ...(player.trophies !== undefined ? { trophies: player.trophies } : {}),
+          fetchedAt: playerCache.fetchedAt,
+          stale: true,
+        };
+      }
+      if (known) {
+        return {
+          tag: known.tag,
+          name: known.name,
+          ...(known.trophies !== undefined ? { trophies: known.trophies } : {}),
+          fetchedAt: known.updatedAt,
+          stale: true,
+        };
+      }
+      throw error;
+    } finally {
+      await flush();
+    }
+  },
+});
+
 export const getPlayerBundle = actionGeneric({
   args: {
     tag: v.string(),
@@ -260,15 +363,14 @@ export const getPlayerBundle = actionGeneric({
     const allFresh = allCached && [playerCache, battleCache, chestCache].every((item) => item.expiresAt > Date.now());
 
     if (allFresh && !args.force) {
-      const cachedBattles = JSON.parse(battleCache.payload) as ApiBattle[];
       return {
-        player: cachedPayload<ApiPlayer>(playerCache),
-        battles: { data: cachedBattles, fetchedAt: battleCache.fetchedAt, stale: false },
+        player: { data: decodeCachedPlayer(playerCache.payload), fetchedAt: playerCache.fetchedAt, stale: false },
+        battles: { data: decodeCachedBattles(battleCache.payload), fetchedAt: battleCache.fetchedAt, stale: false },
         chests: cachedPayload<ApiChestList>(chestCache)
       };
     }
 
-    const { upstream, flush } = createBufferedClashUpstream(ctx);
+    const { upstream, flush } = createBufferedClashUpstream(ctx, { logSuccess: false });
     try {
       const responses = await Promise.all([
         upstream.player(tag),
@@ -285,7 +387,7 @@ export const getPlayerBundle = actionGeneric({
           {
             key: keys.player,
             kind: "player",
-            payload: JSON.stringify(player),
+            payload: encodeCachedPlayer(player),
             fetchedAt,
             expiresAt,
             profile: {
@@ -298,7 +400,7 @@ export const getPlayerBundle = actionGeneric({
           {
             key: keys.battles,
             kind: "battles",
-            payload: JSON.stringify(battles),
+            payload: encodeCachedBattles(battles),
             fetchedAt,
             expiresAt
           },
@@ -319,19 +421,10 @@ export const getPlayerBundle = actionGeneric({
       });
       await recordPlayerActivity(ctx, tag, battles);
 
-      // The looked-up player plus everyone they recently fought. One tag typed
-      // in the search box makes fifty players findable by name.
+      // Record only the looked-up player; battle-opponent seeding belongs to
+      // the background crawler so interactive lookups don't do 50 DB writes.
       await rememberPlayers(ctx, [
         { tag: player.tag, name: player.name, clanTag: player.clan?.tag, clanName: player.clan?.name, trophies: player.trophies },
-        ...(battles ?? []).flatMap((battle) =>
-          [...(battle.team ?? []), ...(battle.opponent ?? [])].map((participant) => ({
-            tag: participant.tag,
-            name: participant.name,
-            clanTag: participant.clan?.tag,
-            clanName: participant.clan?.name,
-            trophies: participant.startingTrophies
-          }))
-        )
       ]);
 
       return {
@@ -341,10 +434,9 @@ export const getPlayerBundle = actionGeneric({
       };
     } catch (error) {
       if (allCached) {
-        const cachedBattles = JSON.parse(battleCache.payload) as ApiBattle[];
         return {
-          player: cachedPayload<ApiPlayer>(playerCache, true),
-          battles: { data: cachedBattles, fetchedAt: battleCache.fetchedAt, stale: true },
+          player: { data: decodeCachedPlayer(playerCache.payload), fetchedAt: playerCache.fetchedAt, stale: true },
+          battles: { data: decodeCachedBattles(battleCache.payload), fetchedAt: battleCache.fetchedAt, stale: true },
           chests: cachedPayload<ApiChestList>(chestCache, true)
         };
       }
@@ -371,7 +463,7 @@ export const getClanBundle = actionGeneric({
       return { clan: cachedPayload<ApiClan>(cached) };
     }
 
-    const { upstream, flush } = createBufferedClashUpstream(ctx);
+    const { upstream, flush } = createBufferedClashUpstream(ctx, { logSuccess: false });
     try {
       const clan = interactiveData(await upstream.clan(tag));
       const fetchedAt = await saveCache(ctx, key, "clan", clan, {
@@ -380,17 +472,6 @@ export const getClanBundle = actionGeneric({
         name: clan.name,
         value: clan.clanScore ?? 0
       });
-      // A roster is the largest batch of names the API hands over in one call.
-      await rememberPlayers(
-        ctx,
-        (clan.memberList ?? []).map((member) => ({
-          tag: member.tag,
-          name: member.name,
-          clanTag: clan.tag,
-          clanName: clan.name,
-          trophies: member.trophies
-        }))
-      );
       return { clan: { data: clan, fetchedAt, stale: false } };
     } catch (error) {
       if (cached) return { clan: cachedPayload<ApiClan>(cached, true) };
@@ -412,7 +493,7 @@ export const getCards = actionGeneric({
       return { cards: cachedPayload<ApiCardList>(cached) };
     }
 
-    const { upstream, flush } = createBufferedClashUpstream(ctx);
+    const { upstream, flush } = createBufferedClashUpstream(ctx, { logSuccess: false });
     try {
       const cards = interactiveData(await upstream.cards());
       const fetchedAt = await saveCache(ctx, key, "cards", cards);
@@ -449,7 +530,7 @@ async function cachedFetch<T>(
     return cachedPayload<T>(cached);
   }
 
-  const owned = options.upstream ? null : createBufferedClashUpstream(ctx);
+  const owned = options.upstream ? null : createBufferedClashUpstream(ctx, { logSuccess: false });
   const upstream = options.upstream ?? owned!.upstream;
   try {
     const data = interactiveData(await options.request(upstream));
@@ -481,7 +562,7 @@ export const getClanWar = actionGeneric({
   handler: async (ctx, args): Promise<ClanWarPayload> => {
     requireForceAuthorization(args);
     const tag = normalizeActionTag(args.tag);
-    const buffered = createBufferedClashUpstream(ctx);
+    const buffered = createBufferedClashUpstream(ctx, { logSuccess: false });
     // A clan with no war history is a normal state, not an error, so each half
     // degrades to null independently rather than failing the whole page.
     const [currentRace, raceLog] = await Promise.all([

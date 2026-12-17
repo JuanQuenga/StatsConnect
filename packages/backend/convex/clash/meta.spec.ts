@@ -259,3 +259,43 @@ describe("materializeCardDay", () => {
     expect(marker?.computedAt).toBe(refreshAt);
   });
 });
+
+describe("ingestPlayerActivity and player preview", () => {
+  test("ingestPlayerActivity short-circuits repeat battle logs while deduplicating same-second ties", async () => {
+    const t = convexTest(schema, modules);
+    const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+    const first = await t.mutation(internal.clash.meta.ingestPlayerActivity, {
+      tag: "#2PP",
+      battles: [
+        { fingerprint: "b2", battleTime: base + 60_000, result: "win" },
+        { fingerprint: "b1", battleTime: base, result: "loss" },
+      ],
+    });
+    expect(first).toEqual({ inserted: 2, seen: 2 });
+
+    // Repeat batch with same newest battle and one same-second sibling + one newer battle.
+    const second = await t.mutation(internal.clash.meta.ingestPlayerActivity, {
+      tag: "2PP",
+      battles: [
+        { fingerprint: "b3", battleTime: base + 120_000, result: "win" },
+        { fingerprint: "b2", battleTime: base + 60_000, result: "win" },
+        { fingerprint: "b2-tie", battleTime: base + 60_000, result: "draw" },
+        { fingerprint: "b1", battleTime: base, result: "loss" },
+      ],
+    });
+    expect(second).toEqual({ inserted: 2, seen: 4 });
+
+    const rows = await t.run((ctx) => ctx.db.query("clashPlayerBattles").collect());
+    expect(rows.map((row) => row.fingerprint).sort()).toEqual(["b1", "b2", "b2-tie", "b3"]);
+  });
+
+  test("clash players getPreview returns compact directory metadata", async () => {
+    const t = convexTest(schema, modules);
+    expect(await t.query(internal.clash.players.getPreview, { tag: "2PP" })).toBeNull();
+    await t.mutation(internal.clash.players.record, {
+      players: [{ tag: "#2PP", name: "Ada", trophies: 9400 }],
+    });
+    const preview = await t.query(internal.clash.players.getPreview, { tag: "#2pp" });
+    expect(preview).toMatchObject({ tag: "2PP", name: "Ada", trophies: 9400 });
+  });
+});

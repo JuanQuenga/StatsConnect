@@ -28,9 +28,9 @@ equal(backgroundCronEnabled({ [BACKGROUND_CRON_ENV]: "off" }), false, "off disab
 equal(backgroundCronEnabled({ [BACKGROUND_CRON_ENV]: "no" }), false, "no disables");
 equal(backgroundCronEnabled({ [BACKGROUND_CRON_ENV]: "2" }), true, "unknown values stay enabled");
 
-// Scheduling: deferred 6-hour rollup covers all declared windows cleanly.
-deepEqual(rollupWindowsForCron("fast"), [1, 7], "fast rollup recomputes all windows on 6h cadence");
-deepEqual(rollupWindowsForCron("full"), [1, 7], "full rollup recomputes all windows on 6h cadence");
+// Scheduling: deferred daily rollup covers all declared windows cleanly.
+deepEqual(rollupWindowsForCron("fast"), [1, 7], "fast rollup recomputes all windows on daily cadence");
+deepEqual(rollupWindowsForCron("full"), [1, 7], "full rollup recomputes all windows on daily cadence");
 equal(rollupScheduleIsConsistent(), true, "rollup schedule covers every window and aligns");
 
 console.log("ok - cron policy guard and rollup schedule");

@@ -423,14 +423,31 @@ async function insertPlayerActivityRows(
   battles: Array<{ fingerprint: string; battleTime: number; result: "win" | "loss" | "draw" }>,
 ): Promise<number> {
   const tag = rawTag.trim().replaceAll(" ", "").replace(/^#/, "").toUpperCase();
+  const bounded = battles.slice(0, 50);
+  if (bounded.length === 0) return 0;
+
+  // Read the player's single newest activity row first so repeat views with no
+  // new battles cost 1 index lookup instead of 25-50.
+  const latest = await ctx.db
+    .query("clashPlayerBattles")
+    .withIndex("by_tag_and_battle_time", (q) => q.eq("tag", tag))
+    .order("desc")
+    .first();
+  const latestTime = latest?.battleTime;
+  const seenInBatch = new Set<string>();
   let inserted = 0;
 
-  for (const battle of battles.slice(0, 50)) {
-    const sameSecond = await ctx.db
-      .query("clashPlayerBattles")
-      .withIndex("by_tag_and_battle_time", (q) => q.eq("tag", tag).eq("battleTime", battle.battleTime))
-      .take(8);
-    if (sameSecond.some((row) => row.fingerprint === battle.fingerprint)) continue;
+  for (const battle of bounded) {
+    if (seenInBatch.has(battle.fingerprint)) continue;
+    seenInBatch.add(battle.fingerprint);
+    if (latestTime !== undefined && battle.battleTime < latestTime) continue;
+    if (latestTime !== undefined && battle.battleTime === latestTime) {
+      const sameSecond = await ctx.db
+        .query("clashPlayerBattles")
+        .withIndex("by_tag_and_battle_time", (q) => q.eq("tag", tag).eq("battleTime", battle.battleTime))
+        .take(8);
+      if (sameSecond.some((row) => row.fingerprint === battle.fingerprint)) continue;
+    }
 
     await ctx.db.insert("clashPlayerBattles", {
       tag,
@@ -616,18 +633,18 @@ export const pruneBatch = internalMutation({
     const summaryCutoff = dayKey(now - SUMMARY_RETENTION_DAYS * 86_400_000);
 
     if (args.phase === "ledger") {
+      // Bound by the built-in creation-time index up to min(retentionCutoff,
+      // foldCursor) so we never read unfolded rows or spin without deleting.
       const seenCutoff = now - SEEN_BATTLE_RETENTION_MS;
       const foldCursor = (await ctx.db.query("clashFoldState").first())?.cursor;
-      const rawSeen = await ctx.db
-        .query("clashSeenBattles")
-        .withIndex("by_battle_time", (q) => q.lt("battleTime", seenCutoff))
-        .take(1_000);
-      const deletableSeen = foldCursor === undefined
-        ? rawSeen
-        : rawSeen.filter((row) => row._creationTime <= foldCursor);
-      for (const row of deletableSeen) await ctx.db.delete(row._id);
-      deleted += deletableSeen.length;
-      if (deletableSeen.length === 1_000) more = true;
+      const effectiveSeenCutoff = foldCursor === undefined ? seenCutoff : Math.min(seenCutoff, foldCursor);
+      await remove(
+        await ctx.db
+          .query("clashSeenBattles")
+          .withIndex("by_creation_time", (q) => q.lt("_creationTime", effectiveSeenCutoff))
+          .take(1_000),
+        1_000
+      );
       await remove(
         await ctx.db
           .query("clashPlayerBattles")
@@ -666,10 +683,11 @@ export const pruneBatch = internalMutation({
     }
 
     if (args.phase === "payloads") {
-      // Cached API responses run to ~100 KB each; keep the batch tiny.
+      // Legacy cached API responses can be ~200 KB–1 MB each; 12 stays safely
+      // below Convex's 16 MiB transaction read limit while draining faster.
       await remove(
-        await ctx.db.query("apiCache").withIndex("by_expires_at", (q) => q.lt("expiresAt", now)).take(8),
-        8
+        await ctx.db.query("apiCache").withIndex("by_expires_at", (q) => q.lt("expiresAt", now)).take(12),
+        12
       );
       // Card summaries carry two arrays of ~100 entries (~10 KB); 8 days covers the 7-day report.
       await remove(

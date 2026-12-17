@@ -150,4 +150,55 @@ describe("clash deferred folding", () => {
     expect(unusedCardDetail.trend).toHaveLength(7);
     expect(unusedCardDetail.trend.every((point: { uses: number }) => point.uses === 0)).toBe(true);
   });
+
+  test("beginFold recovers cleanly from a wedged legacy v1 open range", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = convexTest(schema, modules);
+
+    // Seed a legacy wedged v1 clashFoldState from 10 days ago (no version field).
+    vi.setSystemTime(NOW - 10 * DAY_MS);
+    await t.run((ctx) =>
+      ctx.db.insert("clashFoldState", {
+        cursor: NOW - 10 * DAY_MS,
+        rangeEnd: NOW - 10 * DAY_MS + 6 * 3_600_000,
+        nextChunk: 12,
+        updatedAt: NOW - 10 * DAY_MS,
+      }),
+    );
+
+    // Insert a recent battle 1 day ago (inside the 7-day recovery lookback).
+    vi.setSystemTime(NOW - DAY_MS);
+    const targetId = await t.run((ctx) =>
+      ctx.db.insert("clashCrawlTargets", {
+        tag: "2PP",
+        source: "ladder",
+        priority: 1,
+        nextDueAt: NOW,
+        consecutiveFailures: 0,
+        disabled: false,
+      }),
+    );
+    await t.mutation(internal.clash.meta.commitCrawlBatch, {
+      entries: [{
+        targetId,
+        failed: false,
+        revisitSeconds: 60,
+        newestBattleTime: NOW - DAY_MS,
+        observations: battle("recovered-1", NOW - DAY_MS),
+      }],
+      playerActivityBatches: [],
+    });
+
+    vi.setSystemTime(NOW);
+    const result = await t.action(internal.clash.foldNode.foldPending, {});
+    expect(result).toMatchObject({ battles: 1, finished: true });
+
+    const state = await t.run((ctx) => ctx.db.query("clashFoldState").first());
+    expect(state?.version).toBe(2);
+    expect(state?.rangeEnd).toBeUndefined();
+    expect(state?.cursor).toBeGreaterThanOrEqual(NOW - 2 * MINUTE);
+
+    const aggs = await collectAggregates(t);
+    expect(aggs.decks).toHaveLength(2);
+  });
 });

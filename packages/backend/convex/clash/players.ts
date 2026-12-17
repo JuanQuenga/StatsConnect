@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation, query } from "../_generated/server";
+import { internalMutation, internalQuery, query } from "../_generated/server";
 import { bump } from "./meta";
 
 /**
@@ -103,6 +103,34 @@ export const record = internalMutation({
     await bump(ctx, "directoryPlayers", added);
     return { added, updated, seen: unique.size };
   }
+});
+
+export const getPreview = internalQuery({
+  args: { tag: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      tag: v.string(),
+      name: v.string(),
+      trophies: v.optional(v.number()),
+      updatedAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const tag = cleanTag(args.tag);
+    if (!tag) return null;
+    const row = await ctx.db
+      .query("clashPlayerDirectory")
+      .withIndex("by_tag", (q) => q.eq("tag", tag))
+      .unique();
+    if (!row) return null;
+    return {
+      tag: row.tag,
+      name: row.name,
+      ...(row.trophies !== undefined ? { trophies: row.trophies } : {}),
+      updatedAt: row.updatedAt,
+    };
+  },
 });
 
 // --- Public read API ------------------------------------------------------

@@ -1,4 +1,6 @@
 import { internal } from "../../_generated/api";
+import { decodeCachedPlayer, encodeCachedPlayer } from "../../clash/cacheCodec";
+import type { ApiPlayer } from "../../clash/lib/types";
 import { displayTag, normalizeTag, upstreamTag } from "./tags";
 import {
   AdapterError,
@@ -112,7 +114,7 @@ async function getSummary(tagInput: string, ctx?: AdapterContext): Promise<Adapt
     const cached = await ctx.runQuery(internal.clash.cache.get, { key: `player:${tag}` });
     if (cached && cached.expiresAt > Date.now()) {
       try {
-        const player = parsePlayer(JSON.parse(cached.payload) as unknown);
+        const player = parsePlayer(decodeCachedPlayer(cached.payload) as unknown);
         return {
           data: summary(player, tag),
           cache: {
@@ -132,7 +134,7 @@ async function getSummary(tagInput: string, ctx?: AdapterContext): Promise<Adapt
       await ctx.runMutation(internal.clash.cache.put, {
         key: `player:${tag}`,
         kind: "player",
-        payload: JSON.stringify(raw),
+        payload: encodeCachedPlayer(raw as ApiPlayer),
         fetchedAt: out.cache.fetchedAt,
         expiresAt: out.cache.expiresAt,
         ...(player.trophies !== undefined

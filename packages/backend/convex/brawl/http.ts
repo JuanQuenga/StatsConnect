@@ -11,15 +11,16 @@ import {
 } from "./upstreamIntake";
 
 const CACHE_NONE = "no-store";
-const CACHE_CATALOG = "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400";
-const CACHE_META = "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600";
-const CACHE_DYNAMIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-const CACHE_PLAYER = "public, max-age=60, s-maxage=120, stale-while-revalidate=300";
+const CACHE_CATALOG = "public, max-age=3600, s-maxage=43200, stale-while-revalidate=86400";
+const CACHE_META = "public, max-age=600, s-maxage=3600, stale-while-revalidate=7200";
+const CACHE_DYNAMIC = "public, max-age=120, s-maxage=900, stale-while-revalidate=1800";
+const CACHE_PLAYER = "public, max-age=120, s-maxage=300, stale-while-revalidate=600";
 const STALE_FALLBACK_MS = 48 * 60 * 60 * 1_000;
+const PREVIEW_DIRECTORY_TTL_MS = 24 * 60 * 60 * 1_000;
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1_000;
 const EVENTS_TTL_MS = 15 * 60 * 1_000;
 const RANKINGS_TTL_MS = 10 * 60 * 1_000;
-const CLUB_TTL_MS = 5 * 60 * 1_000;
+const CLUB_TTL_MS = 15 * 60 * 1_000;
 
 const baseCorsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type",
@@ -160,18 +161,44 @@ const player = httpAction(async (ctx, request) => {
   if (!tag) return json({ error: "INVALID_TAG", message: "Enter a valid Brawl Stars player tag." }, 400);
 
   const includeBattles = url.searchParams.get("includeBattles") !== "0";
+  const previewOnly = url.searchParams.get("preview") === "1";
   const profileTtlMs =
     envSeconds(
       process.env,
       ["BRAWL_PLAYER_PROFILE_CACHE_SECONDS", "BRAWL_PROFILE_CACHE_TTL_SECONDS"],
-      15 * 60,
+      30 * 60,
     ) * 1_000;
   const battleLogTtlMs =
     envSeconds(
       process.env,
       ["BRAWL_PLAYER_BATTLE_CACHE_SECONDS", "BRAWL_BATTLE_LOG_CACHE_TTL_SECONDS"],
-      2 * 60,
+      10 * 60,
     ) * 1_000;
+
+  // Social unfurl previews only need name + trophies; serve from the compact
+  // ~200 B player directory row when fresh instead of reading the ~115 KB
+  // brawlPlayerCache document or hitting upstream.
+  if (previewOnly && !includeBattles) {
+    const known = await ctx.runQuery(internal.brawl.players.getPlayerPreview, { tag });
+    if (known && known.trophies !== undefined && Date.now() - known.updatedAt < PREVIEW_DIRECTORY_TTL_MS) {
+      return json(
+        {
+          player: {
+            tag: `#${known.tag}`,
+            name: known.name,
+            trophies: known.trophies,
+            highestTrophies: known.trophies,
+            expLevel: 0,
+            expPoints: 0,
+            ...(known.iconId !== undefined ? { icon: { id: known.iconId } } : {}),
+            ...(known.clubName ? { club: { name: known.clubName } } : {}),
+          },
+        },
+        200,
+        CACHE_META,
+      );
+    }
+  }
 
   if (!includeBattles) {
     const cached = await ctx.runQuery(internal.brawl.players.getPlayerCache, { tag });
@@ -544,10 +571,10 @@ const metaResearch = httpAction(async (ctx, request) => {
   if (!selectedTrophyBucket) {
     return json({ error: "INVALID_TROPHY_BUCKET", message: "Choose a supported trophy bracket." }, 400);
   }
-  if (selectedTrophyBucket === "all") {
-    const snapshot = await ctx.runQuery(internal.brawl.stats.getMetaSnapshot, { key: "meta:all" });
-    if (snapshot) return rawJson(snapshot.payload, 200, CACHE_META);
-  }
+  const snapshot = await ctx.runQuery(internal.brawl.stats.getMetaSnapshot, {
+    key: `meta:${selectedTrophyBucket}`,
+  });
+  if (snapshot) return rawJson(snapshot.payload, 200, CACHE_META);
   return json(await ctx.runQuery(api.brawl.stats.getMetaResearch, { trophyBucket: selectedTrophyBucket }), 200, CACHE_META);
 });
 
@@ -566,13 +593,14 @@ const metaTrends = httpAction(async (ctx, request) => {
   if (brawlerId !== undefined && (!Number.isInteger(brawlerId) || brawlerId <= 0)) {
     return json({ error: "INVALID_BRAWLER", message: "A numeric brawler id is required." }, 400);
   }
-  if (
-    selectedTrophyBucket === "all" &&
+  const hasPrecomputedSnapshot =
     brawlerId === undefined &&
-    (selectedWindow === "7" || selectedWindow === "30")
-  ) {
+    (selectedWindow === "7" ||
+      selectedWindow === "30" ||
+      (selectedTrophyBucket === "all" && selectedWindow === "90"));
+  if (hasPrecomputedSnapshot) {
     const snapshot = await ctx.runQuery(internal.brawl.stats.getMetaSnapshot, {
-      key: `trends:all:${selectedWindow}`,
+      key: `trends:${selectedTrophyBucket}:${selectedWindow}`,
     });
     if (snapshot) return rawJson(snapshot.payload, 200, CACHE_META);
   }

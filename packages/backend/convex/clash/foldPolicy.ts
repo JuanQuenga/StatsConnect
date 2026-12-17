@@ -1,7 +1,58 @@
 import { dayKey, type DeckObservation, type MetaMode } from "./lib/battles";
 
 export const FOLD_CHUNK_BATTLES = 500;
+/** Aggregate rows applied per fold mutation so each stays well under Convex's 1s / 4096-query limits. */
+export const CLASH_FOLD_CHUNK_ENTRIES = 300;
 export const CLASH_FLUSH_BATCH_SIZE = 50;
+
+export type ClashFoldEntry =
+  | {
+      table: "deck";
+      day: number;
+      mode: MetaMode;
+      deckHash: string;
+      cardIds: number[];
+      evolutionIds: number[];
+      uses: number;
+      wins: number;
+      crowns: number;
+      trophySum: number;
+      trophySamples: number;
+      arenaIds: number[];
+      arenaNames: string[];
+    }
+  | {
+      table: "card";
+      day: number;
+      mode: MetaMode;
+      cardId: number;
+      uses: number;
+      wins: number;
+    }
+  | {
+      table: "tower";
+      day: number;
+      mode: MetaMode;
+      towerCardId: number;
+      uses: number;
+      wins: number;
+    }
+  | {
+      table: "matchup";
+      day: number;
+      mode: MetaMode;
+      deckHash: string;
+      oppDeckHash: string;
+      cardIds: number[];
+      oppCardIds: number[];
+      uses: number;
+      wins: number;
+    }
+  | {
+      table: "touched";
+      mode: MetaMode;
+      day: number;
+    };
 
 export type DeckDelta = {
   day: number;
@@ -165,4 +216,106 @@ export function accumulateObservations(
       matchupDeltas.set(matchupKey, matchup);
     }
   }
+}
+
+/** Deterministic flat list of aggregate entries for chunked application. */
+export function clashFoldEntries(deltas: ClashFoldDeltas): ClashFoldEntry[] {
+  const entries: ClashFoldEntry[] = [];
+  for (const key of [...deltas.deckDeltas.keys()].sort()) {
+    const d = deltas.deckDeltas.get(key)!;
+    entries.push({
+      table: "deck",
+      day: d.day,
+      mode: d.mode,
+      deckHash: d.deckHash,
+      cardIds: d.cardIds,
+      evolutionIds: d.evolutionIds,
+      uses: d.uses,
+      wins: d.wins,
+      crowns: d.crowns,
+      trophySum: d.trophySum,
+      trophySamples: d.trophySamples,
+      arenaIds: [...d.arenaIds].sort((a, b) => a - b),
+      arenaNames: [...d.arenaNames].sort(),
+    });
+  }
+  for (const key of [...deltas.cardDeltas.keys()].sort()) {
+    const c = deltas.cardDeltas.get(key)!;
+    entries.push({ table: "card", day: c.day, mode: c.mode, cardId: c.cardId, uses: c.uses, wins: c.wins });
+  }
+  for (const key of [...deltas.towerDeltas.keys()].sort()) {
+    const t = deltas.towerDeltas.get(key)!;
+    entries.push({ table: "tower", day: t.day, mode: t.mode, towerCardId: t.towerCardId, uses: t.uses, wins: t.wins });
+  }
+  for (const key of [...deltas.matchupDeltas.keys()].sort()) {
+    const m = deltas.matchupDeltas.get(key)!;
+    entries.push({
+      table: "matchup",
+      day: m.day,
+      mode: m.mode,
+      deckHash: m.deckHash,
+      oppDeckHash: m.oppDeckHash,
+      cardIds: m.cardIds,
+      oppCardIds: m.oppCardIds,
+      uses: m.uses,
+      wins: m.wins,
+    });
+  }
+  for (const key of [...deltas.touched.keys()].sort()) {
+    const t = deltas.touched.get(key)!;
+    entries.push({ table: "touched", mode: t.mode, day: t.day });
+  }
+  return entries;
+}
+
+export function entriesToClashFoldDeltas(entries: ClashFoldEntry[]): ClashFoldDeltas {
+  const deltas = newClashFoldDeltas();
+  for (const entry of entries) {
+    if (entry.table === "deck") {
+      deltas.deckDeltas.set(`${entry.day}:${entry.mode}:${entry.deckHash}`, {
+        day: entry.day,
+        mode: entry.mode,
+        deckHash: entry.deckHash,
+        cardIds: entry.cardIds,
+        evolutionIds: entry.evolutionIds,
+        uses: entry.uses,
+        wins: entry.wins,
+        crowns: entry.crowns,
+        trophySum: entry.trophySum,
+        trophySamples: entry.trophySamples,
+        arenaIds: new Set(entry.arenaIds),
+        arenaNames: new Set(entry.arenaNames),
+      });
+    } else if (entry.table === "card") {
+      deltas.cardDeltas.set(`${entry.day}:${entry.mode}:${entry.cardId}`, {
+        day: entry.day,
+        mode: entry.mode,
+        cardId: entry.cardId,
+        uses: entry.uses,
+        wins: entry.wins,
+      });
+    } else if (entry.table === "tower") {
+      deltas.towerDeltas.set(`${entry.day}:${entry.mode}:${entry.towerCardId}`, {
+        day: entry.day,
+        mode: entry.mode,
+        towerCardId: entry.towerCardId,
+        uses: entry.uses,
+        wins: entry.wins,
+      });
+    } else if (entry.table === "matchup") {
+      deltas.matchupDeltas.set(`${entry.day}:${entry.mode}:${entry.deckHash}:${entry.oppDeckHash}`, {
+        day: entry.day,
+        mode: entry.mode,
+        deckHash: entry.deckHash,
+        oppDeckHash: entry.oppDeckHash,
+        cardIds: entry.cardIds,
+        oppCardIds: entry.oppCardIds,
+        uses: entry.uses,
+        wins: entry.wins,
+      });
+    } else {
+      deltas.touched.set(`${entry.mode}:${entry.day}`, { mode: entry.mode, day: entry.day });
+    }
+  }
+  return deltas;
 }
