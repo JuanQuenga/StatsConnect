@@ -136,10 +136,10 @@ test("Clash deck discovery serves its shared explanation and tool links before J
   assert.ok(html.includes("This explanation does not establish any current deck win rates."));
 });
 
-test("profile views are noindex while keeping their links crawlable", () => {
+test("profile views are noindex and nofollow to prevent opponent-link spidering", () => {
   const shell = '<html><head><title>Hub</title></head><body><div id="root"></div></body></html>';
   const html = profileMetadata(shell, { game: "cr", tag: "2PP" }, { game: "cr", player: { ...fixturePlayer, name: "Profiler" } });
-  assert.equal(html.includes('<meta name="robots" content="noindex, follow" />'), true);
+  assert.equal(html.includes('<meta name="robots" content="noindex, nofollow" />'), true);
 });
 
 test("the site shell handler serves crawler documents with shared edge caching", async () => {

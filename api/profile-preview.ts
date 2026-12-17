@@ -14,7 +14,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!identity) {
     return new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   }
-  const robots = { "X-Robots-Tag": "noindex, follow" };
+  const robots = { "X-Robots-Tag": "noindex, nofollow" };
   try {
     const profile = await loadProfile(identity, { includeAnalytics: false, includeBattles: false });
     return new Response(profileMetadata(shell, identity, profile), {
@@ -32,7 +32,7 @@ export async function HEAD(request: Request): Promise<Response> {
   return new Response(null, {
     status: 200,
     headers: identity
-      ? { "Content-Type": "text/html; charset=utf-8", "Cache-Control": profileCacheControl, "X-Robots-Tag": "noindex, follow" }
+      ? { "Content-Type": "text/html; charset=utf-8", "Cache-Control": profileCacheControl, "X-Robots-Tag": "noindex, nofollow" }
       : { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
 }

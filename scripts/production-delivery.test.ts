@@ -26,7 +26,7 @@ import { profilePreviewConfigPath } from "../shared/profile-preview-config.ts";
 import { siteOrigin, siteShellRoutes } from "../shared/site-routes.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
-const botUserAgentPattern = "(?i).*(?:bot|crawl|spider|slurp|facebookexternalhit|facebot|discord|slack|twitter|whatsapp|telegram|linkedin|pinterest|embedly|quora|vkshare|applebot|bingpreview|skypeuripreview|reddit|bluesky|mastodon|iframely|opengraph|unfurl|curl|wget|preview).*";
+const botUserAgentPattern = "(?i).*(?:facebookexternalhit|facebot|discordbot|slackbot|twitterbot|whatsapp|telegrambot|linkedinbot|pinterest|embedly|quora|vkshare|skypeuripreview|redditbot|bluesky|mastodon|iframely|opengraph|unfurl).*";
 
 type VercelConfiguration = {
   buildCommand: string;
@@ -48,6 +48,33 @@ test("Vercel command and function asset patterns fit Vercel's 256-character sche
   await access(path.join(repositoryRoot, "scripts/vercel-ignore.sh"));
   for (const [handler, configuration] of Object.entries(vercel.functions)) {
     assert.ok(configuration.includeFiles.length <= 256, handler);
+  }
+});
+
+test("social link-unfurler rewrite pattern matches social unfurlers but excludes search/SEO/AI crawlers", () => {
+  const pattern = new RegExp(botUserAgentPattern.replace(/^\(\?i\)/, ""), "i");
+  for (const social of [
+    "Discordbot/2.0",
+    "Slackbot-LinkExpanding 1.0",
+    "Twitterbot/1.0",
+    "facebookexternalhit/1.1",
+    "WhatsApp/2.24",
+    "TelegramBot",
+    "LinkedInBot/1.0",
+  ]) {
+    assert.equal(pattern.test(social), true, `expected social unfurler to match: ${social}`);
+  }
+  for (const crawler of [
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+    "Mozilla/5.0 (compatible; AhrefsBot/7.0)",
+    "GPTBot/1.0",
+    "ClaudeBot/1.0",
+    "Bytespider",
+    "curl/8.7.1",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+  ]) {
+    assert.equal(pattern.test(crawler), false, `expected crawler/browser NOT to trigger dynamic preview: ${crawler}`);
   }
 });
 

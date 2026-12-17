@@ -26,7 +26,17 @@ export function buildRobotsTxt(): string {
     const prefix = siteOrigin(site).slice(siteOrigin("hub").length);
     return robotsExcludedPaths.map((excluded) => `Disallow: ${prefix}${excluded}`);
   });
-  const lines = ["User-agent: *", "Allow: /", ...disallow, "", `Sitemap: ${siteOrigin("hub")}/sitemap.xml`, ""];
+  // Dynamic per-player and per-clan URLs are noindex and have unbounded tag
+  // graphs (25 battle opponents + 50 clan members per page). Keep the static
+  // lookup/search entrypoints crawlable while blocking per-tag spidering.
+  const dynamicProfileRules = [
+    "Allow: /clash-royale/clans/search",
+    "Disallow: /clash-royale/players/",
+    "Disallow: /clash-royale/clans/",
+    "Disallow: /brawl-stars/players?",
+    "Disallow: /brawl-stars/clubs?",
+  ];
+  const lines = ["User-agent: *", "Allow: /", ...disallow, ...dynamicProfileRules, "", `Sitemap: ${siteOrigin("hub")}/sitemap.xml`, ""];
   return lines.join("\n");
 }
 
