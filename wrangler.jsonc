@@ -1,0 +1,25 @@
+{
+  "name": "statsconnect-web",
+  "main": "cloudflare/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "www.statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "cr.statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "bs.statsconnect.app/*", "zone_name": "statsconnect.app" }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
+  "browser": { "binding": "BROWSER" },
+  "r2_buckets": [
+    { "binding": "CARDS", "bucket_name": "statsconnect-profile-cards" }
+  ],
+  "limits": { "cpu_ms": 1500 }
+}

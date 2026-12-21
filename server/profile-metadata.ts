@@ -60,3 +60,8 @@ export async function applicationShell(): Promise<string> {
   }
   return pending;
 }
+
+// Workers bundle the same pre-rendered document instead of reading a local dist directory.
+export function seedApplicationShell(html: string): void {
+  shellCache.set(process.cwd(), Promise.resolve(html));
+}
