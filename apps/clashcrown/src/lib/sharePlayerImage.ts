@@ -1,6 +1,7 @@
+import { clanBadgeSources } from "../../../../shared/profile-image-render.ts";
 import { browserProfileImageRuntime, type ProfileImageRuntime } from "../../../../shared/profile-image-runtime.ts";
 import { analyzePlayerBattles } from "./clash/battles.ts";
-import { cardArtFallbacks, NO_CLAN_BADGE_IMAGE, selectCardArt } from "./clash/assets.ts";
+import { cardArtFallbacks, selectCardArt } from "./clash/assets.ts";
 import type { Battle, Card, Player } from "./clash/domain.ts";
 
 const WIDTH = 1600;
@@ -103,20 +104,7 @@ async function loadFirst(sources: string[], runtime: ProfileImageRuntime) {
   return undefined;
 }
 
-/**
- * Clan badges normally point at the API's CDN, which a canvas export cannot
- * read when its CORS headers are missing. The vendored badge set shares the
- * CDN's ids, so a failed remote badge recovers locally before giving up on a
- * neutral placeholder.
- */
-function clanBadgeSources(badge?: string): string[] {
-  if (!badge) return [];
-  const sources = [badge];
-  const vendored = badge.match(/clan-?badges\/(\d+)\.(?:png|webp)/i);
-  if (vendored && !badge.startsWith("/")) sources.push(`/images/clan-badges/${vendored[1]}.png`);
-  if (!badge.startsWith("/")) sources.push(NO_CLAN_BADGE_IMAGE);
-  return sources;
-}
+export { clanBadgeSources };
 
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -124,7 +112,7 @@ function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-export async function createPlayerShareImage(player: Player, runtime: ProfileImageRuntime = { ...browserProfileImageRuntime, assetUrl }): Promise<Blob> {
+export async function createPlayerShareCanvas(player: Player, runtime: ProfileImageRuntime = { ...browserProfileImageRuntime, assetUrl }): Promise<HTMLCanvasElement> {
   const loadImage = (source: string) => runtime.loadImage(runtime.assetUrl(source));
   const cards = player.deck.slice(0, 8);
   const [arena, trophy, king, clanBadge, elixir, cardImages] = await Promise.all([
@@ -305,7 +293,11 @@ export async function createPlayerShareImage(player: Player, runtime: ProfileIma
   text(c, date ? date : "DEMO PROFILE", 64, 969, 16, MUTED);
   c.textAlign = "right";
   text(c, "Get your own card · statsconnect.app/clash-royale", 1536, 969, 19, INK, 700);
-  return canvasBlob(canvas);
+  return canvas;
+}
+
+export async function createPlayerShareImage(player: Player, runtime: ProfileImageRuntime = { ...browserProfileImageRuntime, assetUrl }): Promise<Blob> {
+  return canvasBlob(await createPlayerShareCanvas(player, runtime));
 }
 
 export function playerShareFileName(player: Player): string {

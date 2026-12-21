@@ -23,6 +23,8 @@
     "build": "node scripts/production-delivery.ts build",
     "build:unified": "node scripts/production-delivery.ts build",
     "build:vercel": "node scripts/production-delivery.ts vercel",
+    "build:cloudflare": "pnpm build && node cloudflare/prepare.mjs && node scripts/build-profile-card-renderer.ts && tsc -p cloudflare/tsconfig.json",
+    "test:cloudflare": "node --test cloudflare/*.test.ts",
     "deploy:backend": "pnpm --filter @statsconnect/backend deploy",
     "deploy:unified": "node scripts/production-delivery.ts deploy",
     "test": "node --test scripts/*.test.ts server/*.test.ts && pnpm -r --if-present test",
@@ -35,14 +37,17 @@
   },
   "devDependencies": {
     "@clerk/backend": "^3.22.0",
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@sentry/vite-plugin": "^5.4.0",
     "@types/node": "^26.1.1",
     "@types/qrcode": "^1.5.6",
+    "path-to-regexp": "^6.3.0",
     "qrcode": "^1.5.4",
     "typescript": "^7.0.2",
     "vite": "catalog:"
   },
   "dependencies": {
+    "@cloudflare/puppeteer": "^2.0.1",
     "@napi-rs/canvas": "^1.0.10",
     "@vercel/functions": "^3.9.11",
     "convex": "^1.43.0"
