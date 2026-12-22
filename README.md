@@ -1,64 +1,60 @@
 # StatsConnect
 
-StatsConnect brings Brawl Stars and Clash Royale statistics into one platform. Search players and clubs or clans, explore game statistics, and connect profiles across both games.
+Clash Royale and Brawl Stars stats at [statsconnect.app](https://statsconnect.app). One Cloudflare Worker renders the pages, and one D1 database stores the data.
 
-Development of [BrawlStars](https://github.com/JuanQuenga/BrawlStars) and [ClashCrown](https://github.com/JuanQuenga/ClashCrown) continues here. Both experiences share navigation, account connections, and a Convex backend.
+This is the lite version. The full site (three React apps, Convex, accounts, iOS app) is at the git tag `full-site-2026-12`.
 
-[Open StatsConnect](https://statsconnect.app/) · [Brawl Stars](https://statsconnect.app/brawl-stars) · [Clash Royale](https://statsconnect.app/clash-royale)
+## How it works
 
-## Contributing
+- **Pages** are HTML rendered by the Worker with Hono JSX. The browser only gets `public/app.css` and a small optional `public/app.js`.
+- **Lookups** call the official Supercell APIs through the RoyaleAPI proxy, trim the response and cache it in D1. If the game API is down, the last copy is shown and marked as old.
+- **Win rates** come from a cron trigger. Every 30 minutes it reads 10 leaderboard players' battle logs per game and counts each new battle once. Pages sum the last 7 days.
+- **Old addresses** from the full site redirect to their closest page.
 
-Start with the [local setup guide](./CONTRIBUTING.md#local-setup). It covers Node.js 24, pnpm 10.12.3, environment templates, and your Convex development deployment.
+| Path | What's there |
+| --- | --- |
+| `src/index.tsx` | Routes, edge cache, rate limit, errors |
+| `src/brawl.ts`, `src/clash.ts` | Game API calls, trimmed to what the pages show |
+| `src/stats.ts` | Battle sampling, pruning and win-rate queries |
+| `src/store.ts` | D1 cache, name search, trophy history |
+| `src/routing.ts` | Redirects and crawler rules |
+| `src/views/` | Page markup |
+| `migrations/` | D1 schema |
 
-For UI work without upstream API keys, see [development without upstream credentials](./CONTRIBUTING.md#development-without-upstream-credentials) and the [Clash Royale demo mode](./apps/clashcrown/README.md#reviewing-the-rankings-ui-without-convex). Live statistics require server-side credentials.
+## Design
 
-Read [making and verifying changes](./CONTRIBUTING.md#making-a-change) before submitting a pull request. Keep changes focused on one app or shared package.
+The site is a sticker album. Each game owns a coloured band (Clash Royale blue with argyle, Brawl Stars yellow with rays) with index tabs joined to a white sheet, and artwork sits in tinted slots like stickers. Collections show missing cards and brawlers as empty numbered places. Colours are the `[data-game]` variables at the top of `public/app.css`. Type is Lilita One and Rubik, both under the SIL Open Font License.
 
-## Workspace
+The object stickers in `public/art/` were made with GPT image generation and are original designs. Card, brawler and map art loads from Supercell and Brawlify.
 
-- `apps/statsconnect`: hub, connections, and canonical game destinations
-- `apps/brawlstats`: Brawl Stars statistics site
-- `apps/clashcrown`: Clash Royale statistics site
-- `packages/backend`: the sole executable Convex Platform Backend
-- `packages/auth`: shared authentication and saved-profile synchronization
-- `packages/site-nav`: shared Site Navigation Module used by all three apps
+## Develop
 
-Each game keeps its own routes and search experience and supplies a Game Skin and Season art to the shared Network Shell. One Vercel deployment serves all three apps. Every game is served from `statsconnect.app` under its own path, and the shared Game Switcher switches between them in place. All apps use the Convex backend in `packages/backend`.
-
-`scripts/production-delivery.ts` defines route prefixes, public origins, output locations, build order, and release ownership.
-
-For local setup, architecture, environment variables, contribution rules, deployment, operations, and the Convex cost model, read [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## Production topology
-
-- `apps/statsconnect`: `statsconnect.app/`
-- `apps/brawlstats`: `statsconnect.app/brawl-stars/*`
-- `apps/clashcrown`: `statsconnect.app/clash-royale/*`
-- `packages/backend`: the shared Convex production deployment
-
-The retired `bs.statsconnect.app` and `cr.statsconnect.app` hosts and the old `/bs/*`, `/cr/*`, `/brawlstars/*` and `/clashroyale/*` paths redirect permanently to the matching game path. Built assets live under `/brawl-stars/assets` and `/clash-royale/assets`.
-
-The shared Game Switcher links to the game paths on the current origin, in production and on previews alike. `/launch/:game` is retained only for old bookmarks and is not part of canonical navigation.
-
-Production delivery uses one root Vercel project and one Convex deployment. Follow the release procedure in [CONTRIBUTING.md](./CONTRIBUTING.md#production-deployment) before releasing.
-
-## Commands
+Needs Node 24 and pnpm. Create `.dev.vars` with `BRAWL_STARS_API_TOKEN` and `CLASH_ROYALE_API_TOKEN`. Both keys must allow the [RoyaleAPI proxy](https://docs.royaleapi.com/proxy.html) address.
 
 ```sh
-pnpm dev:hub
-pnpm dev:brawlstats
-pnpm dev:clashcrown
-pnpm --filter @statsconnect/backend dev
-pnpm test:delivery
-pnpm typecheck
+pnpm install
+pnpm dev
+curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # run the sampler once
+pnpm verify                                              # types and tests
 ```
 
-Run Convex development, environment, and deployment commands through `@statsconnect/backend` or from `packages/backend`. App directories do not own executable Convex backends.
+## Deploy
 
-## License and game assets
+```sh
+pnpm run deploy                                # verify, migrate D1, deploy the Worker
+pnpm smoke https://statsconnect.app
+pnpm wrangler rollback                         # undo a bad deploy
+```
 
-The Brawl Stars app has a [PolyForm Noncommercial License 1.0.0](./apps/brawlstats/LICENSE). This repository does not yet provide a repository-wide license for the remaining code. Public visibility does not grant additional reuse rights.
+A git push doesn't deploy. API keys are Worker secrets, set with `wrangler secret put`.
 
-Third-party game artwork, logos, names, and other assets remain the property of their respective owners. See the [Brawl Stars asset sources](./apps/brawlstats/ASSET_SOURCES.md) for attribution.
+## Cost
 
-StatsConnect is not affiliated with, endorsed, sponsored, or specifically approved by Supercell. Supercell is not responsible for this content. See [Supercell's Fan Content Policy](https://supercell.com/en/fan-content-policy/).
+It fits in the $5/month Workers Paid plan. At the current sample size, D1 writes should stay under 10 million rows a month (50 million are included) and storage well under 1 GB (5 GB included). What keeps it there:
+
+- Crawlers get a 403 on player, clan and search pages. On the old site, crawlers caused most of the bill.
+- Each visitor gets 40 lookups a minute.
+- Pages are reused at the edge for 1 to 5 minutes and game data in D1 for 5 to 30.
+- Pruning runs daily. Only trophy history (90 days) and player names (120 days) outlive a week.
+
+Raising `SAMPLE_PLAYERS` in `src/stats.ts` raises D1 writes in proportion.

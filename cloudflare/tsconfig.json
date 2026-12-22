@@ -1,8 +1,0 @@
-{
-  "extends": "../server/tsconfig.json",
-  "compilerOptions": {
-    "resolveJsonModule": true,
-    "types": ["node", "vite/client", "@cloudflare/workers-types"]
-  },
-  "include": ["*.ts"]
-}

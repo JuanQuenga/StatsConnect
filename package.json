@@ -1,55 +1,26 @@
 {
-  "name": "statsconnect-workspace",
-  "version": "1.0.0",
+  "name": "statsconnect",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.12.3",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  },
+  "engines": { "node": ">=24" },
   "scripts": {
-    "estimate:crawler-cost": "node scripts/estimate-crawler-cost.mjs",
-    "dev": "pnpm --parallel --filter @statsconnect/backend --filter statsconnect dev",
-    "dev:mobile": "node scripts/mobile-dev.ts",
-    "dev:local": "node scripts/local-dev.ts",
-    "preview:local": "node scripts/local-preview.ts",
-    "dev:hub": "pnpm --filter statsconnect dev",
-    "dev:brawlstats": "pnpm --filter brawlstats.io dev",
-    "dev:clashcrown": "pnpm --filter clash-crown dev",
-    "preview:phone": "node scripts/phone-preview.ts",
-    "materialize:brawl-assets": "node scripts/materialize-brawl-assets.mjs",
-    "build": "node scripts/production-delivery.ts build",
-    "build:unified": "node scripts/production-delivery.ts build",
-    "build:vercel": "node scripts/production-delivery.ts vercel",
-    "build:cloudflare": "pnpm build && node cloudflare/prepare.mjs && node scripts/build-profile-card-renderer.ts && tsc -p cloudflare/tsconfig.json",
-    "test:cloudflare": "node --test cloudflare/*.test.ts",
-    "deploy:backend": "pnpm --filter @statsconnect/backend deploy",
-    "deploy:unified": "node scripts/production-delivery.ts deploy",
-    "test": "node --test scripts/*.test.ts server/*.test.ts && pnpm -r --if-present test",
-    "verify": "node scripts/release-gate.ts",
-    "test:delivery": "node --test scripts/production-delivery.test.ts scripts/bundle-budget.test.ts",
-    "typecheck": "pnpm typecheck:delivery && pnpm typecheck:profile-previews && pnpm -r --if-present typecheck",
-    "typecheck:delivery": "tsc --noEmit -p scripts/tsconfig.json",
-    "test:profile-previews": "node --test server/profile-preview.test.ts",
-    "typecheck:profile-previews": "tsc --noEmit -p server/tsconfig.json"
-  },
-  "devDependencies": {
-    "@clerk/backend": "^3.22.0",
-    "@cloudflare/workers-types": "^5.20261214.1",
-    "@sentry/vite-plugin": "^5.4.0",
-    "@types/node": "^26.1.1",
-    "@types/qrcode": "^1.5.6",
-    "path-to-regexp": "^6.3.0",
-    "qrcode": "^1.5.4",
-    "typescript": "^7.0.2",
-    "vite": "catalog:"
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --test-scheduled",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "verify": "pnpm typecheck && pnpm test",
+    "smoke": "node scripts/smoke.mjs",
+    "deploy": "pnpm verify && wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^2.0.1",
-    "@napi-rs/canvas": "^1.0.10",
-    "@vercel/functions": "^3.9.11",
-    "convex": "^1.43.0"
-  }
+    "hono": "4.13.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.176.0"
+  },
+  "pnpm": { "onlyBuiltDependencies": ["esbuild", "workerd"] }
 }
