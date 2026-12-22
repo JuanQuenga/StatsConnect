@@ -38,6 +38,7 @@ export function redirectFor(url: URL): string | null {
       break;
     }
   }
+  if (url.protocol === "http:" && url.origin === CANONICAL_ORIGIN.replace("https", "http")) return CANONICAL_ORIGIN + path + url.search;
   if (hostPrefix === undefined && path === url.pathname) return null;
   return (hostPrefix === undefined ? url.origin : CANONICAL_ORIGIN) + path + url.search;
 }

@@ -42,6 +42,8 @@ test("old addresses reach their replacement in one hop", () => {
   const go = (url: string) => redirectFor(new URL(url));
   assert.equal(go("https://bs.statsconnect.app/meta?x=1"), "https://statsconnect.app/brawl-stars/brawlers?x=1");
   assert.equal(go("https://cr.statsconnect.app/"), "https://statsconnect.app/clash-royale");
+  assert.equal(go("http://statsconnect.app/bs/meta"), "https://statsconnect.app/brawl-stars/brawlers");
+  assert.equal(go("http://localhost:8787/about"), null);
   assert.equal(go("https://www.statsconnect.app/about"), "https://statsconnect.app/about");
   assert.equal(go("https://statsconnect.app/cr/players/2PP"), "https://statsconnect.app/clash-royale/players/2PP");
   assert.equal(go("https://statsconnect.app/clash-royale/players/2PP/history"), "https://statsconnect.app/clash-royale/players/2PP");

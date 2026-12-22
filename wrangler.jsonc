@@ -3,6 +3,12 @@
   "name": "statsconnect",
   "main": "src/index.tsx",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "www.statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "cr.statsconnect.app/*", "zone_name": "statsconnect.app" },
+    { "pattern": "bs.statsconnect.app/*", "zone_name": "statsconnect.app" }
+  ],
   "workers_dev": true,
   "preview_urls": false,
   "assets": { "directory": "./public" },
