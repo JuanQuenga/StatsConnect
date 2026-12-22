@@ -3,15 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "apps/ios/**"
-      - "**/*.md"
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "apps/ios/**"
-      - "**/*.md"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,17 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.12.3
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-
       - run: pnpm install --frozen-lockfile
-
-      - name: Verify release gate
-        run: pnpm verify
+      - run: pnpm verify
+      - run: pnpm wrangler deploy --dry-run

@@ -1,25 +1,24 @@
 {
-  "name": "statsconnect-web",
-  "main": "cloudflare/index.ts",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statsconnect",
+  "main": "src/index.tsx",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "routes": [
-    { "pattern": "statsconnect.app/*", "zone_name": "statsconnect.app" },
-    { "pattern": "www.statsconnect.app/*", "zone_name": "statsconnect.app" },
-    { "pattern": "cr.statsconnect.app/*", "zone_name": "statsconnect.app" },
-    { "pattern": "bs.statsconnect.app/*", "zone_name": "statsconnect.app" }
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "statsconnect", "database_id": "e4ddb2ce-bfe7-4b94-961a-1e0abaf6de10", "migrations_dir": "migrations" }
   ],
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "html_handling": "none",
-    "run_worker_first": true
+  // Per visitor and Cloudflare location. Stops one client from draining the game API quota.
+  "ratelimits": [
+    { "name": "LOOKUPS", "namespace_id": "7301", "simple": { "limit": 40, "period": 60 } }
+  ],
+  "version_metadata": { "binding": "VERSION" },
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "vars": {
+    "BRAWL_STARS_API_BASE_URL": "https://bsproxy.royaleapi.dev/v1",
+    "CLASH_ROYALE_API_BASE_URL": "https://proxy.royaleapi.dev/v1"
   },
-  "browser": { "binding": "BROWSER" },
-  "r2_buckets": [
-    { "binding": "CARDS", "bucket_name": "statsconnect-profile-cards" }
-  ],
-  "limits": { "cpu_ms": 1500 }
+  "limits": { "cpu_ms": 2000 },
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
 }
