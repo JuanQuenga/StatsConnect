@@ -15,7 +15,7 @@ async function page(path, expected) {
   return html;
 }
 
-await page("/", "Know your game");
+await page("/", "Find any player");
 const clash = await page("/clash-royale/leaderboards", "Global top 200");
 const brawl = await page("/brawl-stars/leaderboards", "Global top 200");
 await page("/clash-royale", "Winning decks");

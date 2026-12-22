@@ -30,35 +30,36 @@ export const GAMES: Record<Game, { label: string; group: string; nav: [string, s
   },
 };
 
-export const SearchForm: FC<{ game?: Game; value?: string; large?: boolean; id: string }> = ({ game, value, large, id }) => (
-  <form class={large ? "search search-lg" : "search"} action="/search" role="search">
-    {game ? (
-      <input type="hidden" name="game" value={game} />
-    ) : (
-      <fieldset class="switch">
-        <legend class="sr">Game</legend>
-        {(Object.keys(GAMES) as Game[]).map((g, index) => (
-          <label data-game={g}>
-            <input type="radio" name="game" value={g} checked={index === 0} />
-            <img src={`/icons/${g}.png`} alt="" width="20" height="20" />
-            <span>{GAMES[g].label}</span>
-          </label>
-        ))}
-      </fieldset>
-    )}
-    <div class="field">
-      <label class="sr" for={id}>Player tag or name</label>
-      <input
-        id={id} type="search" name="q" value={value} required maxlength={40} placeholder="Player tag or name"
-        autocomplete="off" autocapitalize="off" spellcheck={false}
-      />
-      <button type="submit">Search</button>
-    </div>
+/** Generated sticker art, in the order it is slapped onto each game's page. */
+export const STICKERS: Record<Game, string[]> = {
+  "clash-royale": ["tower", "chest", "swords", "potion", "crown", "bomb"],
+  "brawl-stars": ["trophy", "cactus", "gems", "ball", "boombox"],
+};
+
+export const Sticker: FC<{ name: string; size: number; class?: string }> = ({ name, size, class: extra }) => (
+  <img class={`stk ${extra ?? ""}`} src={`/art/${name}.webp`} alt="" width={size} height={size} />
+);
+
+export const SearchField: FC<{ id: string; value?: string }> = ({ id, value }) => (
+  <div class="field">
+    <label class="sr" for={id}>Player tag or name</label>
+    <input
+      id={id} type="search" name="q" value={value} required maxlength={40} placeholder="Player tag or name"
+      autocomplete="off" autocapitalize="off" spellcheck={false}
+    />
+    <button type="submit">Search</button>
+  </div>
+);
+
+export const GameSearch: FC<{ game: Game; id: string; class?: string }> = ({ game, id, class: extra }) => (
+  <form class={extra} action="/search" role="search">
+    <input type="hidden" name="game" value={game} />
+    <SearchField id={id} />
   </form>
 );
 
-export const Section: FC<PropsWithChildren<{ title: string; note?: Child; id?: string }>> = ({ title, note, id, children }) => (
-  <section class="section" id={id}>
+export const Section: FC<PropsWithChildren<{ title: string; note?: Child }>> = ({ title, note, children }) => (
+  <section class="section">
     <header>
       <h2>{title}</h2>
       {note ? <p>{note}</p> : null}
@@ -93,17 +94,17 @@ export const WinRate: FC<{ wins: number; uses: number }> = ({ wins, uses }) => {
   );
 };
 
-/** Newest battle last, so the strip reads left to right like time. */
+/** Oldest battle first, so the strip reads left to right like time. */
 export const FormStrip: FC<{ outcomes: ("win" | "loss" | "draw" | null)[] }> = ({ outcomes }) => {
   const wins = outcomes.filter((o) => o === "win").length;
   const losses = outcomes.filter((o) => o === "loss").length;
   return (
-    <p class="form">
+    <span class="form">
       <span class="form-strip" aria-hidden="true">
         {[...outcomes].reverse().map((o) => <i class={o ?? "none"} />)}
       </span>
-      <span>{wins} won, {losses} lost in the last {outcomes.length} battles</span>
-    </p>
+      <span>{wins} won, {losses} lost</span>
+    </span>
   );
 };
 
@@ -131,20 +132,17 @@ export const TrophyChart: FC<{ points: TrophyPoint[] }> = ({ points }) => {
   );
 };
 
-export const CardImage: FC<{ card: Pick<Card, "name" | "art" | "level"> & { variant: Variant }; size?: number }> = ({ card, size = 72 }) => {
+export const CardImage: FC<{ card: Pick<Card, "name" | "art"> & { variant: Variant }; size?: number }> = ({ card, size = 72 }) => {
   const form = card.variant === "base" ? "" : ` (${card.variant})`;
   return (
-    <span class="card" title={card.name + form}>
-      <img
-        src={cardArt(card.art, card.variant)} data-fallback={form ? cardArt(card.art, "base") : undefined}
-        alt={card.name + form} width={size} height={Math.round(size * 1.2)} loading="lazy"
-      />
-      {card.level ? <small>{card.level}</small> : null}
-    </span>
+    <img
+      class="card" src={cardArt(card.art, card.variant)} data-fallback={form ? cardArt(card.art, "base") : undefined}
+      alt={card.name + form} title={card.name + form} width={size} height={Math.round(size * 1.2)} loading="lazy"
+    />
   );
 };
 
-export const Deck: FC<{ cards: (Pick<Card, "name" | "art" | "level"> & { variant: Variant })[]; size?: number; class?: string }> = (props) => (
+export const Deck: FC<{ cards: (Pick<Card, "name" | "art"> & { variant: Variant })[]; size?: number; class?: string }> = (props) => (
   <span class={`deck ${props.class ?? ""}`}>{props.cards.map((card) => <CardImage card={card} size={props.size} />)}</span>
 );
 
@@ -154,14 +152,31 @@ export const brawlImage = {
   icon: (id: number | undefined) => `${BRAWL_CDN}/profile-icons/regular/${id ?? 28000000}.png`,
   club: (id: number | undefined) => `${BRAWL_CDN}/club-badges/regular/${id ?? 8000000}.png`,
   map: (id: number) => `${BRAWL_CDN}/maps/regular/${id}.png`,
-  mode: (id: number) => `${BRAWL_CDN}/game-modes/regular/${48000000 + id}.png`,
   gadget: (id: number) => `${BRAWL_CDN}/gadgets/borderless/${id}.png`,
   starPower: (id: number) => `${BRAWL_CDN}/star-powers/borderless/${id}.png`,
 };
 
 export const BrawlerIcon: FC<{ id: number; name: string; size?: number }> = ({ id, name, size = 40 }) => (
-  <img class="brawler" src={brawlImage.brawler(id)} alt={name} title={name} width={size} height={size} loading="lazy" />
+  <img class="brawler" src={brawlImage.brawler(id)} alt={name} title={name || undefined} width={size} height={size} loading="lazy" />
 );
+
+/** One numbered place in a collection: the sticker when owned, its empty outline when not. */
+export const Slot: FC<PropsWithChildren<{ number: number; name: string; note?: string; href?: string; max?: boolean; extra?: boolean }>> = ({
+  number, name, note, href, max, extra, children,
+}) => {
+  const body = (
+    <>
+      <span class="place">{children ?? <span class="gap">{number}</span>}</span>
+      <b>{name}</b>
+      <small>{note ?? "Missing"}</small>
+    </>
+  );
+  return (
+    <li class={[children ? "" : "missing", max ? "max" : "", extra ? "extra" : ""].join(" ").trim() || undefined}>
+      {href ? <a href={href}>{body}</a> : body}
+    </li>
+  );
+};
 
 export const Freshness: FC<{ at: number; stale: boolean }> = ({ at, stale }) => (
   <span class={stale ? "fresh stale" : "fresh"}>

@@ -4,7 +4,7 @@ const EMAIL = "harmiox@gmail.com";
 const PORTAL = "https://billing.stripe.com/p/login/bJedRaffk3lr7igdOG4AU00";
 
 export const About: FC = () => (
-  <article class="prose">
+  <article class="prose sheet">
     <h1>About StatsConnect</h1>
     <p>
       StatsConnect looks up Clash Royale and Brawl Stars players, clans and clubs, and shows what's winning at the top of
@@ -30,7 +30,7 @@ export const About: FC = () => (
 );
 
 export const Privacy: FC = () => (
-  <article class="prose">
+  <article class="prose sheet">
     <h1>Privacy</h1>
     <p class="dim">Last updated December 22, 2026</p>
     <h2>What this site stores</h2>
@@ -53,7 +53,7 @@ export const Privacy: FC = () => (
 );
 
 export const Terms: FC = () => (
-  <article class="prose">
+  <article class="prose sheet">
     <h1>Terms</h1>
     <p class="dim">Last updated December 22, 2026</p>
     <p>StatsConnect is a free fan project. By using it you agree to these terms.</p>

@@ -41,6 +41,7 @@ type ApiPlayer = {
   clan?: { tag?: string; name?: string };
   arena?: { name?: string };
   currentDeck?: ApiCard[];
+  cards?: ApiCard[];
   currentPathOfLegendSeasonResult?: ApiSeason | null;
   bestPathOfLegendSeasonResult?: ApiSeason | null;
 };
@@ -74,6 +75,8 @@ export type ClashPlayer = {
   bestLeague?: { number: number; rating: number };
   clan?: { tag: string; name: string };
   deck: Card[];
+  /** In-game level of every owned card, by card id. */
+  owned: Record<number, number>;
   chests: { index: number; name: string }[];
   battles: ClashBattle[];
 };
@@ -167,7 +170,7 @@ export function copyDeckLink(ids: number[]): string {
 }
 
 export function loadPlayer(env: Env, tag: string): Promise<Cached<ClashPlayer>> {
-  return cached(env, `cr:player:${tag}`, 300, async () => {
+  return cached(env, `cr:player2:${tag}`, 300, async () => {
     const [player, log, chests] = await Promise.all([
       gameApi<ApiPlayer>(env, GAME, `/players/%23${tag}`),
       gameApi<ApiClashBattle[]>(env, GAME, `/players/%23${tag}/battlelog`).catch(() => []),
@@ -192,6 +195,7 @@ export function loadPlayer(env: Env, tag: string): Promise<Cached<ClashPlayer>> 
       bestLeague: best?.leagueNumber ? { number: best.leagueNumber, rating: best.trophies ?? 0 } : undefined,
       clan: clanTag ? { tag: clanTag, name: cleanName(player.clan?.name ?? "") } : undefined,
       deck: (player.currentDeck ?? []).map(mapCard),
+      owned: Object.fromEntries((player.cards ?? []).map((c) => [c.id, mapCard(c).level ?? 0])),
       chests: (chests.items ?? []).map((c) => ({ index: c.index, name: c.name })),
       battles: log.map(mapBattle).filter((b) => b !== null).slice(0, 25),
     };

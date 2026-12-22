@@ -21,6 +21,12 @@ This is the lite version. The full site (three React apps, Convex, accounts, iOS
 | `src/views/` | Page markup |
 | `migrations/` | D1 schema |
 
+## Design
+
+The site is a sticker album. Each game owns a coloured band (Clash Royale blue with argyle, Brawl Stars yellow with rays) with index tabs joined to a white sheet, and artwork sits in tinted slots like stickers. Collections show missing cards and brawlers as empty numbered places. Colours are the `[data-game]` variables at the top of `public/app.css`. Type is Lilita One and Rubik, both under the SIL Open Font License.
+
+The object stickers in `public/art/` were made with GPT image generation and are original designs. Card, brawler and map art loads from Supercell and Brawlify.
+
 ## Develop
 
 Needs Node 24 and pnpm. Create `.dev.vars` with `BRAWL_STARS_API_TOKEN` and `CLASH_ROYALE_API_TOKEN`. Both keys must allow the [RoyaleAPI proxy](https://docs.royaleapi.com/proxy.html) address.

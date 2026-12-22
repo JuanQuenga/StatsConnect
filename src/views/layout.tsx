@@ -1,6 +1,6 @@
 import type { Child, FC, PropsWithChildren } from "hono/jsx";
 import type { Game } from "../env.ts";
-import { GAMES, SearchForm } from "./ui.tsx";
+import { GAMES, GameSearch, SearchField, Sticker, STICKERS } from "./ui.tsx";
 
 const ORIGIN = "https://statsconnect.app";
 
@@ -10,20 +10,22 @@ export type PageProps = PropsWithChildren<{
   /** Path and query of the canonical address. */
   path: string;
   game?: Game;
-  /** Full-width art band at the top of the page. */
-  hero?: Child;
+  /** Heading content on the coloured band above the page. */
+  band?: Child;
+  /** The band already has its own search box. */
+  searchInBand?: boolean;
   noindex?: boolean;
   version: string;
 }>;
 
-export const Page: FC<PageProps> = ({ title, description, path, game, hero, noindex, version, children }) => (
+export const Page: FC<PageProps> = ({ title, description, path, game, band, searchInBand, noindex, version, children }) => (
   <html lang="en" data-game={game ?? "hub"}>
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       <title>{title}</title>
       <meta name="description" content={description} />
-      <meta name="theme-color" content="#0b0d12" />
+      <meta name="theme-color" content="#17153b" />
       {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={ORIGIN + path} />}
       <meta property="og:site_name" content="StatsConnect" />
       <meta property="og:type" content="website" />
@@ -35,8 +37,8 @@ export const Page: FC<PageProps> = ({ title, description, path, game, hero, noin
       <link rel="icon" href="/favicon.ico" sizes="32x32" />
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin="" />
-      <link rel="preload" href="/fonts/barlow.woff2" as="font" type="font/woff2" crossorigin="" />
+      <link rel="preload" href="/fonts/lilita.woff2" as="font" type="font/woff2" crossorigin="" />
+      <link rel="preload" href="/fonts/rubik-latin.woff2" as="font" type="font/woff2" crossorigin="" />
       <link rel="stylesheet" href={`/app.css?v=${version}`} />
       <script src={`/app.js?v=${version}`} defer />
     </head>
@@ -44,31 +46,33 @@ export const Page: FC<PageProps> = ({ title, description, path, game, hero, noin
       <a class="skip" href="#main">Skip to content</a>
       <header class="bar">
         <a class="brand" href="/">
-          <img src="/icons/statsconnect-mark.svg" alt="" width="24" height="24" />
-          <span>Stats<b>Connect</b></span>
+          <img src="/icons/statsconnect-mark.svg" alt="" width="26" height="26" />
+          <span>StatsConnect</span>
         </a>
         <nav aria-label="Games">
           {(Object.keys(GAMES) as Game[]).map((g) => (
-            <a href={`/${g}`} aria-current={g === game ? "true" : undefined}>
-              <img src={`/icons/${g}.png`} alt="" width="22" height="22" />
+            <a href={`/${g}`} data-game={g} aria-current={g === game ? "true" : undefined}>
+              <img src={`/icons/${g}.png`} alt="" width="24" height="24" />
               <span>{GAMES[g].label}</span>
             </a>
           ))}
         </nav>
-        {game ? <SearchForm game={game} id="bar-q" /> : null}
+        {game && !searchInBand ? <GameSearch game={game} id="bar-q" class="bar-search" /> : null}
       </header>
       {game ? (
-        <nav class="tabs" aria-label={GAMES[game].label}>
-          {GAMES[game].nav.map(([href, label]) => {
-            const target = `/${game}${href}`;
-            const here = path.split("?")[0]!;
-            const active = href ? here.startsWith(target) : here === target;
-            return <a href={target} aria-current={active ? "page" : undefined}>{label}</a>;
-          })}
-        </nav>
-      ) : null}
-      {hero}
-      <main id="main">{children}</main>
+        <div class="band">
+          {band}
+          <nav class="tabs" aria-label={GAMES[game].label}>
+            {GAMES[game].nav.map(([href, label]) => {
+              const target = `/${game}${href}`;
+              const here = path.split("?")[0]!;
+              const active = href ? here.startsWith(target) : here === target;
+              return <a href={target} aria-current={active ? "page" : undefined}>{label}</a>;
+            })}
+          </nav>
+        </div>
+      ) : band}
+      <main id="main">{game ? <div class="page">{children}</div> : children}</main>
       <footer class="foot">
         <p>
           <a href="/about">About</a>
@@ -84,16 +88,53 @@ export const Page: FC<PageProps> = ({ title, description, path, game, hero, noin
   </html>
 );
 
-export const Hero: FC<PropsWithChildren<{ art: "hub" | Game; title: string; lead: string }>> = ({ art, title, lead, children }) => (
-  <div class={`hero hero-${art}`}>
-    <picture>
-      {art === "hub" ? <source media="(max-width: 700px)" srcset="/art/hub-mobile.webp" /> : null}
-      <img src={art === "hub" ? "/art/hub-wide.webp" : `/art/${art}.webp`} alt="" fetchpriority="high" />
-    </picture>
-    <div class="hero-copy">
-      <h1>{title}</h1>
+export const PageHead: FC<PropsWithChildren<{ title: string }>> = ({ title, children }) => (
+  <div class="head">
+    <h1>{title}</h1>
+    {children ? <p>{children}</p> : null}
+  </div>
+);
+
+export const GameHead: FC<{ game: Game; lead: string }> = ({ game, lead }) => (
+  <div class="head game-head">
+    <div>
+      <h1>{GAMES[game].label}</h1>
       <p>{lead}</p>
-      {children}
+      <GameSearch game={game} id="band-q" class="big-search" />
+    </div>
+    <div class="pile" aria-hidden="true">
+      {STICKERS[game].map((name) => <Sticker name={name} size={240} class={name} />)}
     </div>
   </div>
+);
+
+/** The home page: two games side by side. Picking one makes its half grow. */
+export const Versus: FC<PropsWithChildren> = ({ children }) => (
+  <form class="versus" action="/search" role="search">
+    {(Object.keys(GAMES) as Game[]).map((game) => (
+      <label class="half" data-game={game} for={`pick-${game}`}>
+        <span class="half-name">{GAMES[game].label}</span>
+        <span class="pile" aria-hidden="true">
+          {STICKERS[game].map((name) => <Sticker name={name} size={240} class={name} />)}
+        </span>
+      </label>
+    ))}
+    <div class="ask">
+      <h1>Find any player</h1>
+      <fieldset>
+        <legend class="sr">Game</legend>
+        {(Object.keys(GAMES) as Game[]).map((game, index) => (
+          <span>
+            <input type="radio" name="game" id={`pick-${game}`} value={game} checked={index === 0} />
+            <label for={`pick-${game}`}>
+              <img src={`/icons/${game}.png`} alt="" width="22" height="22" />
+              {GAMES[game].label}
+            </label>
+          </span>
+        ))}
+      </fieldset>
+      <SearchField id="ask-q" />
+      {children}
+    </div>
+  </form>
 );

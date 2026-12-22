@@ -10,9 +10,9 @@ import { clubPath, normalizeTag, playerPath, readQuery } from "./tags.ts";
 import { NotFoundError, UpstreamError } from "./upstream.ts";
 import * as BrawlViews from "./views/brawl.tsx";
 import * as ClashViews from "./views/clash.tsx";
-import { Hero, Page, type PageProps } from "./views/layout.tsx";
+import { GameHead, Page, PageHead, Versus, type PageProps } from "./views/layout.tsx";
 import { About, Privacy, Terms } from "./views/text.tsx";
-import { Empty, GAMES, num, SearchForm, Section } from "./views/ui.tsx";
+import { Empty, GAMES, num, Section, Sticker } from "./views/ui.tsx";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -68,7 +68,7 @@ app.use(async (c, next) => {
 });
 
 const Message = ({ title, children }: { title: string; children?: Child }) => (
-  <div class="message"><h1>{title}</h1><p>{children}</p></div>
+  <div class="message"><Sticker name="lost" size={180} /><div><h1>{title}</h1><p>{children}</p></div></div>
 );
 
 /** Falls back when one part of a page can't load, so the rest still shows. */
@@ -98,34 +98,33 @@ const SampleNote = ({ battles }: { battles: number }) => <>{num(battles)} top-la
 app.get("/", async (c) => {
   const [live, cards, decks, bsTop, crTop] = await Promise.all([
     rotation(c.env), rowsOf(clash.loadCards(c.env)),
-    topUsage(c.env, "clash-royale", "deck", { minimum: 5, limit: 5 }),
+    topUsage(c.env, "clash-royale", "deck", { minimum: 5, limit: 6 }),
     rowsOf(brawl.loadPlayerRanking(c.env)), rowsOf(clash.loadPlayerRanking(c.env)),
   ]);
   return render(c, {
     title: "StatsConnect: Clash Royale and Brawl Stars stats",
     description: "Look up any Clash Royale or Brawl Stars player. See battles, decks and brawlers, and what's winning at the top this week.",
     path: "/",
-    hero: (
-      <Hero art="hub" title="Know your game" lead="Look up any Clash Royale or Brawl Stars player.">
-        <SearchForm large id="hero-q" />
-        <p class="try">
-          Or see the world's best:{" "}
+    band: (
+      <Versus>
+        <p>
+          Or open the world's best:{" "}
           {crTop[0] ? <a href={playerPath("clash-royale", crTop[0].tag)}>{crTop[0].name}</a> : null}
-          {crTop[0] && bsTop[0] ? " and " : ""}
+          {crTop[0] && bsTop[0] ? " or " : ""}
           {bsTop[0] ? <a href={playerPath("brawl-stars", bsTop[0].tag)}>{bsTop[0].name}</a> : null}
         </p>
-      </Hero>
+      </Versus>
     ),
     children: (
       <>
         <section class="recent" data-recents hidden><h2>Recently viewed</h2><ul /><button type="button">Clear</button></section>
         <div class="worlds">
-          <div data-game="clash-royale">
+          <div class="sheet" data-game="clash-royale">
             <Section title="Winning decks" note={<a href="/clash-royale/decks">All decks</a>}>
               {decks.length ? <ClashViews.DeckList decks={decks} cards={cards} compact /> : <Empty>The first decks appear within an hour or two of sampling.</Empty>}
             </Section>
           </div>
-          <div data-game="brawl-stars">
+          <div class="sheet" data-game="brawl-stars">
             <Section title="Best picks on live maps" note={<a href="/brawl-stars">All maps</a>}>
               {live.events.length ? <BrawlViews.Rotation {...live} events={live.events.slice(0, 5)} /> : <Empty>The map rotation isn't available right now.</Empty>}
             </Section>
@@ -146,7 +145,7 @@ app.get("/brawl-stars", async (c) => {
     title: "Brawl Stars stats: live maps, best brawlers and players · StatsConnect",
     description: "Live Brawl Stars maps with the best brawlers for each, brawler win rates and the global leaderboard.",
     path: "/brawl-stars", game: "brawl-stars",
-    hero: <Hero art="brawl-stars" title="Brawl Stars" lead="Trophies, battles and brawlers for any player."><SearchForm large game="brawl-stars" id="hero-q" /></Hero>,
+    band: <GameHead game="brawl-stars" lead="Trophies, battles and brawlers for any player." />, searchInBand: true,
     children: (
       <div class="split">
         <Section title="Live maps" note="With the best picks right now">
@@ -173,9 +172,9 @@ app.get("/brawl-stars/brawlers", async (c) => {
     title: "Brawl Stars brawlers by win rate · StatsConnect",
     description: `All ${brawlers.length} brawlers with this week's win rates from top-ladder battles.`,
     path: "/brawl-stars/brawlers", game: "brawl-stars",
+    band: <PageHead title="Brawlers"><SampleNote battles={battles} /></PageHead>,
     children: (
       <>
-        <PageHead title="Brawlers"><SampleNote battles={battles} /></PageHead>
         <Filter label="Filter by name, rarity or class" />
         <BrawlViews.BrawlerTable brawlers={brawlers} usage={usage} />
       </>
@@ -187,7 +186,7 @@ app.get("/brawl-stars/brawlers/:id{\\d+}", async (c) => {
   const id = Number(c.req.param("id"));
   const [{ data: brawlers }, usage, battles, events, mapUsage] = await Promise.all([
     brawl.loadBrawlers(c.env), topUsage(c.env, "brawl-stars", "brawler"), battleCount(c.env, "brawl-stars"),
-    rowsOf(brawl.loadEvents(c.env)), topUsage(c.env, "brawl-stars", "map", { minimum: 5, limit: 5_000 }),
+    rowsOf(brawl.loadEvents(c.env)), topUsage(c.env, "brawl-stars", "map", { minimum: 10, limit: 5_000 }),
   ]);
   const brawler = brawlers.find((b) => b.id === id);
   if (!brawler) throw new NotFoundError("Brawler");
@@ -196,6 +195,7 @@ app.get("/brawl-stars/brawlers/:id{\\d+}", async (c) => {
     title: `${brawler.name}: win rate, gadgets and star powers · StatsConnect`,
     description: brawler.description || `${brawler.name} in Brawl Stars: win rate, abilities and best live maps.`,
     path: `/brawl-stars/brawlers/${id}`, game: "brawl-stars",
+    band: <BrawlViews.BrawlerBand brawler={brawler} />,
     children: (
       <BrawlViews.BrawlerView
         brawler={brawler} battles={battles} usage={usage.find((row) => row.key === String(id))}
@@ -215,7 +215,8 @@ app.get("/brawl-stars/leaderboards", async (c) => {
   return render(c, {
     title: `Brawl Stars top 200 ${type} · StatsConnect`, description: `The global Brawl Stars top 200 ${type} by trophies.`,
     path: `/brawl-stars/leaderboards${type === "clubs" ? "?type=clubs" : ""}`, game: "brawl-stars",
-    children: <><PageHead title="Leaderboards">Global top 200</PageHead><TypeTabs game="brawl-stars" type={type} /><BrawlViews.RankingTable rows={data} type={type} /></>,
+    band: <PageHead title="Leaderboards">Global top 200</PageHead>,
+    children: <><TypeTabs game="brawl-stars" type={type} /><BrawlViews.RankingTable rows={data} type={type} /></>,
   });
 });
 
@@ -229,7 +230,8 @@ app.get("/brawl-stars/players", async (c) => {
     title: `${p.name} · Brawl Stars · StatsConnect`,
     description: `${num(p.trophies)} trophies, ${p.brawlers.length} brawlers and ${num(p.wins3v3)} 3v3 wins${p.club ? ` in ${p.club.name}` : ""}.`,
     path: playerPath("brawl-stars", tag), game: "brawl-stars", noindex: true,
-    children: <BrawlViews.PlayerView player={player} history={history} names={new Map(brawlers.map((b) => [b.id, b.name]))} />,
+    band: <BrawlViews.PlayerBand player={player} />,
+    children: <BrawlViews.PlayerView player={p} history={history} brawlers={brawlers} />,
   });
 });
 
@@ -241,7 +243,8 @@ app.get("/brawl-stars/clubs", async (c) => {
     title: `${club.data.name} · Brawl Stars club · StatsConnect`,
     description: `${num(club.data.trophies)} trophies and ${club.data.members.length} members.`,
     path: clubPath("brawl-stars", tag), game: "brawl-stars", noindex: true,
-    children: <BrawlViews.ClubView club={club} />,
+    band: <BrawlViews.ClubBand club={club} />,
+    children: <BrawlViews.ClubView club={club.data} />,
   });
 });
 
@@ -256,7 +259,7 @@ app.get("/clash-royale", async (c) => {
     title: "Clash Royale stats: winning decks, cards and players · StatsConnect",
     description: "This week's winning Clash Royale decks from top-ladder battles, card usage and the global ranked leaderboard.",
     path: "/clash-royale", game: "clash-royale",
-    hero: <Hero art="clash-royale" title="Clash Royale" lead="Decks, battles and chests for any player."><SearchForm large game="clash-royale" id="hero-q" /></Hero>,
+    band: <GameHead game="clash-royale" lead="Decks, battles and chests for any player." />, searchInBand: true,
     children: (
       <div class="split">
         <Section title="Winning decks" note={<SampleNote battles={battles} />}>
@@ -278,12 +281,8 @@ app.get("/clash-royale/decks", async (c) => {
     title: "Best Clash Royale decks this week · StatsConnect",
     description: "Winning Clash Royale decks from this week's top-ladder battles, ready to copy into the game.",
     path: "/clash-royale/decks", game: "clash-royale",
-    children: (
-      <>
-        <PageHead title="Winning decks"><SampleNote battles={battles} /></PageHead>
-        {decks.length ? <ClashViews.DeckList decks={decks} cards={cards} /> : <Empty>Decks appear once they've been seen in at least 5 battles.</Empty>}
-      </>
-    ),
+    band: <PageHead title="Winning decks"><SampleNote battles={battles} />. More battles count in a deck's favour.</PageHead>,
+    children: decks.length ? <ClashViews.DeckList decks={decks} cards={cards} /> : <Empty>Decks appear once they've been seen in at least 5 battles.</Empty>,
   });
 });
 
@@ -295,9 +294,9 @@ app.get("/clash-royale/cards", async (c) => {
     title: "Clash Royale cards by usage · StatsConnect",
     description: `All ${cards.length} Clash Royale cards with this week's usage and win rate in top-ladder battles.`,
     path: "/clash-royale/cards", game: "clash-royale",
+    band: <PageHead title="Cards"><SampleNote battles={battles} /></PageHead>,
     children: (
       <>
-        <PageHead title="Cards"><SampleNote battles={battles} /></PageHead>
         <Filter label="Filter by name or rarity" />
         <ClashViews.CardGrid cards={cards} usage={usage} battles={battles} />
       </>
@@ -312,9 +311,9 @@ app.get("/clash-royale/leaderboards", async (c) => {
     title: `Clash Royale top 200 ${type} · StatsConnect`,
     description: type === "clans" ? "The global Clash Royale top 200 clans by score." : "The global Clash Royale top 200 players by ranked rating.",
     path: `/clash-royale/leaderboards${type === "clans" ? "?type=clans" : ""}`, game: "clash-royale",
+    band: <PageHead title="Leaderboards">Global top 200</PageHead>,
     children: (
       <>
-        <PageHead title="Leaderboards">Global top 200</PageHead>
         <TypeTabs game="clash-royale" type={type} />
         {data.length ? <ClashViews.RankingTable rows={data} type={type} /> : <Empty>The board is empty. It resets at the start of each season.</Empty>}
       </>
@@ -325,12 +324,14 @@ app.get("/clash-royale/leaderboards", async (c) => {
 app.get("/clash-royale/players/:tag", async (c) => {
   const tag = requireTag(c.req.param("tag"));
   const player = await clash.loadPlayer(c.env, tag);
+  const [history, cards] = await Promise.all([trophyHistory(c.env, "clash-royale", tag), rowsOf(clash.loadCards(c.env))]);
   const p = player.data;
   return render(c, {
     title: `${p.name} · Clash Royale · StatsConnect`,
     description: `${num(p.trophies)} trophies and ${num(p.wins)} wins${p.clan ? ` in ${p.clan.name}` : ""}. Current deck, chests and recent battles.`,
     path: playerPath("clash-royale", tag), game: "clash-royale", noindex: true,
-    children: <ClashViews.PlayerView player={player} history={await trophyHistory(c.env, "clash-royale", tag)} />,
+    band: <ClashViews.PlayerBand player={player} />,
+    children: <ClashViews.PlayerView player={p} history={history} cards={cards} />,
   });
 });
 
@@ -341,7 +342,8 @@ app.get("/clash-royale/clans/:tag", async (c) => {
     title: `${clan.data.name} · Clash Royale clan · StatsConnect`,
     description: `${num(clan.data.score)} clan score and ${clan.data.members.length} members.`,
     path: clubPath("clash-royale", tag), game: "clash-royale", noindex: true,
-    children: <ClashViews.ClanView clan={clan} />,
+    band: <ClashViews.ClanBand clan={clan} />,
+    children: <ClashViews.ClanView clan={clan.data} />,
   });
 });
 
@@ -362,10 +364,10 @@ app.get("/search", async (c) => {
   return render(c, {
     title: `"${query}" in ${GAMES[game].label} · StatsConnect`, description: "Search results.",
     path: `/search?game=${game}&q=${encodeURIComponent(query)}`, game, noindex: true,
+    band: <PageHead title={`Results for “${query}”`}>Name search covers players this site has seen. A tag always works.</PageHead>,
     children: (
       <>
-        <PageHead title={`Results for “${query}”`}>Name search covers players this site has seen. A tag always works.</PageHead>
-        {tag ? <p><a class="button" href={playerPath(game, tag)}>Open player #{tag}</a> <a class="button" href={clubPath(game, tag)}>Open {group} #{tag}</a></p> : null}
+        {tag ? <p class="choices"><a class="button" href={playerPath(game, tag)}>Open player #{tag}</a> <a class="button" href={clubPath(game, tag)}>Open {group} #{tag}</a></p> : null}
         <Section title="Players">
           {players.length ? (
             <table class="table"><tbody>
@@ -412,8 +414,6 @@ app.get("/sitemap.xml", async (c) => {
     "Content-Type": "application/xml", "Cache-Control": "public, max-age=0, s-maxage=86400",
   });
 });
-
-const PageHead = ({ title, children }: { title: string; children?: Child }) => <header class="head"><h1>{title}</h1><p>{children}</p></header>;
 
 const Filter = ({ label }: { label: string }) => (
   <div class="filter" hidden><label class="sr" for="filter">{label}</label><input id="filter" type="search" placeholder={label} autocomplete="off" /></div>
